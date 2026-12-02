@@ -1137,7 +1137,7 @@ export function AdminPanel({
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-bold text-sm text-[#1E2420]">{u.name}</span>
-                          <span className="font-mono-num text-[#646B66]">UID: {u.uid}</span>
+                          <span className="font-mono-num text-[#4B554E]">UID: {u.uid}</span>
                           {u.vip && (
                             <span className="font-semibold text-[#9C610C]">
                               · VIP: {u.vip.label}
@@ -1151,12 +1151,24 @@ export function AdminPanel({
                           {u.status === 'banned' && (
                             <span className="font-bold text-red-600">· Banned</span>
                           )}
+                          {u.referral_blocked_reason && (
+                            <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
+                              Self-Ref Blocked ({u.referral_blocked_reason})
+                            </span>
+                          )}
                         </div>
-                        <p className="text-[#646B66]">{u.email}</p>
+                        <p className="text-[#4B554E]">
+                          {u.email}
+                          {(u.last_ip || u.register_ip) && (
+                            <span className="ml-2 font-mono-num text-xs text-[#4B554E]">
+                              · IP: {u.last_ip || u.register_ip}
+                            </span>
+                          )}
+                        </p>
                         <p className="mt-1 font-mono-num text-[#3C443E]">
                           কয়েন: <strong>{u.coins}</strong> · লিংক: {u.links_count ?? 0}/10 · ভিউ:{' '}
                           {u.total_ads_viewed} · রেফার: {u.referral_count ?? 0} · অটো-প্লে:{' '}
-                          <strong className={hasAuto ? 'text-[#1D5B47]' : 'text-[#646B66]'}>
+                          <strong className={hasAuto ? 'text-[#1D5B47]' : 'text-[#4B554E]'}>
                             {hasAuto ? 'Active' : 'Off'}
                           </strong>
                         </p>
@@ -1571,6 +1583,26 @@ export function AdminPanel({
                           }
                           className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
                         />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block font-semibold text-[#3C443E] mb-1">
+                          একই ডিভাইস বা একই IP থেকে রেফারেল নিয়ন্ত্রণ
+                        </label>
+                        <select
+                          value={settingsForm.prevent_same_ip_device_referral ?? 'true'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              prevent_same_ip_device_referral: e.target.value,
+                            })
+                          }
+                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2]"
+                        >
+                          <option value="true">
+                            চালু (একই ডিভাইস বা IP থেকে রেফারেল বোনাস কাউন্ট হবে না)
+                          </option>
+                          <option value="false">বন্ধ (সব রেফারেল কাউন্ট হবে)</option>
+                        </select>
                       </div>
                     </div>
                   </div>

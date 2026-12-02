@@ -26,6 +26,10 @@ export interface DbUser {
   monthly_ads_month: string;
   monthly_ads_count: number;
   monthly_coins_earned: number;
+  register_ip?: string;
+  last_ip?: string;
+  device_id?: string;
+  referral_blocked_reason?: string | null;
   created_at: number;
 }
 
@@ -150,6 +154,7 @@ export interface AppSettings {
   vip_gold_refs: string;
   vip_gold_bonus_pct: string;
   vip_gold_fee_pct: string;
+  prevent_same_ip_device_referral: string;
 }
 
 export interface DatabaseState {
@@ -219,6 +224,7 @@ const defaultSettings: AppSettings = {
   vip_gold_refs: '10',
   vip_gold_bonus_pct: '20',
   vip_gold_fee_pct: '0',
+  prevent_same_ip_device_referral: 'true',
 };
 
 function createInitialState(): DatabaseState {
@@ -353,6 +359,11 @@ function loadDatabase(): DatabaseState {
       monthly_ads_count: typeof u.monthly_ads_count === 'number' ? u.monthly_ads_count : 0,
       monthly_coins_earned:
         typeof u.monthly_coins_earned === 'number' ? u.monthly_coins_earned : 0,
+      register_ip: typeof u.register_ip === 'string' ? u.register_ip : '',
+      last_ip: typeof u.last_ip === 'string' ? u.last_ip : '',
+      device_id: typeof u.device_id === 'string' ? u.device_id : '',
+      referral_blocked_reason:
+        typeof u.referral_blocked_reason === 'string' ? u.referral_blocked_reason : null,
     }));
     const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
     const hydratedAds: DbAd[] = rawAds.map((a) => ({

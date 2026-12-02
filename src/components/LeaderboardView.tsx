@@ -50,7 +50,7 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
           </div>
           <div>
             <h1 className="text-lg sm:text-xl font-bold">{t('lb_title')}</h1>
-            <p className="text-xs sm:text-sm text-white/80 mt-0.5">{t('lb_subtitle')}</p>
+            <p className="text-xs sm:text-sm text-white/95 mt-0.5">{t('lb_subtitle')}</p>
           </div>
         </div>
 
@@ -124,12 +124,12 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
           <div className="p-10 text-center">
             <Award className="w-8 h-8 text-[#C67D1A] mx-auto mb-2" />
             <p className="text-sm font-semibold text-[#1E2420]">{t('lb_empty_title')}</p>
-            <p className="text-xs text-[#646B66] mt-1">{t('lb_empty_desc')}</p>
+            <p className="text-xs text-[#4B554E] mt-1">{t('lb_empty_desc')}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-[#FAF8F2] text-[#646B66] border-b border-[#EFECE2]">
+              <thead className="bg-[#FAF8F2] text-[#424A44] border-b border-[#EFECE2]">
                 <tr>
                   <th className="py-3 px-4 font-semibold w-16">{t('lb_col_rank')}</th>
                   <th className="py-3 px-4 font-semibold">{t('lb_col_user')}</th>
@@ -154,7 +154,7 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
                               ? 'bg-[#DCE2DF] text-[#1E2420]'
                               : entry.rank === 3
                               ? 'bg-[#E5C19B] text-[#1E2420]'
-                              : 'bg-[#FAF8F2] text-[#59615C] border border-[#E6E2D6]'
+                              : 'bg-[#FAF8F2] text-[#424A44] border border-[#E6E2D6]'
                           }`}
                         >
                           #{entry.rank}
@@ -164,7 +164,7 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
                         <p className="font-bold text-[#1E2420]">
                           {entry.name} {isMe ? t('lb_you_tag') : ''}
                         </p>
-                        <p className="text-[11px] text-[#646B66] font-mono-num">
+                        <p className="text-xs text-[#4B554E] font-mono-num">
                           UID: {entry.uid}
                         </p>
                       </td>

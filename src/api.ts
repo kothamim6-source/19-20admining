@@ -11,19 +11,139 @@ import type {
   WithdrawalItem,
 } from './types';
 
-let memoryAuthToken: string | null = null;
+const TOKEN_STORAGE_KEY = 'admint_auth_token';
+const DEVICE_ID_STORAGE_KEY = 'admint_device_id';
+const DEVICE_ID_COOKIE_KEY = 'admint_did';
+
+let memoryAuthToken: string | null = (() => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+})();
 
 export function setAuthToken(token: string | null): void {
   memoryAuthToken = token;
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) {
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function getAuthToken(): string | null {
   return memoryAuthToken;
 }
 
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+function writeCookie(name: string, value: string): void {
+  if (typeof document === 'undefined') return;
+  try {
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch {
+    // ignore cookie errors
+  }
+}
+
+function computeBrowserSeed(): string {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'srv';
+  const raw = [
+    navigator.userAgent || '',
+    navigator.language || '',
+    String(window.screen?.width || 0),
+    String(window.screen?.height || 0),
+    String(window.screen?.colorDepth || 0),
+    String(navigator.hardwareConcurrency || 0),
+    Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+  ].join('|');
+  let hash = 2166136261;
+  for (let i = 0; i < raw.length; i++) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+export function getOrCreateDeviceId(): string {
+  if (typeof window === 'undefined') return '';
+  let existing: string | null = null;
+  try {
+    existing = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+  } catch {
+    existing = null;
+  }
+  if (!existing) {
+    existing = readCookie(DEVICE_ID_COOKIE_KEY);
+  }
+  if (existing && /^[a-zA-Z0-9_-]{6,64}$/.test(existing)) {
+    try {
+      window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, existing);
+    } catch {
+      // ignore
+    }
+    writeCookie(DEVICE_ID_COOKIE_KEY, existing);
+    return existing;
+  }
+
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+      : Math.random().toString(36).slice(2, 12);
+  const generated = `dev_${computeBrowserSeed()}_${rand}`.slice(0, 48);
+  try {
+    window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, generated);
+  } catch {
+    // ignore
+  }
+  writeCookie(DEVICE_ID_COOKIE_KEY, generated);
+  return generated;
+}
+
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fall through to textarea copy fallback
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const deviceId = getOrCreateDeviceId();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    ...(deviceId ? { 'X-Device-Id': deviceId } : {}),
     ...((options.headers as Record<string, string>) || {}),
   };
 
@@ -52,15 +172,20 @@ export const api = {
     password: string;
     referralCode?: string;
   }) =>
-    request<{ token: string; user: UserProfile }>('/api/auth/register', {
+    request<{
+      token: string;
+      user: UserProfile;
+      referralStatus?: 'credited' | 'blocked' | 'none';
+      referralMessage?: string;
+    }>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, deviceId: getOrCreateDeviceId() }),
     }),
 
   login: (payload: { email: string; password: string }) =>
     request<{ token: string; user: UserProfile }>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, deviceId: getOrCreateDeviceId() }),
     }),
 
   getMe: () => request<{ user: UserProfile }>('/api/auth/me'),

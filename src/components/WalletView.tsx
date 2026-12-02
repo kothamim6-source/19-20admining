@@ -9,7 +9,7 @@ import {
   Ticket,
   Wallet,
 } from 'lucide-react';
-import { api } from '../api';
+import { api, copyToClipboard } from '../api';
 import { useLanguage } from '../i18n';
 import type { AppSettings, PaymentItem, UserProfile, WithdrawalItem } from '../types';
 
@@ -18,6 +18,7 @@ interface WalletViewProps {
   settings: AppSettings;
   onUserUpdated: (user: UserProfile) => void;
   initialSection?: 'withdraw' | 'recharge' | 'subscribe';
+  onNotify?: (type: 'success' | 'warning' | 'error', text: string) => void;
 }
 
 export function WalletView({
@@ -25,6 +26,7 @@ export function WalletView({
   settings,
   onUserUpdated,
   initialSection = 'withdraw',
+  onNotify,
 }: WalletViewProps) {
   const { t } = useLanguage();
   const [section, setSection] = useState<'withdraw' | 'recharge' | 'subscribe'>(initialSection);
@@ -112,12 +114,11 @@ export function WalletView({
   const rCoinsPreview = Math.round((rBdtNum / 10) * coinsPer10Bdt);
 
   const handleCopy = async (num: string) => {
-    try {
-      await navigator.clipboard.writeText(num);
+    const ok = await copyToClipboard(num);
+    if (ok) {
       setCopiedNum(num);
-      window.setTimeout(() => setCopiedNum(null), 1600);
-    } catch {
-      // ignore
+      onNotify?.('success', `${num} নম্বর কপি হয়েছে!`);
+      window.setTimeout(() => setCopiedNum(null), 1800);
     }
   };
 
@@ -135,15 +136,13 @@ export function WalletView({
       setWithdrawals((prev) => [res.withdrawal, ...prev]);
       setWCoins('');
       setWAccount('');
-      setMessage({
-        type: 'success',
-        text: 'উইথড্র রিকুয়েস্ট সফলভাবে জমা হয়েছে! অ্যাডমিন যাচাই করে পেমেন্ট পাঠাবেন।',
-      });
+      const msg = 'উইথড্র রিকুয়েস্ট সফলভাবে জমা হয়েছে! অ্যাডমিন যাচাই করে পেমেন্ট পাঠাবেন।';
+      setMessage({ type: 'success', text: msg });
+      onNotify?.('success', msg);
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'উইথড্র রিকুয়েস্ট ব্যর্থ হয়েছে।',
-      });
+      const msg = err instanceof Error ? err.message : 'উইথড্র রিকুয়েস্ট ব্যর্থ হয়েছে।';
+      setMessage({ type: 'error', text: msg });
+      onNotify?.('error', msg);
     } finally {
       setWSubmitting(false);
     }
@@ -164,15 +163,13 @@ export function WalletView({
       setPayments((prev) => [res.payment, ...prev]);
       setRSender('');
       setRTrx('');
-      setMessage({
-        type: 'success',
-        text: 'রিচার্জ রিকুয়েস্ট জমা হয়েছে! অ্যাডমিন অনুমোদন করলে কয়েন যোগ হবে।',
-      });
+      const msg = 'রিচার্জ রিকুয়েস্ট জমা হয়েছে! অ্যাডমিন অনুমোদন করলে কয়েন যোগ হবে।';
+      setMessage({ type: 'success', text: msg });
+      onNotify?.('success', msg);
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'রিচার্জ জমা দেওয়া যায়নি।',
-      });
+      const msg = err instanceof Error ? err.message : 'রিচার্জ জমা দেওয়া যায়নি।';
+      setMessage({ type: 'error', text: msg });
+      onNotify?.('error', msg);
     } finally {
       setRSubmitting(false);
     }
@@ -194,15 +191,13 @@ export function WalletView({
       setPayments((prev) => [res.payment, ...prev]);
       setSSender('');
       setSTrx('');
-      setMessage({
-        type: 'success',
-        text: `${selectedPlan.days} দিনের অটো-প্লে সাবস্ক্রিপশন রিকুয়েস্ট জমা হয়েছে! অ্যাডমিন অনুমোদন করলেই চালু হবে।`,
-      });
+      const msg = `${selectedPlan.days} দিনের অটো-প্লে সাবস্ক্রিপশন রিকুয়েস্ট জমা হয়েছে! অ্যাডমিন অনুমোদন করলেই চালু হবে।`;
+      setMessage({ type: 'success', text: msg });
+      onNotify?.('success', msg);
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'সাবস্ক্রিপশন রিকুয়েস্ট ব্যর্থ হয়েছে।',
-      });
+      const msg = err instanceof Error ? err.message : 'সাবস্ক্রিপশন রিকুয়েস্ট ব্যর্থ হয়েছে।';
+      setMessage({ type: 'error', text: msg });
+      onNotify?.('error', msg);
     } finally {
       setSSubmitting(false);
     }
@@ -214,15 +209,13 @@ export function WalletView({
     try {
       const res = await api.subscribeWithCoins(days);
       onUserUpdated(res.user);
-      setMessage({
-        type: 'success',
-        text: `কয়েন দিয়ে ${days} দিনের অটো-প্লে সাবস্ক্রিপশন সাথে সাথে চালু হয়েছে!`,
-      });
+      const msg = `কয়েন দিয়ে ${days} দিনের অটো-প্লে সাবস্ক্রিপশন সাথে সাথে চালু হয়েছে!`;
+      setMessage({ type: 'success', text: msg });
+      onNotify?.('success', msg);
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'সাবস্ক্রিপশন নেওয়া যায়নি।',
-      });
+      const msg = err instanceof Error ? err.message : 'সাবস্ক্রিপশন নেওয়া যায়নি।';
+      setMessage({ type: 'error', text: msg });
+      onNotify?.('error', msg);
     } finally {
       setSSubmitting(false);
     }
@@ -238,15 +231,13 @@ export function WalletView({
       const res = await api.redeemCode(cleaned);
       onUserUpdated(res.user);
       setRedeemCodeInput('');
-      setMessage({
-        type: 'success',
-        text: t('redeem_success', { code: res.code, coins: res.coinsAwarded }),
-      });
+      const msg = t('redeem_success', { code: res.code, coins: res.coinsAwarded });
+      setMessage({ type: 'success', text: msg });
+      onNotify?.('success', msg);
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Redeem failed.',
-      });
+      const msg = err instanceof Error ? err.message : 'Redeem failed.';
+      setMessage({ type: 'error', text: msg });
+      onNotify?.('error', msg);
     } finally {
       setRedeemingCode(false);
     }
@@ -261,18 +252,18 @@ export function WalletView({
             <Wallet className="w-6 h-6 text-[#F5B74F]" />
           </div>
           <div>
-            <p className="text-xs text-white/80 font-medium">{t('wal_balance_label')}</p>
+            <p className="text-xs sm:text-sm text-white/95 font-medium">{t('wal_balance_label')}</p>
             <div className="flex items-baseline gap-3 mt-1">
               <span className="text-2xl sm:text-3xl font-bold font-mono-num text-[#F5B74F]">
                 {user.coins} {t('coins_unit')}
               </span>
-              <span className="text-sm text-[#A6E8CE] font-mono-num">
+              <span className="text-sm text-[#B7F2D9] font-mono-num font-semibold">
                 = ৳{userBdtBalance} {t('bdt_word')}
               </span>
             </div>
           </div>
         </div>
-        <div className="text-xs text-white/85 font-mono-num">
+        <div className="text-xs text-white/95 font-mono-num font-medium">
           {t('wal_rate_line', { rate: coinsPer10Bdt, min: minWithdrawCoins })}
         </div>
       </div>
@@ -348,7 +339,7 @@ export function WalletView({
             >
               <div>
                 <h2 className="text-base font-bold text-[#1E2420]">{t('wal_withdraw_title')}</h2>
-                <p className="text-xs text-[#646B66] mt-0.5">{t('wal_withdraw_desc')}</p>
+                <p className="text-xs text-[#4B554E] mt-0.5">{t('wal_withdraw_desc')}</p>
               </div>
 
               <div>
@@ -460,7 +451,7 @@ export function WalletView({
             >
               <div>
                 <h2 className="text-base font-bold text-[#1E2420]">{t('wal_recharge_title')}</h2>
-                <p className="text-xs text-[#646B66] mt-0.5">{t('wal_recharge_desc')}</p>
+                <p className="text-xs text-[#4B554E] mt-0.5">{t('wal_recharge_desc')}</p>
               </div>
 
               {/* Admin bKash/Nagad Receiver Numbers */}
@@ -474,18 +465,28 @@ export function WalletView({
                     className="rounded-xl bg-[#FAF8F2] border border-[#E6E2D6] p-3 flex items-center justify-between gap-2"
                   >
                     <div>
-                      <p className="text-[11px] font-semibold text-[#646B66]">{gw.label}</p>
+                      <p className="text-xs font-semibold text-[#4B554E]">{gw.label}</p>
                       <p className="text-sm font-bold text-[#1E2420] font-mono-num">{gw.num}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => void handleCopy(gw.num)}
-                      className="p-2 rounded-lg bg-white border border-[#DFDBD0] text-[#1D5B47] cursor-pointer"
+                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                        copiedNum === gw.num
+                          ? 'bg-[#1D5B47] border-[#1D5B47] text-white'
+                          : 'bg-white border-[#DFDBD0] text-[#1D5B47]'
+                      }`}
                     >
                       {copiedNum === gw.num ? (
-                        <Check className="w-4 h-4" />
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          {t('btn_copied')}
+                        </>
                       ) : (
-                        <Copy className="w-4 h-4" />
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          {t('btn_copy')}
+                        </>
                       )}
                     </button>
                   </div>
@@ -593,7 +594,7 @@ export function WalletView({
             <div className="rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-4">
               <div>
                 <h2 className="text-base font-bold text-[#1E2420]">{t('wal_sub_title')}</h2>
-                <p className="text-xs text-[#646B66] mt-0.5">{t('wal_sub_desc')}</p>
+                <p className="text-xs text-[#4B554E] mt-0.5">{t('wal_sub_desc')}</p>
               </div>
 
               {settings.auto_play_enabled !== 'true' ? (
@@ -622,7 +623,7 @@ export function WalletView({
                           <p className="text-lg font-bold text-[#1D5B47] font-mono-num mt-0.5">
                             ৳{plan.bdt}
                           </p>
-                          <p className="text-[11px] text-[#646B66] font-mono-num">
+                          <p className="text-xs text-[#4B554E] font-mono-num">
                             {t('wal_sub_or_coins', { coins: coinCost })}
                           </p>
                         </button>
@@ -739,7 +740,7 @@ export function WalletView({
               <Ticket className="w-4 h-4 text-[#1D5B47]" />
               <h3 className="text-sm font-bold text-[#1E2420]">{t('redeem_title')}</h3>
             </div>
-            <p className="text-xs text-[#646B66]">{t('redeem_desc')}</p>
+            <p className="text-xs text-[#4B554E]">{t('redeem_desc')}</p>
             <div className="flex items-center gap-2 pt-1">
               <input
                 type="text"
@@ -764,7 +765,7 @@ export function WalletView({
             {loading ? (
               <div className="h-24 rounded-xl bg-[#FAF8F2] animate-pulse" />
             ) : withdrawals.length === 0 ? (
-              <p className="text-xs text-[#646B66]">{t('wal_hist_withdraw_empty')}</p>
+              <p className="text-xs text-[#4B554E]">{t('wal_hist_withdraw_empty')}</p>
             ) : (
               <div className="divide-y divide-[#EFECE2]">
                 {withdrawals.map((w) => (
@@ -773,7 +774,7 @@ export function WalletView({
                       <p className="font-bold text-[#1E2420] font-mono-num">
                         {w.gateway.toUpperCase()} · {w.account_number}
                       </p>
-                      <p className="text-[#646B66] font-mono-num">
+                      <p className="text-[#4B554E] font-mono-num">
                         {w.coins_amount} {t('coins_unit')} = ৳{w.bdt_amount}
                         {w.fee_percent !== undefined ? ` (${w.fee_percent}%)` : ''}
                         {w.admin_note ? ` · ${w.admin_note}` : ''}
@@ -801,7 +802,7 @@ export function WalletView({
             {loading ? (
               <div className="h-24 rounded-xl bg-[#FAF8F2] animate-pulse" />
             ) : payments.length === 0 ? (
-              <p className="text-xs text-[#646B66]">{t('wal_hist_payment_empty')}</p>
+              <p className="text-xs text-[#4B554E]">{t('wal_hist_payment_empty')}</p>
             ) : (
               <div className="divide-y divide-[#EFECE2]">
                 {payments.map((p) => (
@@ -813,7 +814,7 @@ export function WalletView({
                           : `+${p.coins_amount} ${t('coins_unit')}`}{' '}
                         · ৳{p.bdt_amount}
                       </p>
-                      <p className="text-[#646B66] font-mono-num">
+                      <p className="text-[#4B554E] font-mono-num">
                         {p.gateway.toUpperCase()} · TrxID: {p.trx_id}
                       </p>
                     </div>

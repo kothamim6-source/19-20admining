@@ -33,6 +33,7 @@ interface HomeFeedProps {
   onUserUpdated: (user: UserProfile) => void;
   onNavigate: (tab: 'home' | 'leaderboard' | 'profile' | 'wallet' | 'admin') => void;
   onOpenSubscribe: () => void;
+  onNotify?: (type: 'success' | 'warning' | 'error', text: string) => void;
 }
 
 interface ActiveViewState {
@@ -78,6 +79,7 @@ export function HomeFeed({
   onUserUpdated,
   onNavigate,
   onOpenSubscribe,
+  onNotify,
 }: HomeFeedProps) {
   const { t } = useLanguage();
   const [ads, setAds] = useState<PublicAd[]>([]);
@@ -238,6 +240,7 @@ export function HomeFeed({
               }
             : prev
         );
+        onNotify?.('success', `+${res.coinsEarned} কয়েন আপনার একাউন্টে যোগ হয়েছে!`);
 
         // Gently notify & bring focus back when ad time ends (especially helpful if user clicked into ad tab)
         playCompletionChime();
@@ -388,11 +391,13 @@ export function HomeFeed({
     try {
       const res = await api.dailyCheckin();
       onUserUpdated(res.user);
-      setRewardNotice(
-        `ডেইলি চেক-ইন সফল! +${res.coinsAwarded} কয়েন যোগ হয়েছে (স্ট্রিক: ${res.streak} দিন)।`
-      );
+      const msg = `ডেইলি চেক-ইন সফল! +${res.coinsAwarded} কয়েন যোগ হয়েছে (স্ট্রিক: ${res.streak} দিন)।`;
+      setRewardNotice(msg);
+      onNotify?.('success', msg);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'চেক-ইন সম্পন্ন করা যায়নি।');
+      const msg = err instanceof Error ? err.message : 'চেক-ইন সম্পন্ন করা যায়নি।';
+      setActionError(msg);
+      onNotify?.('error', msg);
     } finally {
       setCheckinLoading(false);
     }
@@ -409,9 +414,13 @@ export function HomeFeed({
     try {
       const res = await api.claimDailyMission();
       onUserUpdated(res.user);
-      setRewardNotice(`ডেইলি মিশন সম্পন্ন! +${res.coinsAwarded} বোনাস কয়েন যোগ হয়েছে।`);
+      const msg = `ডেইলি মিশন সম্পন্ন! +${res.coinsAwarded} বোনাস কয়েন যোগ হয়েছে।`;
+      setRewardNotice(msg);
+      onNotify?.('success', msg);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'মিশন বোনাস ক্লেইম করা যায়নি।');
+      const msg = err instanceof Error ? err.message : 'মিশন বোনাস ক্লেইম করা যায়নি।';
+      setActionError(msg);
+      onNotify?.('error', msg);
     } finally {
       setMissionLoading(false);
     }
@@ -432,9 +441,13 @@ export function HomeFeed({
       const res = await api.redeemCode(clean);
       onUserUpdated(res.user);
       setRedeemInput('');
-      setRewardNotice(t('redeem_success', { code: res.code, coins: res.coinsAwarded }));
+      const msg = t('redeem_success', { code: res.code, coins: res.coinsAwarded });
+      setRewardNotice(msg);
+      onNotify?.('success', msg);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Redeem failed');
+      const msg = err instanceof Error ? err.message : 'Redeem failed';
+      setActionError(msg);
+      onNotify?.('error', msg);
     } finally {
       setRedeemLoading(false);
     }
@@ -506,49 +519,49 @@ export function HomeFeed({
         <div className="lg:col-span-8 space-y-4">
           {/* Emerald Hero Banner matching screenshot */}
           <div className="rounded-2xl bg-[#1D5B47] text-white p-5 sm:p-6 shadow-sm">
-            <div className="grid grid-cols-3 divide-x divide-white/15 text-center">
+            <div className="grid grid-cols-3 divide-x divide-white/20 text-center">
               <div className="px-2">
-                <p className="text-xs sm:text-sm text-white/80 font-medium">{t('hero_viewed')}</p>
+                <p className="text-xs sm:text-sm text-white/95 font-medium">{t('hero_viewed')}</p>
                 <p className="mt-1 text-2xl sm:text-3xl font-bold text-[#F5B74F] font-mono-num">
                   {user ? user.total_ads_viewed : 0}
                 </p>
               </div>
               <div className="px-2">
-                <p className="text-xs sm:text-sm text-white/80 font-medium">{t('hero_earned_views')}</p>
+                <p className="text-xs sm:text-sm text-white/95 font-medium">{t('hero_earned_views')}</p>
                 <p className="mt-1 text-2xl sm:text-3xl font-bold text-white font-mono-num">
                   {user ? user.total_views_received : 0}
                 </p>
               </div>
               <div className="px-2">
-                <p className="text-xs sm:text-sm text-white/80 font-medium">{t('hero_available_coins')}</p>
-                <p className="mt-1 text-2xl sm:text-3xl font-bold text-[#A6E8CE] font-mono-num">
+                <p className="text-xs sm:text-sm text-white/95 font-medium">{t('hero_available_coins')}</p>
+                <p className="mt-1 text-2xl sm:text-3xl font-bold text-[#B7F2D9] font-mono-num">
                   {user ? user.coins : 0}
                 </p>
-                <p className="text-[11px] text-white/70 font-mono-num">≈ ৳{bdtEstimate} BDT</p>
+                <p className="text-xs text-white/90 font-mono-num">≈ ৳{bdtEstimate} BDT</p>
               </div>
             </div>
 
             {user && (
-              <div className="mt-4 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-white/95 font-medium">
+              <div className="mt-4 pt-3 border-t border-white/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-white font-medium">
                   <Award className="w-4 h-4 text-[#F5B74F] shrink-0" />
                   <span>
                     {t('vip_level_prefix')}{' '}
                     <strong className="text-[#F5B74F]">{userVip.label}</strong>
                     {userVip.bonusPercent > 0 ? (
-                      <span className="text-[#A6E8CE] font-mono-num">
+                      <span className="text-[#B7F2D9] font-mono-num">
                         {' '}
                         {t('vip_bonus_per_ad', { pct: userVip.bonusPercent })}
                       </span>
                     ) : (
-                      <span className="text-white/75"> {t('vip_unlock_hint')}</span>
+                      <span className="text-white/90"> {t('vip_unlock_hint')}</span>
                     )}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('profile')}
-                  className="text-[11px] font-semibold text-[#A6E8CE] hover:underline font-mono-num cursor-pointer"
+                  className="text-xs font-semibold text-[#B7F2D9] hover:underline font-mono-num cursor-pointer"
                 >
                   {t('vip_withdraw_fee_detail', { pct: userVip.withdrawFeePercent })}
                 </button>
@@ -598,7 +611,7 @@ export function HomeFeed({
                         {t('checkin_streak', { days: user.checkin_streak })}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#646B66] mt-0.5 font-mono-num">
+                    <p className="text-xs text-[#4B554E] mt-0.5 font-mono-num">
                       {t('checkin_daily_free', { coins: dailyCheckinCoins })}
                     </p>
                   </div>
@@ -774,7 +787,7 @@ export function HomeFeed({
           ) : filteredAds.length === 0 ? (
             <div className="rounded-2xl bg-white border border-[#E6E2D6] p-8 text-center">
               <p className="text-sm font-semibold text-[#1E2420]">{t('no_ads_title')}</p>
-              <p className="text-xs text-[#646B66] mt-1">{t('no_ads_desc')}</p>
+              <p className="text-xs text-[#4B554E] mt-1">{t('no_ads_desc')}</p>
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -823,21 +836,21 @@ export function HomeFeed({
                               {ad.code}
                             </span>
                             {ad.is_boosted && (
-                              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#9C610C]">
+                              <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[#9C610C]">
                                 {t('ad_boosted')}
                               </span>
                             )}
-                            <span className="text-xs text-[#646B66] truncate">
+                            <span className="text-xs font-medium text-[#4B554E] truncate">
                               {ad.is_admin_ad ? t('ad_featured') : t('ad_user_ad')}
                             </span>
                           </div>
-                          <p className="text-xs text-[#59615C] truncate">{ad.domain}</p>
-                          <div className="flex items-center gap-2 text-[11px] text-[#646B66] mt-0.5 tabular-nums flex-wrap">
+                          <p className="text-xs text-[#424A44] truncate">{ad.domain}</p>
+                          <div className="flex items-center gap-2 text-xs text-[#4B554E] mt-0.5 tabular-nums flex-wrap">
                             <span>
                               {ad.duration_seconds} {t('sec_unit')}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span className="font-semibold text-[#1D5B47]">
+                            <span className="font-bold text-[#1D5B47]">
                               +{ad.reward_coins} {t('coins_unit')}
                               {(ad.vip_bonus_coins ?? 0) > 0 && (
                                 <span className="text-[#9C610C]">
@@ -856,7 +869,7 @@ export function HomeFeed({
 
                       <div className="shrink-0">
                         {ad.is_own ? (
-                          <span className="inline-flex items-center px-3 py-2 text-xs font-medium text-[#646B66] bg-[#F2EFE4] rounded-xl whitespace-nowrap">
+                          <span className="inline-flex items-center px-3 py-2 text-xs font-semibold text-[#4B554E] bg-[#F2EFE4] rounded-xl whitespace-nowrap">
                             {t('ad_your_link')}
                           </span>
                         ) : ad.cooldown_active && !isActive ? (
@@ -1013,7 +1026,7 @@ export function HomeFeed({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-[#1E2420]">{t('autoplay_card_title')}</h3>
-                <p className="text-xs text-[#646B66] mt-1">{t('autoplay_card_desc')}</p>
+                <p className="text-xs text-[#4B554E] mt-1">{t('autoplay_card_desc')}</p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-[#EDF5F1] text-[#1D5B47] flex items-center justify-center shrink-0">
                 {autoPlayActive ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
@@ -1067,7 +1080,7 @@ export function HomeFeed({
               <Ticket className="w-4 h-4 text-[#C67D1A]" />
               <h3 className="text-sm font-bold text-[#1E2420]">{t('redeem_title')}</h3>
             </div>
-            <p className="text-xs text-[#646B66]">{t('redeem_desc')}</p>
+            <p className="text-xs text-[#4B554E]">{t('redeem_desc')}</p>
             <div className="flex gap-2">
               <input
                 type="text"

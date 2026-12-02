@@ -22,6 +22,7 @@ export interface UserProfile {
   referred_by_uid?: string | null;
   referral_count: number;
   referral_coins_earned: number;
+  referral_blocked_reason?: string | null;
   last_checkin_date: string;
   checkin_streak: number;
   daily_ads_date: string;
@@ -36,6 +37,9 @@ export interface UserProfile {
   vip?: VipInfo;
   created_at: number;
   links_count?: number;
+  register_ip?: string;
+  last_ip?: string;
+  device_id?: string;
 }
 
 export interface PublicAd {
@@ -165,6 +169,7 @@ export interface AppSettings {
   vip_gold_refs: string;
   vip_gold_bonus_pct: string;
   vip_gold_fee_pct: string;
+  prevent_same_ip_device_referral: string;
 }
 
 export interface ReferralMember {

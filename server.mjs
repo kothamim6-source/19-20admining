@@ -56,7 +56,8 @@ var defaultSettings = {
   vip_gold_ads: "200",
   vip_gold_refs: "10",
   vip_gold_bonus_pct: "20",
-  vip_gold_fee_pct: "0"
+  vip_gold_fee_pct: "0",
+  prevent_same_ip_device_referral: "true"
 };
 function createInitialState() {
   const now = Date.now();
@@ -186,7 +187,11 @@ function loadDatabase() {
       daily_mission_claimed: Boolean(u.daily_mission_claimed),
       monthly_ads_month: typeof u.monthly_ads_month === "string" ? u.monthly_ads_month : "",
       monthly_ads_count: typeof u.monthly_ads_count === "number" ? u.monthly_ads_count : 0,
-      monthly_coins_earned: typeof u.monthly_coins_earned === "number" ? u.monthly_coins_earned : 0
+      monthly_coins_earned: typeof u.monthly_coins_earned === "number" ? u.monthly_coins_earned : 0,
+      register_ip: typeof u.register_ip === "string" ? u.register_ip : "",
+      last_ip: typeof u.last_ip === "string" ? u.last_ip : "",
+      device_id: typeof u.device_id === "string" ? u.device_id : "",
+      referral_blocked_reason: typeof u.referral_blocked_reason === "string" ? u.referral_blocked_reason : null
     }));
     const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
     const hydratedAds = rawAds.map((a) => ({
@@ -312,6 +317,35 @@ function sanitizeHttpUrl(rawUrl) {
     return { valid: false, url: "", domain: "" };
   }
 }
+function normalizeIp(rawIp) {
+  let ip = rawIp.trim();
+  if (ip.includes(",")) {
+    ip = ip.split(",")[0].trim();
+  }
+  if (ip.startsWith("::ffff:")) {
+    ip = ip.slice(7);
+  }
+  if (ip === "::1") {
+    ip = "127.0.0.1";
+  }
+  return ip.slice(0, 64);
+}
+function getClientIp(req) {
+  const cfIp = req.headers["cf-connecting-ip"];
+  if (typeof cfIp === "string" && cfIp.trim()) return normalizeIp(cfIp);
+  const xff = req.headers["x-forwarded-for"];
+  if (typeof xff === "string" && xff.trim()) return normalizeIp(xff);
+  const xReal = req.headers["x-real-ip"];
+  if (typeof xReal === "string" && xReal.trim()) return normalizeIp(xReal);
+  const reqIp = req.ip || req.socket?.remoteAddress || "";
+  return reqIp ? normalizeIp(reqIp) : "";
+}
+function getDeviceId(req, bodyDeviceId) {
+  const headerVal = req.headers["x-device-id"];
+  const raw = typeof bodyDeviceId === "string" && bodyDeviceId.trim() ? bodyDeviceId : typeof headerVal === "string" ? headerVal : "";
+  const cleaned = raw.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+  return cleaned.slice(0, 64);
+}
 function getDhakaDateInfo(ts = Date.now()) {
   const dhakaMs = ts + 6 * 60 * 60 * 1e3;
   const d = new Date(dhakaMs);
@@ -371,7 +405,7 @@ function getUserVipInfo(user) {
     nextTargetRefs: silverRefs
   };
 }
-function sanitizeUser(user) {
+function sanitizeUser(user, includeAdminMeta = false) {
   const { today, month } = getDhakaDateInfo();
   const isToday = user.daily_ads_date === today;
   const isThisMonth = user.monthly_ads_month === month;
@@ -389,6 +423,7 @@ function sanitizeUser(user) {
     referred_by_uid: user.referred_by_uid ?? null,
     referral_count: user.referral_count ?? 0,
     referral_coins_earned: user.referral_coins_earned ?? 0,
+    referral_blocked_reason: user.referral_blocked_reason ?? null,
     last_checkin_date: user.last_checkin_date || "",
     checkin_streak: user.checkin_streak ?? 0,
     daily_ads_date: today,
@@ -401,7 +436,12 @@ function sanitizeUser(user) {
     today_date: today,
     current_month: month,
     vip: getUserVipInfo(user),
-    created_at: user.created_at
+    created_at: user.created_at,
+    ...includeAdminMeta ? {
+      register_ip: user.register_ip || "",
+      last_ip: user.last_ip || "",
+      device_id: user.device_id || ""
+    } : {}
   };
 }
 function extractBearerUser(req) {
@@ -546,6 +586,7 @@ function ensureDefaultAdminSeeded() {
 async function startServer() {
   ensureDefaultAdminSeeded();
   const app = express();
+  app.set("trust proxy", true);
   app.use(express.json({ limit: "1mb" }));
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, timestamp: Date.now() });
@@ -554,7 +595,7 @@ async function startServer() {
     res.json({ settings: store.settings });
   });
   app.post("/api/auth/register", (req, res) => {
-    const { name, email, password, referralCode } = req.body;
+    const { name, email, password, referralCode, deviceId: bodyDeviceId } = req.body;
     if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
       res.status(400).json({ error: "\u09B8\u09AC \u09A4\u09A5\u09CD\u09AF \u09B8\u09A0\u09BF\u0995\u09AD\u09BE\u09AC\u09C7 \u09A6\u09BF\u09A8\u0964" });
       return;
@@ -577,6 +618,8 @@ async function startServer() {
       res.status(409).json({ error: "\u098F\u0987 \u0987\u09AE\u09C7\u0987\u09B2 \u09A6\u09BF\u09DF\u09C7 \u0986\u0997\u09C7\u0987 \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F \u0996\u09CB\u09B2\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
       return;
     }
+    const clientIp = getClientIp(req);
+    const deviceId = getDeviceId(req, bodyDeviceId);
     const welcomeBonus = Math.max(
       0,
       Number.parseInt(store.settings.welcome_bonus_coins, 10) || 0
@@ -585,6 +628,26 @@ async function startServer() {
     if (typeof referralCode === "string" && referralCode.trim().length > 0) {
       const cleanRef = referralCode.trim().toUpperCase();
       referrer = store.users.find((u) => u.uid === cleanRef && u.status === "active") || null;
+    }
+    let referralStatus = "none";
+    let referralBlockedReason = null;
+    let referralMessage = "";
+    if (referrer) {
+      const enforceAntiFraud = store.settings.prevent_same_ip_device_referral !== "false";
+      if (enforceAntiFraud) {
+        const sameIpAsReferrer = Boolean(clientIp) && (referrer.register_ip === clientIp || referrer.last_ip === clientIp);
+        const sameDeviceAsReferrer = Boolean(deviceId) && referrer.device_id === deviceId;
+        const deviceAlreadyRegistered = Boolean(deviceId) && store.users.some((u) => u.device_id === deviceId);
+        const ipAlreadyUsedForReferral = Boolean(clientIp) && store.users.some(
+          (u) => u.referred_by_id !== null && u.register_ip === clientIp
+        );
+        if (sameIpAsReferrer || sameDeviceAsReferrer || deviceAlreadyRegistered || ipAlreadyUsedForReferral) {
+          referralStatus = "blocked";
+          referralBlockedReason = sameDeviceAsReferrer || deviceAlreadyRegistered ? "same_device" : "same_ip";
+          referralMessage = "\u098F\u0995\u0987 \u09A1\u09BF\u09AD\u09BE\u0987\u09B8 \u09AC\u09BE \u098F\u0995\u0987 IP \u09A5\u09C7\u0995\u09C7 \u09B0\u09C7\u09AB\u09BE\u09B0\u09C7\u09B2 \u0995\u09BE\u0989\u09A8\u09CD\u099F \u09B9\u09DF \u09A8\u09BE \u2014 \u09A4\u09BE\u0987 \u09B0\u09C7\u09AB\u09BE\u09B0\u09C7\u09B2 \u09AC\u09CB\u09A8\u09BE\u09B8 \u09AF\u09CB\u0997 \u0995\u09B0\u09BE \u09B9\u09DF\u09A8\u09BF\u0964";
+          referrer = null;
+        }
+      }
     }
     store.counters.userId += 1;
     const newUser = {
@@ -612,6 +675,10 @@ async function startServer() {
       monthly_ads_month: "",
       monthly_ads_count: 0,
       monthly_coins_earned: 0,
+      register_ip: clientIp,
+      last_ip: clientIp,
+      device_id: deviceId,
+      referral_blocked_reason: referralBlockedReason,
       created_at: Date.now()
     };
     if (referrer) {
@@ -624,14 +691,21 @@ async function startServer() {
         referrer.coins += refSignupBonus;
         referrer.referral_coins_earned += refSignupBonus;
       }
+      referralStatus = "credited";
+      referralMessage = `\u09B0\u09C7\u09AB\u09BE\u09B0\u09C7\u09B2 \u09B8\u09AB\u09B2! ${referrer.name} (${referrer.uid}) \u099F\u09BF\u09AE\u09C7 \u09AF\u09C1\u0995\u09CD\u09A4 \u09B9\u09DF\u09C7\u099B\u09C7\u09A8\u0964`;
     }
     store.users.push(newUser);
     saveDatabase();
     const token = signToken(newUser.id);
-    res.status(201).json({ token, user: sanitizeUser(newUser) });
+    res.status(201).json({
+      token,
+      user: sanitizeUser(newUser),
+      referralStatus,
+      referralMessage
+    });
   });
   app.post("/api/auth/login", (req, res) => {
-    const { email, password } = req.body;
+    const { email, password, deviceId: bodyDeviceId } = req.body;
     if (typeof email !== "string" || typeof password !== "string") {
       res.status(400).json({ error: "\u0987\u09AE\u09C7\u0987\u09B2 \u098F\u09AC\u0982 \u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u09A6\u09BF\u09A8\u0964" });
       return;
@@ -646,6 +720,11 @@ async function startServer() {
       res.status(403).json({ error: "\u0986\u09AA\u09A8\u09BE\u09B0 \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F \u09B8\u09BE\u09AE\u09DF\u09BF\u0995\u09AD\u09BE\u09AC\u09C7 \u09B8\u09CD\u09A5\u0997\u09BF\u09A4 \u0995\u09B0\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
       return;
     }
+    const clientIp = getClientIp(req);
+    const deviceId = getDeviceId(req, bodyDeviceId);
+    if (clientIp) user.last_ip = clientIp;
+    if (deviceId) user.device_id = deviceId;
+    saveDatabase();
     const token = signToken(user.id);
     res.json({ token, user: sanitizeUser(user) });
   });
@@ -1346,7 +1425,7 @@ async function startServer() {
   });
   app.get("/api/admin/overview", requireAdmin, (_req, res) => {
     const users = store.users.map((u) => ({
-      ...sanitizeUser(u),
+      ...sanitizeUser(u, true),
       links_count: store.ads.filter((a) => a.owner_id === u.id && !a.is_admin_ad).length
     })).sort((a, b) => b.created_at - a.created_at);
     const ads = [...store.ads].sort(
@@ -1704,7 +1783,8 @@ async function startServer() {
       "vip_gold_ads",
       "vip_gold_refs",
       "vip_gold_bonus_pct",
-      "vip_gold_fee_pct"
+      "vip_gold_fee_pct",
+      "prevent_same_ip_device_referral"
     ];
     for (const key of allowedKeys) {
       if (typeof incoming[key] === "string") {

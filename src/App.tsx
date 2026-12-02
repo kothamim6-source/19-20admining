@@ -1,5 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  CheckCircle2,
   Coins,
   Globe,
   Home,
@@ -9,8 +11,9 @@ import {
   Trophy,
   User as UserIcon,
   Wallet,
+  X,
 } from 'lucide-react';
-import { api, setAuthToken } from './api';
+import { api, getAuthToken, setAuthToken } from './api';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthModal } from './components/AuthModal';
 import { HomeFeed } from './components/HomeFeed';
@@ -67,6 +70,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   vip_gold_refs: '10',
   vip_gold_bonus_pct: '20',
   vip_gold_fee_pct: '0',
+  prevent_same_ip_device_referral: 'true',
 };
 
 type AppTab = 'home' | 'leaderboard' | 'profile' | 'wallet' | 'admin';
@@ -90,6 +94,30 @@ function AppContent() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [initialReferralCode, setInitialReferralCode] = useState('');
+  const [toast, setToast] = useState<{
+    id: number;
+    type: 'success' | 'warning' | 'error';
+    text: string;
+  } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const notify = useCallback((type: 'success' | 'warning' | 'error', text: string) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ id: Date.now(), type, text });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 4500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -97,7 +125,9 @@ function AppContent() {
     const ref = params.get('ref')?.trim().toUpperCase();
     if (ref) {
       setInitialReferralCode(ref);
-      setAuthModalOpen(true);
+      if (!getAuthToken()) {
+        setAuthModalOpen(true);
+      }
     }
   }, []);
 
@@ -109,10 +139,6 @@ function AppContent() {
       // keep defaults if offline
     }
   }, []);
-
-  useEffect(() => {
-    void loadInitialPublic();
-  }, [loadInitialPublic]);
 
   const loadUserLinks = useCallback(async (loggedInUser: UserProfile | null) => {
     if (!loggedInUser) {
@@ -127,10 +153,31 @@ function AppContent() {
     }
   }, []);
 
-  const handleAuthSuccess = (loggedInUser: UserProfile) => {
+  useEffect(() => {
+    void loadInitialPublic();
+    if (getAuthToken()) {
+      void api
+        .getMe()
+        .then((res) => {
+          setUser(res.user);
+          void loadUserLinks(res.user);
+        })
+        .catch(() => {
+          setAuthToken(null);
+        });
+    }
+  }, [loadInitialPublic, loadUserLinks]);
+
+  const handleAuthSuccess = (
+    loggedInUser: UserProfile,
+    notice?: { type: 'success' | 'warning'; text: string }
+  ) => {
     setUser(loggedInUser);
     void loadUserLinks(loggedInUser);
     void loadInitialPublic();
+    if (notice?.text) {
+      notify(notice.type, notice.text);
+    }
   };
 
   const handleLogout = () => {
@@ -162,6 +209,43 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-[#F6F4EC] text-[#1E2420] flex flex-col">
+      {/* Global Floating Toast Banner */}
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          aria-live="polite"
+          className={`fixed top-16 right-4 left-4 sm:left-auto sm:w-[400px] z-50 rounded-2xl border px-4 py-3 shadow-lg flex items-start justify-between gap-3 animate-toast-in ${
+            toast.type === 'success'
+              ? 'bg-[#154636] border-[#1D5B47] text-white'
+              : toast.type === 'warning'
+              ? 'bg-[#FFF8E6] border-[#D99B26] text-[#5D3D08]'
+              : 'bg-red-700 border-red-800 text-white'
+          }`}
+        >
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm font-semibold leading-snug">
+            {toast.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-[#A6E8CE] shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  toast.type === 'warning' ? 'text-[#C67D1A]' : 'text-red-200'
+                }`}
+              />
+            )}
+            <span>{toast.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label={t('btn_close')}
+            className="opacity-80 hover:opacity-100 shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Desktop & Mobile Top Navigation (3-zone contract) */}
       <header className="sticky top-0 z-40 bg-[#FAF8F2]/95 backdrop-blur-md border-b border-[#E6E2D6]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
@@ -175,7 +259,7 @@ function AppContent() {
           </button>
 
           {/* Zone 2: Clean Desktop Text Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-[#5C645E]">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-[#4B554E]">
             <button
               type="button"
               onClick={() => setActiveTab('home')}
@@ -305,6 +389,7 @@ function AppContent() {
               openProtectedTab(tab);
             }}
             onOpenSubscribe={openSubscribe}
+            onNotify={notify}
           />
         )}
 
@@ -322,6 +407,7 @@ function AppContent() {
               setWalletInitialSection('recharge');
               setActiveTab('wallet');
             }}
+            onNotify={notify}
           />
         )}
 
@@ -331,6 +417,7 @@ function AppContent() {
             settings={settings}
             onUserUpdated={setUser}
             initialSection={walletInitialSection}
+            onNotify={notify}
           />
         )}
 
@@ -357,7 +444,7 @@ function AppContent() {
             type="button"
             onClick={() => setActiveTab('home')}
             className={`flex flex-col items-center justify-center min-h-[44px] ${
-              activeTab === 'home' ? 'text-[#1D5B47]' : 'text-[#646B66]'
+              activeTab === 'home' ? 'text-[#1D5B47]' : 'text-[#4B554E]'
             }`}
           >
             <Home className="w-5 h-5" />
@@ -368,7 +455,7 @@ function AppContent() {
             type="button"
             onClick={() => setActiveTab('leaderboard')}
             className={`flex flex-col items-center justify-center min-h-[44px] ${
-              activeTab === 'leaderboard' ? 'text-[#1D5B47]' : 'text-[#646B66]'
+              activeTab === 'leaderboard' ? 'text-[#1D5B47]' : 'text-[#4B554E]'
             }`}
           >
             <Trophy className="w-5 h-5" />
@@ -382,7 +469,7 @@ function AppContent() {
               openProtectedTab('wallet');
             }}
             className={`flex flex-col items-center justify-center min-h-[44px] ${
-              activeTab === 'wallet' ? 'text-[#1D5B47]' : 'text-[#646B66]'
+              activeTab === 'wallet' ? 'text-[#1D5B47]' : 'text-[#4B554E]'
             }`}
           >
             <Wallet className="w-5 h-5" />
@@ -393,7 +480,7 @@ function AppContent() {
             type="button"
             onClick={() => openProtectedTab('profile')}
             className={`flex flex-col items-center justify-center min-h-[44px] ${
-              activeTab === 'profile' ? 'text-[#1D5B47]' : 'text-[#646B66]'
+              activeTab === 'profile' ? 'text-[#1D5B47]' : 'text-[#4B554E]'
             }`}
           >
             <UserIcon className="w-5 h-5" />
@@ -405,7 +492,7 @@ function AppContent() {
               type="button"
               onClick={() => openProtectedTab('admin')}
               className={`flex flex-col items-center justify-center min-h-[44px] ${
-                activeTab === 'admin' ? 'text-[#1D5B47]' : 'text-[#646B66]'
+                activeTab === 'admin' ? 'text-[#1D5B47]' : 'text-[#4B554E]'
               }`}
             >
               <ShieldCheck className="w-5 h-5" />
