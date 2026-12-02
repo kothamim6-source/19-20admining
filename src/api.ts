@@ -197,6 +197,7 @@ export const api = {
     durationSeconds: number;
     rewardCoins: number;
     code?: string;
+    isPinned?: boolean;
   }) =>
     request<{ ad: UserLink }>('/api/admin/ads', {
       method: 'POST',
@@ -212,6 +213,7 @@ export const api = {
       title?: string;
       boostHours?: number;
       clearBoost?: boolean;
+      isPinned?: boolean;
     }
   ) =>
     request<{ ad: UserLink }>(`/api/admin/ads/${id}`, {

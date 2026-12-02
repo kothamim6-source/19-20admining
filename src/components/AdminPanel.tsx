@@ -7,6 +7,7 @@ import {
   Copy,
   KeyRound,
   PauseCircle,
+  Pin,
   PlayCircle,
   Plus,
   RefreshCw,
@@ -61,6 +62,7 @@ export function AdminPanel({
   const [adDuration, setAdDuration] = useState('15');
   const [adReward, setAdReward] = useState('15');
   const [adCode, setAdCode] = useState('');
+  const [adPinned, setAdPinned] = useState(false);
   const [creatingAd, setCreatingAd] = useState(false);
 
   // New Redeem Code Form
@@ -187,11 +189,17 @@ export function AdminPanel({
         durationSeconds: Number.parseInt(adDuration, 10) || 15,
         rewardCoins: Number.parseInt(adReward, 10) || 15,
         code: adCode || undefined,
+        isPinned: adPinned,
       });
-      setAds((prev) => [res.ad, ...prev]);
+      setAds((prev) =>
+        [res.ad, ...prev].sort(
+          (a, b) => (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0) || b.created_at - a.created_at
+        )
+      );
       setAdTitle('');
       setAdUrl('');
       setAdCode('');
+      setAdPinned(false);
       setNotice({ type: 'success', text: 'নতুন অ্যাডমিন এড সফলভাবে যোগ হয়েছে!' });
     } catch (err) {
       setNotice({
@@ -213,6 +221,32 @@ export function AdminPanel({
       setNotice({
         type: 'error',
         text: err instanceof Error ? err.message : 'এড আপডেট করা যায়নি।',
+      });
+    }
+  };
+
+  const handleToggleAdPin = async (ad: UserLink) => {
+    const nextPinned = !ad.is_pinned;
+    setNotice(null);
+    try {
+      const res = await api.updateAdminAd(ad.id, { isPinned: nextPinned });
+      setAds((prev) =>
+        prev
+          .map((a) => (a.id === ad.id ? res.ad : a))
+          .sort(
+            (a, b) => (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0) || b.created_at - a.created_at
+          )
+      );
+      setNotice({
+        type: 'success',
+        text: nextPinned
+          ? `"${ad.code}" সবার উপরে পিন করা হয়েছে।`
+          : `"${ad.code}" থেকে পিন সরানো হয়েছে।`,
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'পিন আপডেট করা যায়নি।',
       });
     }
   };
@@ -741,6 +775,16 @@ export function AdminPanel({
                   </div>
                 </div>
 
+                <label className="flex items-center gap-2 text-xs font-semibold text-[#1E2420] cursor-pointer select-none pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={adPinned}
+                    onChange={(e) => setAdPinned(e.target.checked)}
+                    className="w-4 h-4 accent-[#1D5B47] rounded cursor-pointer"
+                  />
+                  <span>{t('adm_pin_checkbox')}</span>
+                </label>
+
                 <button
                   type="submit"
                   disabled={creatingAd}
@@ -759,16 +803,25 @@ export function AdminPanel({
                 <div className="divide-y divide-[#EFECE2]">
                   {ads.map((ad) => {
                     const isBoosted = (ad.boost_expires_at ?? 0) > Date.now();
+                    const isPinned = Boolean(ad.is_pinned);
                     const boostHours =
                       Number.parseInt(settingsForm?.boost_duration_hours || '6', 10) || 6;
                     return (
                       <div
                         key={ad.id}
-                        className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                        className={`px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+                          isPinned ? 'bg-[#F5FAF7]' : ''
+                        }`}
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold font-mono-num text-[#1E2420]">{ad.code}</span>
+                            {isPinned && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1D5B47]">
+                                <Pin className="w-3 h-3 fill-[#1D5B47]" />
+                                {t('adm_pinned_tag')}
+                              </span>
+                            )}
                             {isBoosted && (
                               <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#9C610C]">
                                 · ⚡ Boosted
@@ -795,6 +848,18 @@ export function AdminPanel({
                         </div>
 
                         <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleAdPin(ad)}
+                            className={`px-2.5 py-1.5 rounded-lg border font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                              isPinned
+                                ? 'border-[#1D5B47] bg-[#1D5B47] text-white'
+                                : 'border-[#DFDBD0] bg-white text-[#1E2420] hover:border-[#1D5B47] hover:text-[#1D5B47]'
+                            }`}
+                          >
+                            <Pin className="w-3.5 h-3.5" />
+                            {isPinned ? t('adm_unpin_btn') : t('adm_pin_btn')}
+                          </button>
                           <button
                             type="button"
                             onClick={() => void handleToggleAdBoost(ad)}

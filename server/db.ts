@@ -43,6 +43,7 @@ export interface DbAd {
   status: 'active' | 'paused';
   views_count: number;
   boost_expires_at: number;
+  is_pinned?: boolean;
   created_at: number;
 }
 
@@ -357,6 +358,7 @@ function loadDatabase(): DatabaseState {
     const hydratedAds: DbAd[] = rawAds.map((a) => ({
       ...a,
       boost_expires_at: typeof a.boost_expires_at === 'number' ? a.boost_expires_at : 0,
+      is_pinned: Boolean(a.is_pinned),
     }));
     const rawSessions = Array.isArray(parsed.view_sessions) ? parsed.view_sessions : [];
     const hydratedSessions: DbViewSession[] = rawSessions.map((s) => ({

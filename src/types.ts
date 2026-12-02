@@ -79,6 +79,7 @@ export interface UserLink {
   status: 'active' | 'paused';
   views_count: number;
   boost_expires_at?: number;
+  is_pinned?: boolean;
   created_at: number;
 }
 

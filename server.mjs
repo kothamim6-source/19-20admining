@@ -192,7 +192,8 @@ function loadDatabase() {
     const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
     const hydratedAds = rawAds.map((a) => ({
       ...a,
-      boost_expires_at: typeof a.boost_expires_at === "number" ? a.boost_expires_at : 0
+      boost_expires_at: typeof a.boost_expires_at === "number" ? a.boost_expires_at : 0,
+      is_pinned: Boolean(a.is_pinned)
     }));
     const rawSessions = Array.isArray(parsed.view_sessions) ? parsed.view_sessions : [];
     const hydratedSessions = rawSessions.map((s) => ({
@@ -681,6 +682,9 @@ async function startServer() {
       if (requireMin5 && (linkCounts.get(owner.id) || 0) < 5) return false;
       return true;
     }).sort((a, b) => {
+      const aPinned = a.is_pinned ? 1 : 0;
+      const bPinned = b.is_pinned ? 1 : 0;
+      if (bPinned !== aPinned) return bPinned - aPinned;
       const aBoosted = (a.boost_expires_at || 0) > now ? 1 : 0;
       const bBoosted = (b.boost_expires_at || 0) > now ? 1 : 0;
       if (bBoosted !== aBoosted) return bBoosted - aBoosted;
@@ -1056,6 +1060,7 @@ async function startServer() {
       status: "active",
       views_count: 0,
       boost_expires_at: 0,
+      is_pinned: false,
       created_at: Date.now()
     };
     store.ads.push(newAd);
@@ -1344,7 +1349,9 @@ async function startServer() {
       ...sanitizeUser(u),
       links_count: store.ads.filter((a) => a.owner_id === u.id && !a.is_admin_ad).length
     })).sort((a, b) => b.created_at - a.created_at);
-    const ads = [...store.ads].sort((a, b) => b.created_at - a.created_at);
+    const ads = [...store.ads].sort(
+      (a, b) => (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0) || b.created_at - a.created_at
+    );
     const withdrawals = [...store.withdrawals].sort((a, b) => b.created_at - a.created_at);
     const payments = [...store.payments].sort((a, b) => b.created_at - a.created_at);
     const redeemCodes = [...store.redeem_codes].sort((a, b) => b.created_at - a.created_at);
@@ -1442,7 +1449,7 @@ async function startServer() {
   });
   app.post("/api/admin/ads", requireAdmin, (req, res) => {
     const admin = req.authUser;
-    const { title, url, durationSeconds, rewardCoins, code } = req.body;
+    const { title, url, durationSeconds, rewardCoins, code, isPinned } = req.body;
     if (typeof url !== "string") {
       res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u098F\u09A1 \u09B2\u09BF\u0982\u0995 \u09A6\u09BF\u09A8\u0964" });
       return;
@@ -1471,6 +1478,7 @@ async function startServer() {
       status: "active",
       views_count: 0,
       boost_expires_at: 0,
+      is_pinned: isPinned === true,
       created_at: Date.now()
     };
     store.ads.push(newAd);
@@ -1484,7 +1492,7 @@ async function startServer() {
       res.status(404).json({ error: "\u098F\u09A1 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
       return;
     }
-    const { status, durationSeconds, rewardCoins, title, boostHours, clearBoost } = req.body;
+    const { status, durationSeconds, rewardCoins, title, boostHours, clearBoost, isPinned } = req.body;
     if (status === "active" || status === "paused") {
       ad.status = status;
     }
@@ -1503,6 +1511,9 @@ async function startServer() {
     } else if (typeof boostHours === "number" && Number.isFinite(boostHours) && boostHours > 0) {
       const base = Math.max(Date.now(), ad.boost_expires_at || 0);
       ad.boost_expires_at = base + Math.min(720, boostHours) * 60 * 60 * 1e3;
+    }
+    if (typeof isPinned === "boolean") {
+      ad.is_pinned = isPinned;
     }
     saveDatabase();
     res.json({ ad });

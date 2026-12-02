@@ -233,6 +233,10 @@ const bn = {
   adm_redeem_list_title: 'সকল রিডিম কোড লিস্ট',
   adm_redeem_empty: 'এখনো কোনো রিডিম কোড তৈরি করা হয়নি।',
   adm_redeem_used: 'ব্যবহার: {used} / {max} জন',
+  adm_pin_checkbox: 'সবার উপরে পিন করে রাখুন (ইউজারদের কাছে পিন চিহ্ন দেখাবে না)',
+  adm_pin_btn: 'পিন করুন',
+  adm_unpin_btn: 'পিন সরান',
+  adm_pinned_tag: 'পিন করা',
   adm_save_settings: 'সেটিংস সেভ করুন',
 };
 
@@ -469,6 +473,10 @@ const en: Record<TranslationKey, string> = {
   adm_redeem_list_title: 'All Redeem Codes',
   adm_redeem_empty: 'No redeem codes created yet.',
   adm_redeem_used: 'Used: {used} / {max} users',
+  adm_pin_checkbox: 'Pin to top of feed (hidden from user badges)',
+  adm_pin_btn: 'Pin Top',
+  adm_unpin_btn: 'Unpin',
+  adm_pinned_tag: 'Pinned',
   adm_save_settings: 'Save Settings',
 };
 
@@ -703,6 +711,10 @@ const hi: Record<TranslationKey, string> = {
   adm_redeem_list_title: 'सभी रिडीम कोड लिस्ट',
   adm_redeem_empty: 'अभी तक कोई रिडीम कोड नहीं बनाया गया है।',
   adm_redeem_used: 'उपयोग: {used} / {max} लोग',
+  adm_pin_checkbox: 'सबसे ऊपर पिन करें (यूज़र्स को पिन बैज नहीं दिखेगा)',
+  adm_pin_btn: 'पिन करें',
+  adm_unpin_btn: 'पिन हटाएं',
+  adm_pinned_tag: 'पिन किया गया',
   adm_save_settings: 'सेटिंग्स सेव करें',
 };
 

@@ -550,6 +550,9 @@ async function startServer() {
         return true;
       })
       .sort((a, b) => {
+        const aPinned = a.is_pinned ? 1 : 0;
+        const bPinned = b.is_pinned ? 1 : 0;
+        if (bPinned !== aPinned) return bPinned - aPinned;
         const aBoosted = (a.boost_expires_at || 0) > now ? 1 : 0;
         const bBoosted = (b.boost_expires_at || 0) > now ? 1 : 0;
         if (bBoosted !== aBoosted) return bBoosted - aBoosted;
@@ -1012,6 +1015,7 @@ async function startServer() {
       status: 'active',
       views_count: 0,
       boost_expires_at: 0,
+      is_pinned: false,
       created_at: Date.now(),
     };
 
@@ -1374,7 +1378,9 @@ async function startServer() {
       }))
       .sort((a, b) => b.created_at - a.created_at);
 
-    const ads = [...store.ads].sort((a, b) => b.created_at - a.created_at);
+    const ads = [...store.ads].sort(
+      (a, b) => (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0) || b.created_at - a.created_at
+    );
     const withdrawals = [...store.withdrawals].sort((a, b) => b.created_at - a.created_at);
     const payments = [...store.payments].sort((a, b) => b.created_at - a.created_at);
     const redeemCodes = [...store.redeem_codes].sort((a, b) => b.created_at - a.created_at);
@@ -1499,12 +1505,13 @@ async function startServer() {
 
   app.post('/api/admin/ads', requireAdmin, (req: AuthenticatedRequest, res) => {
     const admin = req.authUser!;
-    const { title, url, durationSeconds, rewardCoins, code } = req.body as {
+    const { title, url, durationSeconds, rewardCoins, code, isPinned } = req.body as {
       title?: unknown;
       url?: unknown;
       durationSeconds?: unknown;
       rewardCoins?: unknown;
       code?: unknown;
+      isPinned?: unknown;
     };
 
     if (typeof url !== 'string') {
@@ -1543,6 +1550,7 @@ async function startServer() {
       status: 'active',
       views_count: 0,
       boost_expires_at: 0,
+      is_pinned: isPinned === true,
       created_at: Date.now(),
     };
 
@@ -1559,14 +1567,16 @@ async function startServer() {
       return;
     }
 
-    const { status, durationSeconds, rewardCoins, title, boostHours, clearBoost } = req.body as {
-      status?: unknown;
-      durationSeconds?: unknown;
-      rewardCoins?: unknown;
-      title?: unknown;
-      boostHours?: unknown;
-      clearBoost?: unknown;
-    };
+    const { status, durationSeconds, rewardCoins, title, boostHours, clearBoost, isPinned } =
+      req.body as {
+        status?: unknown;
+        durationSeconds?: unknown;
+        rewardCoins?: unknown;
+        title?: unknown;
+        boostHours?: unknown;
+        clearBoost?: unknown;
+        isPinned?: unknown;
+      };
 
     if (status === 'active' || status === 'paused') {
       ad.status = status;
@@ -1586,6 +1596,9 @@ async function startServer() {
     } else if (typeof boostHours === 'number' && Number.isFinite(boostHours) && boostHours > 0) {
       const base = Math.max(Date.now(), ad.boost_expires_at || 0);
       ad.boost_expires_at = base + Math.min(720, boostHours) * 60 * 60 * 1000;
+    }
+    if (typeof isPinned === 'boolean') {
+      ad.is_pinned = isPinned;
     }
 
     saveDatabase();
