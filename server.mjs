@@ -4,7 +4,6 @@ import crypto from "node:crypto";
 import fs2 from "node:fs";
 import path2 from "node:path";
 import express from "express";
-import { createServer as createViteServer } from "vite";
 
 // server/db.ts
 import fs from "node:fs";
@@ -233,7 +232,8 @@ function saveDatabase(state = store) {
 }
 
 // server.ts
-var PORT = Number(process.env.PORT) || 3e3;
+var rawPort = process.env.PORT;
+var PORT = rawPort && /^\d+$/.test(rawPort) ? Number(rawPort) : rawPort || 3e3;
 var SESSION_SECRET = process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16 ? process.env.SESSION_SECRET.trim() : crypto.randomBytes(32).toString("hex");
 var VALID_DURATIONS = [10, 15, 20, 30, 45, 60];
 var BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
@@ -1719,6 +1719,7 @@ async function startServer() {
   const distPath = fs2.existsSync(rawDistPath) ? rawDistPath : cpanelDistPath;
   const isProd = process.env.NODE_ENV === "production" || fs2.existsSync(distPath) && process.env.VITE_DEV !== "true" && process.argv[1]?.endsWith("server.ts") === false;
   if (!isProd && process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa"
@@ -1730,9 +1731,14 @@ async function startServer() {
       res.sendFile(path2.join(distPath, "index.html"));
     });
   }
-  app.listen(PORT, "0.0.0.0", () => {
+  const onListen = () => {
     console.log(`AdMint server running on http://0.0.0.0:${PORT}`);
-  });
+  };
+  if (typeof PORT === "number") {
+    app.listen(PORT, "0.0.0.0", onListen);
+  } else {
+    app.listen(PORT, onListen);
+  }
 }
 startServer().catch((err) => {
   console.error("Failed to start server:", err);
