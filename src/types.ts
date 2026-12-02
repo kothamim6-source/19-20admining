@@ -62,10 +62,14 @@ export interface UserProfile {
   daily_ads_count: number;
   daily_coins_earned: number;
   daily_mission_claimed: boolean;
+  weekly_ads_week?: string;
+  weekly_ads_count?: number;
+  weekly_coins_earned?: number;
   monthly_ads_month: string;
   monthly_ads_count: number;
   monthly_coins_earned: number;
   today_date?: string;
+  current_week?: string;
   current_month?: string;
   vip?: VipInfo;
   spin_tickets?: number;
@@ -75,6 +79,7 @@ export interface UserProfile {
   miner_level?: MinerLevelInfo;
   achievements?: AchievementItem[];
   unread_notifications?: number;
+  last_mystery_box_at?: number;
   created_at: number;
   links_count?: number;
   register_ip?: string;
@@ -214,6 +219,14 @@ export interface AppSettings {
   spin_enabled: string;
   spin_daily_free: string;
   spin_ads_per_ticket: string;
+  mystery_box_enabled: string;
+  mystery_box_cooldown_minutes: string;
+  mystery_box_min_coins: string;
+  mystery_box_max_coins: string;
+  weekly_prize_enabled: string;
+  weekly_prize_1_coins: string;
+  weekly_prize_2_coins: string;
+  weekly_prize_3_coins: string;
 }
 
 export interface ReferralMember {
@@ -229,6 +242,53 @@ export interface LeaderboardEntry {
   name: string;
   ads_viewed: number;
   coins_earned: number;
+}
+
+export interface WeeklyPrizeWinner {
+  rank: number;
+  uid: string;
+  name: string;
+  ads_viewed: number;
+  coins_earned: number;
+  prize_coins: number;
+}
+
+export interface WeeklyPrizeRecord {
+  week: string;
+  awarded_at: number;
+  winners: WeeklyPrizeWinner[];
+}
+
+export interface WeeklyPrizesConfig {
+  enabled: boolean;
+  prize1: number;
+  prize2: number;
+  prize3: number;
+  currentWeekAwarded: boolean;
+}
+
+export interface SpecialTaskItem {
+  id: number;
+  title: string;
+  description: string;
+  url: string;
+  platform: 'telegram' | 'youtube' | 'website' | 'social';
+  reward_coins: number;
+  total_completed: number;
+  completed: boolean;
+  created_at: number;
+}
+
+export interface AdminSpecialTaskItem {
+  id: number;
+  title: string;
+  description: string;
+  url: string;
+  platform: 'telegram' | 'youtube' | 'website' | 'social';
+  reward_coins: number;
+  completed_user_ids: number[];
+  status: 'active' | 'paused';
+  created_at: number;
 }
 
 export interface RedeemCodeItem {

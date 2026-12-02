@@ -79,6 +79,14 @@ const DEFAULT_SETTINGS: AppSettings = {
   spin_enabled: 'true',
   spin_daily_free: '1',
   spin_ads_per_ticket: '10',
+  mystery_box_enabled: 'true',
+  mystery_box_cooldown_minutes: '120',
+  mystery_box_min_coins: '5',
+  mystery_box_max_coins: '30',
+  weekly_prize_enabled: 'true',
+  weekly_prize_1_coins: '200',
+  weekly_prize_2_coins: '100',
+  weekly_prize_3_coins: '50',
 };
 
 type AppTab = 'home' | 'leaderboard' | 'profile' | 'wallet' | 'admin';

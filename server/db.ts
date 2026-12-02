@@ -36,6 +36,10 @@ export interface DbUser {
   total_spins_used?: number;
   claimed_badges?: string[];
   xp?: number;
+  last_mystery_box_at?: number;
+  weekly_ads_week?: string;
+  weekly_ads_count?: number;
+  weekly_coins_earned?: number;
   created_at: number;
 }
 
@@ -123,6 +127,33 @@ export interface DbNotification {
   created_at: number;
 }
 
+export interface DbSpecialTask {
+  id: number;
+  title: string;
+  description: string;
+  url: string;
+  platform: 'telegram' | 'youtube' | 'website' | 'social';
+  reward_coins: number;
+  completed_user_ids: number[];
+  status: 'active' | 'paused';
+  created_at: number;
+}
+
+export interface WeeklyPrizeWinner {
+  rank: number;
+  uid: string;
+  name: string;
+  ads_viewed: number;
+  coins_earned: number;
+  prize_coins: number;
+}
+
+export interface WeeklyPrizeRecord {
+  week: string;
+  awarded_at: number;
+  winners: WeeklyPrizeWinner[];
+}
+
 export interface AppSettings {
   bkash_number: string;
   nagad_number: string;
@@ -175,6 +206,14 @@ export interface AppSettings {
   spin_enabled: string;
   spin_daily_free: string;
   spin_ads_per_ticket: string;
+  mystery_box_enabled: string;
+  mystery_box_cooldown_minutes: string;
+  mystery_box_min_coins: string;
+  mystery_box_max_coins: string;
+  weekly_prize_enabled: string;
+  weekly_prize_1_coins: string;
+  weekly_prize_2_coins: string;
+  weekly_prize_3_coins: string;
 }
 
 export interface DatabaseState {
@@ -185,6 +224,7 @@ export interface DatabaseState {
     paymentId: number;
     redeemCodeId: number;
     notificationId: number;
+    taskId: number;
   };
   users: DbUser[];
   ads: DbAd[];
@@ -193,6 +233,8 @@ export interface DatabaseState {
   payments: DbPayment[];
   redeem_codes: DbRedeemCode[];
   notifications: DbNotification[];
+  special_tasks: DbSpecialTask[];
+  weekly_prize_history: WeeklyPrizeRecord[];
   settings: AppSettings;
 }
 
@@ -251,6 +293,14 @@ const defaultSettings: AppSettings = {
   spin_enabled: 'true',
   spin_daily_free: '1',
   spin_ads_per_ticket: '10',
+  mystery_box_enabled: 'true',
+  mystery_box_cooldown_minutes: '120',
+  mystery_box_min_coins: '5',
+  mystery_box_max_coins: '30',
+  weekly_prize_enabled: 'true',
+  weekly_prize_1_coins: '200',
+  weekly_prize_2_coins: '100',
+  weekly_prize_3_coins: '50',
 };
 
 function createInitialState(): DatabaseState {
@@ -263,6 +313,7 @@ function createInitialState(): DatabaseState {
       paymentId: 0,
       redeemCodeId: 0,
       notificationId: 0,
+      taskId: 0,
     },
     users: [],
     ads: [
@@ -352,6 +403,8 @@ function createInitialState(): DatabaseState {
     payments: [],
     redeem_codes: [],
     notifications: [],
+    special_tasks: [],
+    weekly_prize_history: [],
     settings: { ...defaultSettings },
   };
 }
@@ -398,6 +451,10 @@ function loadDatabase(): DatabaseState {
       total_spins_used: typeof u.total_spins_used === 'number' ? u.total_spins_used : 0,
       claimed_badges: Array.isArray(u.claimed_badges) ? u.claimed_badges : [],
       xp: typeof u.xp === 'number' ? u.xp : 0,
+      last_mystery_box_at: typeof u.last_mystery_box_at === 'number' ? u.last_mystery_box_at : 0,
+      weekly_ads_week: typeof u.weekly_ads_week === 'string' ? u.weekly_ads_week : '',
+      weekly_ads_count: typeof u.weekly_ads_count === 'number' ? u.weekly_ads_count : 0,
+      weekly_coins_earned: typeof u.weekly_coins_earned === 'number' ? u.weekly_coins_earned : 0,
     }));
     const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
     const hydratedAds: DbAd[] = rawAds.map((a) => ({
@@ -417,6 +474,14 @@ function loadDatabase(): DatabaseState {
       expires_at: typeof r.expires_at === 'number' ? r.expires_at : 0,
     }));
     const rawNotifications = Array.isArray(parsed.notifications) ? parsed.notifications : [];
+    const rawTasks = Array.isArray(parsed.special_tasks) ? parsed.special_tasks : [];
+    const hydratedTasks: DbSpecialTask[] = rawTasks.map((t) => ({
+      ...t,
+      completed_user_ids: Array.isArray(t.completed_user_ids) ? t.completed_user_ids : [],
+    }));
+    const rawPrizeHistory = Array.isArray(parsed.weekly_prize_history)
+      ? parsed.weekly_prize_history
+      : [];
     return {
       counters: { ...initial.counters, ...(parsed.counters || {}) },
       users: hydratedUsers,
@@ -426,6 +491,8 @@ function loadDatabase(): DatabaseState {
       payments: Array.isArray(parsed.payments) ? parsed.payments : [],
       redeem_codes: hydratedRedeemCodes,
       notifications: rawNotifications,
+      special_tasks: hydratedTasks,
+      weekly_prize_history: rawPrizeHistory,
       settings: { ...defaultSettings, ...(parsed.settings || {}) },
     };
   } catch {

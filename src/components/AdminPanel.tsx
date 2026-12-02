@@ -6,7 +6,12 @@ import {
   CheckCircle2,
   Coins,
   Copy,
+  Crown,
+  ExternalLink,
+  Globe,
   KeyRound,
+  ListChecks,
+  Package,
   PauseCircle,
   Pin,
   PlayCircle,
@@ -27,11 +32,13 @@ import {
 import { api } from '../api';
 import { useLanguage } from '../i18n';
 import type {
+  AdminSpecialTaskItem,
   AppSettings,
   PaymentItem,
   RedeemCodeItem,
   UserLink,
   UserProfile,
+  WeeklyPrizeRecord,
   WithdrawalItem,
 } from '../types';
 
@@ -48,13 +55,16 @@ export function AdminPanel({
 }: AdminPanelProps) {
   const { t } = useLanguage();
   const [subTab, setSubTab] = useState<
-    'withdrawals' | 'payments' | 'ads' | 'redeem' | 'users' | 'settings'
+    'withdrawals' | 'payments' | 'ads' | 'redeem' | 'tasks' | 'users' | 'settings'
   >('withdrawals');
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [ads, setAds] = useState<UserLink[]>([]);
   const [withdrawals, setWithdrawals] = useState<WithdrawalItem[]>([]);
   const [payments, setPayments] = useState<PaymentItem[]>([]);
   const [redeemCodes, setRedeemCodes] = useState<RedeemCodeItem[]>([]);
+  const [specialTasks, setSpecialTasks] = useState<AdminSpecialTaskItem[]>([]);
+  const [weeklyPrizeHistory, setWeeklyPrizeHistory] = useState<WeeklyPrizeRecord[]>([]);
+  const [awardingWeekly, setAwardingWeekly] = useState(false);
   const [settingsForm, setSettingsForm] = useState<AppSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -75,6 +85,14 @@ export function AdminPanel({
   const [rExpireDays, setRExpireDays] = useState('0');
   const [creatingRedeem, setCreatingRedeem] = useState(false);
   const [copiedRedeemId, setCopiedRedeemId] = useState<number | null>(null);
+
+  // New Special Task Form
+  const [tTitle, setTTitle] = useState('');
+  const [tDesc, setTDesc] = useState('');
+  const [tUrl, setTUrl] = useState('');
+  const [tPlatform, setTPlatform] = useState<'telegram' | 'youtube' | 'website' | 'social'>('telegram');
+  const [tReward, setTReward] = useState('25');
+  const [creatingTask, setCreatingTask] = useState(false);
 
   // User search & per-user coin adjustment
   const [userSearch, setUserSearch] = useState('');
@@ -101,6 +119,8 @@ export function AdminPanel({
       setWithdrawals(data.withdrawals);
       setPayments(data.payments);
       setRedeemCodes(data.redeemCodes ?? []);
+      setSpecialTasks(data.specialTasks ?? []);
+      setWeeklyPrizeHistory(data.weeklyPrizeHistory ?? []);
       setSettingsForm(data.settings);
     } catch (err) {
       setNotice({
@@ -120,6 +140,7 @@ export function AdminPanel({
   const pendingPayments = payments.filter((p) => p.status === 'pending').length;
   const activeAdsCount = ads.filter((a) => a.status === 'active').length;
   const activeRedeemCount = redeemCodes.filter((r) => r.status === 'active').length;
+  const activeTasksCount = specialTasks.filter((task) => task.status === 'active').length;
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
@@ -451,6 +472,87 @@ export function AdminPanel({
     }
   };
 
+  const handleCreateTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    setCreatingTask(true);
+    try {
+      const res = await api.createAdminTask({
+        title: tTitle.trim(),
+        description: tDesc.trim() || undefined,
+        url: tUrl.trim(),
+        platform: tPlatform,
+        rewardCoins: Number.parseInt(tReward, 10) || 25,
+      });
+      setSpecialTasks((prev) => [res.task, ...prev]);
+      setTTitle('');
+      setTDesc('');
+      setTUrl('');
+      setTReward('25');
+      setNotice({
+        type: 'success',
+        text: `"${res.task.title}" স্পেশাল টাস্ক সফলভাবে যোগ করা হয়েছে!`,
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'টাস্ক যোগ করা যায়নি।',
+      });
+    } finally {
+      setCreatingTask(false);
+    }
+  };
+
+  const handleToggleTaskStatus = async (task: AdminSpecialTaskItem) => {
+    setNotice(null);
+    try {
+      const res = await api.updateAdminTask(task.id, {
+        status: task.status === 'active' ? 'paused' : 'active',
+      });
+      setSpecialTasks((prev) => prev.map((item) => (item.id === task.id ? res.task : item)));
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'টাস্ক আপডেট করা যায়নি।',
+      });
+    }
+  };
+
+  const handleDeleteTask = async (id: number) => {
+    setNotice(null);
+    try {
+      await api.deleteAdminTask(id);
+      setSpecialTasks((prev) => prev.filter((item) => item.id !== id));
+      setNotice({ type: 'success', text: 'স্পেশাল টাস্ক ডিলিট করা হয়েছে।' });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'টাস্ক ডিলিট করা যায়নি।',
+      });
+    }
+  };
+
+  const handleAwardWeeklyNow = async () => {
+    setNotice(null);
+    setAwardingWeekly(true);
+    try {
+      const res = await api.awardWeeklyPrizesNow();
+      setWeeklyPrizeHistory((prev) => [res.record, ...prev]);
+      void loadOverview();
+      setNotice({
+        type: 'success',
+        text: `সাপ্তাহিক পুরস্কার (${res.record.week}) টপ ${res.record.winners.length} বিজয়ীকে বিতরণ করা হয়েছে!`,
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'সাপ্তাহিক পুরস্কার বিতরণ করা যায়নি।',
+      });
+    } finally {
+      setAwardingWeekly(false);
+    }
+  };
+
   return (
     <div className="space-y-5 pb-24 lg:pb-8">
       {/* Top KPI Row */}
@@ -488,6 +590,7 @@ export function AdminPanel({
               { id: 'payments', label: t('adm_tab_pay', { count: pendingPayments }) },
               { id: 'ads', label: t('adm_tab_ads') },
               { id: 'redeem', label: t('adm_tab_redeem', { count: activeRedeemCount }) },
+              { id: 'tasks', label: `স্পেশাল টাস্ক (${activeTasksCount})` },
               { id: 'users', label: t('adm_tab_users') },
               { id: 'settings', label: t('adm_tab_settings') },
             ] as const
@@ -1115,6 +1218,216 @@ export function AdminPanel({
                               type="button"
                               onClick={() => void handleDeleteRedeemCode(item.id)}
                               aria-label="Delete redeem code"
+                              className="game-btn game-btn-red px-2.5 py-1.5 text-xs"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 4B. Special Tasks Manager */}
+          {subTab === 'tasks' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <form
+                onSubmit={handleCreateTask}
+                className="lg:col-span-5 game-panel p-5 space-y-3.5"
+              >
+                <div className="flex items-center gap-2">
+                  <ListChecks className="w-4 h-4 text-[#38BDF8]" />
+                  <h2 className="text-sm font-bold text-white">নতুন স্পেশাল টাস্ক / অফার যোগ করুন</h2>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
+                    টাস্কের নাম
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={80}
+                    value={tTitle}
+                    onChange={(e) => setTTitle(e.target.value)}
+                    placeholder="যেমন: আমাদের টেলিগ্রাম চ্যানেলে জয়েন করুন"
+                    className="game-input w-full h-10 px-3 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
+                    সংক্ষিপ্ত নির্দেশনা (ঐচ্ছিক)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={140}
+                    value={tDesc}
+                    onChange={(e) => setTDesc(e.target.value)}
+                    placeholder="যেমন: চ্যানেল ওপেন করে জয়েন বাটনে চাপ দিন"
+                    className="game-input w-full h-10 px-3 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
+                    টাস্ক লিংক (URL)
+                  </label>
+                  <input
+                    type="url"
+                    required
+                    value={tUrl}
+                    onChange={(e) => setTUrl(e.target.value)}
+                    placeholder="https://t.me/... অথবা https://youtube.com/..."
+                    className="game-input w-full h-10 px-3 text-sm font-mono-num"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
+                      প্ল্যাটফর্ম
+                    </label>
+                    <select
+                      value={tPlatform}
+                      onChange={(e) =>
+                        setTPlatform(
+                          e.target.value as 'telegram' | 'youtube' | 'website' | 'social'
+                        )
+                      }
+                      className="game-input w-full h-10 px-3 text-xs"
+                    >
+                      <option value="telegram">Telegram</option>
+                      <option value="youtube">YouTube</option>
+                      <option value="website">Website / Offer</option>
+                      <option value="social">Social / Page</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
+                      পুরস্কার (Coins)
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      max={10000}
+                      value={tReward}
+                      onChange={(e) => setTReward(e.target.value)}
+                      className="game-input w-full h-10 px-3 text-sm font-mono-num"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={creatingTask}
+                  className="game-btn game-btn-blue w-full h-11 text-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  {creatingTask ? 'যোগ হচ্ছে...' : 'স্পেশাল টাস্ক পাবলিশ করুন'}
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 game-panel overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E]">
+                  <h2 className="text-sm font-bold text-white">
+                    সকল স্পেশাল টাস্ক ({specialTasks.length})
+                  </h2>
+                </div>
+                {specialTasks.length === 0 ? (
+                  <p className="p-6 text-xs text-[#CBD5E1]">
+                    এখনো কোনো স্পেশাল টাস্ক যোগ করা হয়নি।
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#253659]">
+                    {specialTasks.map((task) => {
+                      const doneCount = task.completed_user_ids?.length ?? 0;
+                      const platformLabel =
+                        task.platform === 'telegram'
+                          ? 'Telegram'
+                          : task.platform === 'youtube'
+                          ? 'YouTube'
+                          : task.platform === 'social'
+                          ? 'Social'
+                          : 'Website';
+                      return (
+                        <div
+                          key={task.id}
+                          className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="inline-flex items-center gap-1 font-bold text-[#38BDF8]">
+                                {task.platform === 'telegram' ? (
+                                  <Send className="w-3.5 h-3.5" />
+                                ) : task.platform === 'youtube' ? (
+                                  <PlayCircle className="w-3.5 h-3.5 text-[#F87171]" />
+                                ) : (
+                                  <Globe className="w-3.5 h-3.5 text-[#4ADE80]" />
+                                )}
+                                {platformLabel}
+                              </span>
+                              <span className="text-[#475569]">·</span>
+                              <span className="font-bold text-sm text-white truncate">
+                                {task.title}
+                              </span>
+                              <span className="font-bold font-mono-num text-[#FBBF24]">
+                                +{task.reward_coins} {t('coins_unit')}
+                              </span>
+                            </div>
+                            {task.description && (
+                              <p className="text-[11px] text-[#CBD5E1] mt-0.5 truncate">
+                                {task.description}
+                              </p>
+                            )}
+                            <div className="mt-1 flex items-center gap-3 flex-wrap text-[11px] text-[#94A3B8] font-mono-num">
+                              <a
+                                href={task.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[#38BDF8] hover:underline truncate max-w-[260px]"
+                              >
+                                {task.url}
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                              </a>
+                              <span>সম্পন্ন: {doneCount} জন</span>
+                              <span
+                                className={`font-bold ${
+                                  task.status === 'active' ? 'text-[#4ADE80]' : 'text-[#FBBF24]'
+                                }`}
+                              >
+                                {task.status === 'active' ? 'Active' : 'Paused'}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleTaskStatus(task)}
+                              className="game-btn game-btn-slate px-2.5 py-1.5 text-xs"
+                            >
+                              {task.status === 'active' ? (
+                                <>
+                                  <PauseCircle className="w-3.5 h-3.5 text-[#FBBF24]" />
+                                  Pause
+                                </>
+                              ) : (
+                                <>
+                                  <PlayCircle className="w-3.5 h-3.5 text-[#4ADE80]" />
+                                  Activate
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteTask(task.id)}
+                              aria-label="Delete task"
                               className="game-btn game-btn-red px-2.5 py-1.5 text-xs"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1864,6 +2177,158 @@ export function AdminPanel({
                     </div>
                   </div>
 
+                  {/* Mystery Box & Weekly Prize Pool Settings */}
+                  <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
+                    <p className="font-bold text-[#FBBF24] flex items-center gap-1.5">
+                      <Package className="w-4 h-4" />
+                      ট্রেজার বক্স ও সাপ্তাহিক লিডারবোর্ড পুরস্কার পুল
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          ট্রেজার বক্স
+                        </label>
+                        <select
+                          value={settingsForm.mystery_box_enabled ?? 'true'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              mystery_box_enabled: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3"
+                        >
+                          <option value="true">চালু</option>
+                          <option value="false">বন্ধ</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          বিরতি (মিনিট)
+                        </label>
+                        <input
+                          type="number"
+                          min={5}
+                          max={1440}
+                          value={settingsForm.mystery_box_cooldown_minutes ?? '120'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              mystery_box_cooldown_minutes: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          সর্বনিম্ন কয়েন
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={settingsForm.mystery_box_min_coins ?? '5'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              mystery_box_min_coins: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          সর্বোচ্চ কয়েন
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={settingsForm.mystery_box_max_coins ?? '30'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              mystery_box_max_coins: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3 font-mono-num"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          সাপ্তাহিক পুরস্কার
+                        </label>
+                        <select
+                          value={settingsForm.weekly_prize_enabled ?? 'true'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              weekly_prize_enabled: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3"
+                        >
+                          <option value="true">চালু</option>
+                          <option value="false">বন্ধ</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          ১ম স্থান পুরস্কার
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={settingsForm.weekly_prize_1_coins ?? '200'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              weekly_prize_1_coins: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          ২য় স্থান পুরস্কার
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={settingsForm.weekly_prize_2_coins ?? '100'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              weekly_prize_2_coins: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          ৩য় স্থান পুরস্কার
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={settingsForm.weekly_prize_3_coins ?? '50'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              weekly_prize_3_coins: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3 font-mono-num"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Ad Boost & VIP Level Settings Section */}
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
                     <p className="font-bold text-[#FBBF24]">
@@ -2079,6 +2544,76 @@ export function AdminPanel({
               </form>
 
               <div className="lg:col-span-5 space-y-5">
+                {/* Weekly Leaderboard Prize Payout Card */}
+                <div className="game-panel p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Crown className="w-4 h-4 text-[#FBBF24]" />
+                      <h2 className="text-sm font-bold text-white">
+                        সাপ্তাহিক লিডারবোর্ড পুরস্কার বিতরণ
+                      </h2>
+                    </div>
+                    {currentUser.current_week && (
+                      <span className="text-[11px] font-mono-num text-[#CBD5E1]">
+                        {currentUser.current_week}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#CBD5E1] leading-relaxed">
+                    সপ্তাহ শেষ হলে অটোমেটিক পুরস্কার দেওয়া হয়, অথবা চাইলে নিচের বাটনে ক্লিক করে চলতি সপ্তাহের টপ ৩ বিজয়ীকে এখনি পুরস্কার পাঠাতে পারবেন।
+                  </p>
+                  {(() => {
+                    const alreadyAwardedCurrent = Boolean(
+                      currentUser.current_week &&
+                        weeklyPrizeHistory.some((r) => r.week === currentUser.current_week)
+                    );
+                    return (
+                      <button
+                        type="button"
+                        disabled={awardingWeekly || alreadyAwardedCurrent}
+                        onClick={() => void handleAwardWeeklyNow()}
+                        className="game-btn game-btn-gold w-full h-10 text-xs"
+                      >
+                        <Crown className="w-4 h-4" />
+                        {alreadyAwardedCurrent
+                          ? 'চলতি সপ্তাহের পুরস্কার দেওয়া হয়েছে'
+                          : awardingWeekly
+                          ? 'বিতরণ হচ্ছে...'
+                          : 'চলতি সপ্তাহের পুরস্কার এখনি দিন'}
+                      </button>
+                    );
+                  })()}
+
+                  {weeklyPrizeHistory.length > 0 && (
+                    <div className="pt-2 border-t border-[#2B3E66] space-y-2">
+                      <p className="text-[11px] font-bold text-[#94A3B8]">সাম্প্রতিক পুরস্কার ইতিহাস</p>
+                      {weeklyPrizeHistory.slice(0, 3).map((rec) => (
+                        <div
+                          key={rec.week}
+                          className="rounded-lg bg-[#0D1526] border border-[#253659] px-3 py-2 text-[11px]"
+                        >
+                          <div className="flex items-center justify-between font-mono-num text-[#FBBF24] font-bold">
+                            <span>{rec.week}</span>
+                            <span>{rec.winners.length} বিজয়ী</span>
+                          </div>
+                          <div className="mt-1 space-y-0.5 text-[#CBD5E1]">
+                            {rec.winners.map((w) => (
+                              <div key={w.uid} className="flex items-center justify-between">
+                                <span className="truncate">
+                                  #{w.rank} {w.name}
+                                </span>
+                                <span className="font-mono-num text-[#4ADE80] shrink-0">
+                                  +{w.prize_coins} কয়েন
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* Admin Broadcast Notification Card */}
                 <form
                   onSubmit={handleSendBroadcast}

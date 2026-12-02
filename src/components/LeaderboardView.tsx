@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Award, RefreshCw, Trophy } from 'lucide-react';
+import { Award, Crown, RefreshCw, Trophy } from 'lucide-react';
 import { api } from '../api';
 import { useLanguage } from '../i18n';
-import type { LeaderboardEntry, UserProfile } from '../types';
+import type {
+  LeaderboardEntry,
+  UserProfile,
+  WeeklyPrizeRecord,
+  WeeklyPrizesConfig,
+} from '../types';
 
 interface LeaderboardViewProps {
   currentUser: UserProfile | null;
@@ -10,11 +15,15 @@ interface LeaderboardViewProps {
 
 export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
   const { t } = useLanguage();
-  const [period, setPeriod] = useState<'daily' | 'monthly'>('daily');
+  const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [todayLabel, setTodayLabel] = useState('');
+  const [weekLabel, setWeekLabel] = useState('');
   const [monthLabel, setMonthLabel] = useState('');
   const [daily, setDaily] = useState<LeaderboardEntry[]>([]);
+  const [weekly, setWeekly] = useState<LeaderboardEntry[]>([]);
   const [monthly, setMonthly] = useState<LeaderboardEntry[]>([]);
+  const [weeklyPrizes, setWeeklyPrizes] = useState<WeeklyPrizesConfig | null>(null);
+  const [lastWinners, setLastWinners] = useState<WeeklyPrizeRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,9 +33,13 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
     try {
       const res = await api.getLeaderboard();
       setTodayLabel(res.today);
+      setWeekLabel(res.week);
       setMonthLabel(res.month);
       setDaily(res.daily);
+      setWeekly(res.weekly);
       setMonthly(res.monthly);
+      setWeeklyPrizes(res.weeklyPrizes);
+      setLastWinners(res.lastWinners);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'লিডারবোর্ড লোড করা যায়নি।');
     } finally {
@@ -38,7 +51,7 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
     void loadLeaderboard();
   }, [loadLeaderboard]);
 
-  const rows = period === 'daily' ? daily : monthly;
+  const rows = period === 'daily' ? daily : period === 'weekly' ? weekly : monthly;
 
   return (
     <div className="space-y-4 pb-24 lg:pb-8 max-w-4xl mx-auto">
@@ -64,13 +77,67 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
         </button>
       </div>
 
+      {/* Weekly Prize Pool Card */}
+      {weeklyPrizes?.enabled && (
+        <div className="game-panel p-4 sm:p-5 space-y-3 border border-[#F59E0B]/40">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Crown className="w-4 h-4 text-[#FBBF24]" />
+              <h2 className="text-sm sm:text-base font-extrabold text-white">
+                সাপ্তাহিক সেরা পুরস্কার পুল ({weekLabel || 'চলতি সপ্তাহ'})
+              </h2>
+            </div>
+            <span className="text-xs font-semibold text-[#94A3B8]">
+              প্রতি সপ্তাহ শেষে শীর্ষ ৩ জন অটোমেটিক কয়েন পুরস্কার পান
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="game-subpanel p-3 border border-[#F59E0B]/50 bg-[#2A200B]">
+              <p className="text-xs font-extrabold text-[#FBBF24]">১ম স্থান</p>
+              <p className="mt-1 text-lg sm:text-xl font-extrabold text-white font-mono-num">
+                +{weeklyPrizes.prize1}
+              </p>
+              <p className="text-[11px] text-[#FEF3C7]">{t('coins_unit')}</p>
+            </div>
+            <div className="game-subpanel p-3 border border-[#94A3B8]/50 bg-[#1B263B]">
+              <p className="text-xs font-extrabold text-[#E2E8F0]">২য় স্থান</p>
+              <p className="mt-1 text-lg sm:text-xl font-extrabold text-white font-mono-num">
+                +{weeklyPrizes.prize2}
+              </p>
+              <p className="text-[11px] text-[#CBD5E1]">{t('coins_unit')}</p>
+            </div>
+            <div className="game-subpanel p-3 border border-[#D97706]/50 bg-[#26180E]">
+              <p className="text-xs font-extrabold text-[#F59E0B]">৩য় স্থান</p>
+              <p className="mt-1 text-lg sm:text-xl font-extrabold text-white font-mono-num">
+                +{weeklyPrizes.prize3}
+              </p>
+              <p className="text-[11px] text-[#FDE68A]">{t('coins_unit')}</p>
+            </div>
+          </div>
+
+          {lastWinners && lastWinners.winners.length > 0 && (
+            <div className="pt-2 border-t border-[#2B3E66] flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#CBD5E1]">
+              <span className="font-bold text-[#4ADE80]">
+                সর্বশেষ বিজয়ী ({lastWinners.week}):
+              </span>
+              {lastWinners.winners.map((w) => (
+                <span key={w.uid} className="font-mono-num">
+                  #{w.rank} {w.name} (+{w.prize_coins})
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Period Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-2 p-1.5 game-subpanel">
+        <div className="inline-flex flex-wrap items-center gap-2 p-1.5 game-subpanel">
           <button
             type="button"
             onClick={() => setPeriod('daily')}
-            className={`game-btn h-10 px-4 text-xs whitespace-nowrap ${
+            className={`game-btn h-10 px-3.5 text-xs whitespace-nowrap ${
               period === 'daily' ? 'game-btn-gold' : 'game-btn-slate'
             }`}
           >
@@ -78,8 +145,17 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
           </button>
           <button
             type="button"
+            onClick={() => setPeriod('weekly')}
+            className={`game-btn h-10 px-3.5 text-xs whitespace-nowrap ${
+              period === 'weekly' ? 'game-btn-gold' : 'game-btn-slate'
+            }`}
+          >
+            সাপ্তাহিক সেরা {weekLabel ? `(${weekLabel})` : ''}
+          </button>
+          <button
+            type="button"
             onClick={() => setPeriod('monthly')}
-            className={`game-btn h-10 px-4 text-xs whitespace-nowrap ${
+            className={`game-btn h-10 px-3.5 text-xs whitespace-nowrap ${
               period === 'monthly' ? 'game-btn-gold' : 'game-btn-slate'
             }`}
           >
@@ -94,6 +170,10 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
                   coins: currentUser.daily_coins_earned,
                   ads: currentUser.daily_ads_count,
                 })
+              : period === 'weekly'
+              ? `চলতি সপ্তাহ: +${currentUser.weekly_coins_earned ?? 0} কয়েন · ${
+                  currentUser.weekly_ads_count ?? 0
+                } এড`
               : t('lb_my_monthly', {
                   coins: currentUser.monthly_coins_earned,
                   ads: currentUser.monthly_ads_count,

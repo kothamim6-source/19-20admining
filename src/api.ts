@@ -1,4 +1,5 @@
 import type {
+  AdminSpecialTaskItem,
   AppSettings,
   HourlyClickStats,
   LeaderboardEntry,
@@ -6,9 +7,12 @@ import type {
   PublicAd,
   RedeemCodeItem,
   ReferralMember,
+  SpecialTaskItem,
   UserLink,
   UserNotification,
   UserProfile,
+  WeeklyPrizeRecord,
+  WeeklyPrizesConfig,
   WithdrawalItem,
 } from './types';
 
@@ -285,6 +289,8 @@ export const api = {
       withdrawals: WithdrawalItem[];
       payments: PaymentItem[];
       redeemCodes: RedeemCodeItem[];
+      specialTasks: AdminSpecialTaskItem[];
+      weeklyPrizeHistory: WeeklyPrizeRecord[];
       settings: AppSettings;
     }>('/api/admin/overview'),
 
@@ -414,10 +420,62 @@ export const api = {
   getLeaderboard: () =>
     request<{
       today: string;
+      week: string;
       month: string;
       daily: LeaderboardEntry[];
+      weekly: LeaderboardEntry[];
       monthly: LeaderboardEntry[];
+      weeklyPrizes: WeeklyPrizesConfig;
+      lastWinners: WeeklyPrizeRecord | null;
     }>('/api/leaderboard'),
+
+  openMysteryBox: () =>
+    request<{ coinsAwarded: number; nextBoxAt: number; user: UserProfile }>(
+      '/api/rewards/mystery-box',
+      { method: 'POST' }
+    ),
+
+  getTasks: () => request<{ tasks: SpecialTaskItem[] }>('/api/tasks'),
+
+  startTask: (id: number) =>
+    request<{ ok: boolean; waitSeconds: number }>(`/api/tasks/${id}/start`, {
+      method: 'POST',
+    }),
+
+  claimTask: (id: number) =>
+    request<{ taskId: number; coinsAwarded: number; user: UserProfile }>(
+      `/api/tasks/${id}/claim`,
+      { method: 'POST' }
+    ),
+
+  createAdminTask: (payload: {
+    title: string;
+    description?: string;
+    url: string;
+    platform: 'telegram' | 'youtube' | 'website' | 'social';
+    rewardCoins: number;
+  }) =>
+    request<{ task: AdminSpecialTaskItem }>('/api/admin/tasks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateAdminTask: (
+    id: number,
+    payload: { status?: 'active' | 'paused'; rewardCoins?: number; title?: string }
+  ) =>
+    request<{ task: AdminSpecialTaskItem }>(`/api/admin/tasks/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteAdminTask: (id: number) =>
+    request<{ ok: boolean }>(`/api/admin/tasks/${id}`, { method: 'DELETE' }),
+
+  awardWeeklyPrizesNow: () =>
+    request<{ record: WeeklyPrizeRecord }>('/api/admin/weekly-prizes/award-now', {
+      method: 'POST',
+    }),
 
   spinWheel: () =>
     request<{ segmentIndex: number; prizeCoins: number; user: UserProfile }>('/api/spin', {

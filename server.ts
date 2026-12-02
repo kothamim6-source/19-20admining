@@ -10,7 +10,9 @@ import {
   type DbAd,
   type DbNotification,
   type DbRedeemCode,
+  type DbSpecialTask,
   type DbUser,
+  type WeeklyPrizeWinner,
 } from './server/db.ts';
 
 const rawPort = process.env.PORT;
@@ -155,6 +157,15 @@ function getDeviceId(req: Request, bodyDeviceId?: unknown): string {
   return cleaned.slice(0, 64);
 }
 
+function getIsoWeekKey(dhakaMs: number): string {
+  const d = new Date(dhakaMs);
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
 function getDhakaDateInfo(ts = Date.now()) {
   const dhakaMs = ts + 6 * 60 * 60 * 1000;
   const d = new Date(dhakaMs);
@@ -163,13 +174,114 @@ function getDhakaDateInfo(ts = Date.now()) {
   const day = String(d.getUTCDate()).padStart(2, '0');
   const today = `${y}-${m}-${day}`;
   const month = `${y}-${m}`;
+  const week = getIsoWeekKey(dhakaMs);
+  const prevWeek = getIsoWeekKey(dhakaMs - 7 * 24 * 60 * 60 * 1000);
 
   const yd = new Date(dhakaMs - 24 * 60 * 60 * 1000);
   const yesterday = `${yd.getUTCFullYear()}-${String(yd.getUTCMonth() + 1).padStart(2, '0')}-${String(
     yd.getUTCDate()
   ).padStart(2, '0')}`;
 
-  return { today, yesterday, month };
+  return { today, yesterday, week, prevWeek, month };
+}
+
+function getWeeklyPrizeAmounts() {
+  const p1 = Math.max(0, Number.parseInt(store.settings.weekly_prize_1_coins, 10) || 0);
+  const p2 = Math.max(0, Number.parseInt(store.settings.weekly_prize_2_coins, 10) || 0);
+  const p3 = Math.max(0, Number.parseInt(store.settings.weekly_prize_3_coins, 10) || 0);
+  return [p1, p2, p3] as const;
+}
+
+function awardWeeklyPrizesForWeek(weekKey: string, persist = true) {
+  if (store.settings.weekly_prize_enabled === 'false') return null;
+  if (store.weekly_prize_history.some((h) => h.week === weekKey)) return null;
+
+  const top3 = store.users
+    .filter(
+      (u) =>
+        u.status === 'active' &&
+        u.weekly_ads_week === weekKey &&
+        (u.weekly_coins_earned ?? 0) > 0
+    )
+    .sort(
+      (a, b) =>
+        (b.weekly_coins_earned ?? 0) - (a.weekly_coins_earned ?? 0) ||
+        (b.weekly_ads_count ?? 0) - (a.weekly_ads_count ?? 0)
+    )
+    .slice(0, 3);
+
+  if (top3.length === 0) return null;
+
+  const prizes = getWeeklyPrizeAmounts();
+  const winners: WeeklyPrizeWinner[] = [];
+
+  top3.forEach((winnerUser, idx) => {
+    const prizeCoins = prizes[idx] ?? 0;
+    if (prizeCoins > 0) {
+      winnerUser.coins += prizeCoins;
+      winnerUser.xp = (winnerUser.xp ?? 0) + 50;
+      pushNotification(
+        winnerUser.id,
+        `সাপ্তাহিক লিডারবোর্ড #${idx + 1} পুরস্কার!`,
+        `${weekKey} সপ্তাহের সেরা #${idx + 1} হয়ে +${prizeCoins} বোনাস কয়েন জিতেছেন!`,
+        'reward'
+      );
+    }
+    winners.push({
+      rank: idx + 1,
+      uid: winnerUser.uid,
+      name: winnerUser.name,
+      ads_viewed: winnerUser.weekly_ads_count ?? 0,
+      coins_earned: winnerUser.weekly_coins_earned ?? 0,
+      prize_coins: prizeCoins,
+    });
+  });
+
+  const record = {
+    week: weekKey,
+    awarded_at: Date.now(),
+    winners,
+  };
+  store.weekly_prize_history.push(record);
+  if (store.weekly_prize_history.length > 12) {
+    store.weekly_prize_history.splice(0, store.weekly_prize_history.length - 12);
+  }
+  if (persist) saveDatabase();
+  return record;
+}
+
+function settlePreviousWeekPrizes(): void {
+  const { prevWeek } = getDhakaDateInfo();
+  awardWeeklyPrizesForWeek(prevWeek, true);
+}
+
+function rolloverUserPeriods(user: DbUser) {
+  const { today, week, prevWeek, month } = getDhakaDateInfo();
+  if (user.weekly_ads_week && user.weekly_ads_week !== week) {
+    if (user.weekly_ads_week === prevWeek) {
+      awardWeeklyPrizesForWeek(prevWeek, false);
+    }
+    user.weekly_ads_week = week;
+    user.weekly_ads_count = 0;
+    user.weekly_coins_earned = 0;
+  } else if (!user.weekly_ads_week) {
+    user.weekly_ads_week = week;
+    user.weekly_ads_count = 0;
+    user.weekly_coins_earned = 0;
+  }
+
+  if (user.daily_ads_date !== today) {
+    user.daily_ads_date = today;
+    user.daily_ads_count = 0;
+    user.daily_coins_earned = 0;
+    user.daily_mission_claimed = false;
+  }
+  if (user.monthly_ads_month !== month) {
+    user.monthly_ads_month = month;
+    user.monthly_ads_count = 0;
+    user.monthly_coins_earned = 0;
+  }
+  return { today, week, month };
 }
 
 function getUserVipInfo(user: DbUser) {
@@ -387,8 +499,9 @@ function ensureDailyFreeSpin(user: DbUser): boolean {
 }
 
 function sanitizeUser(user: DbUser, includeAdminMeta = false) {
-  const { today, month } = getDhakaDateInfo();
+  const { today, week, month } = getDhakaDateInfo();
   const isToday = user.daily_ads_date === today;
+  const isThisWeek = user.weekly_ads_week === week;
   const isThisMonth = user.monthly_ads_month === month;
   const unreadCount = store.notifications.filter((n) => n.user_id === user.id && !n.read).length;
 
@@ -413,10 +526,14 @@ function sanitizeUser(user: DbUser, includeAdminMeta = false) {
     daily_ads_count: isToday ? user.daily_ads_count : 0,
     daily_coins_earned: isToday ? user.daily_coins_earned : 0,
     daily_mission_claimed: isToday ? Boolean(user.daily_mission_claimed) : false,
+    weekly_ads_week: week,
+    weekly_ads_count: isThisWeek ? user.weekly_ads_count ?? 0 : 0,
+    weekly_coins_earned: isThisWeek ? user.weekly_coins_earned ?? 0 : 0,
     monthly_ads_month: month,
     monthly_ads_count: isThisMonth ? user.monthly_ads_count : 0,
     monthly_coins_earned: isThisMonth ? user.monthly_coins_earned : 0,
     today_date: today,
+    current_week: week,
     current_month: month,
     vip: getUserVipInfo(user),
     spin_tickets: user.spin_tickets ?? 0,
@@ -426,6 +543,7 @@ function sanitizeUser(user: DbUser, includeAdminMeta = false) {
     miner_level: getMinerLevelInfo(user),
     achievements: getAchievementStatuses(user),
     unread_notifications: unreadCount,
+    last_mystery_box_at: user.last_mystery_box_at ?? 0,
     created_at: user.created_at,
     ...(includeAdminMeta
       ? {
@@ -1064,23 +1182,14 @@ async function startServer() {
     session.completed_at = now;
     session.coins_awarded = rewardCoins;
 
-    const { today, month } = getDhakaDateInfo();
-    if (user.daily_ads_date !== today) {
-      user.daily_ads_date = today;
-      user.daily_ads_count = 0;
-      user.daily_coins_earned = 0;
-      user.daily_mission_claimed = false;
-    }
-    if (user.monthly_ads_month !== month) {
-      user.monthly_ads_month = month;
-      user.monthly_ads_count = 0;
-      user.monthly_coins_earned = 0;
-    }
+    rolloverUserPeriods(user);
 
     user.coins += rewardCoins;
     user.total_ads_viewed += 1;
     user.daily_ads_count += 1;
     user.daily_coins_earned += rewardCoins;
+    user.weekly_ads_count = (user.weekly_ads_count ?? 0) + 1;
+    user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + rewardCoins;
     user.monthly_ads_count += 1;
     user.monthly_coins_earned += rewardCoins;
     ad.views_count += 1;
@@ -1167,24 +1276,13 @@ async function startServer() {
     }
 
     const prizeCoins = SPIN_PRIZES[segmentIndex];
-    const { today, month } = getDhakaDateInfo();
+    rolloverUserPeriods(user);
 
     user.spin_tickets = Math.max(0, (user.spin_tickets ?? 0) - 1);
     user.total_spins_used = (user.total_spins_used ?? 0) + 1;
     user.coins += prizeCoins;
-
-    if (user.daily_ads_date !== today) {
-      user.daily_ads_date = today;
-      user.daily_ads_count = 0;
-      user.daily_coins_earned = 0;
-      user.daily_mission_claimed = false;
-    }
-    if (user.monthly_ads_month !== month) {
-      user.monthly_ads_month = month;
-      user.monthly_ads_count = 0;
-      user.monthly_coins_earned = 0;
-    }
     user.daily_coins_earned += prizeCoins;
+    user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + prizeCoins;
     user.monthly_coins_earned += prizeCoins;
 
     pushNotification(
@@ -1225,8 +1323,12 @@ async function startServer() {
       return;
     }
 
+    rolloverUserPeriods(user);
     user.claimed_badges = [...(user.claimed_badges ?? []), badge.id];
     user.coins += badge.rewardCoins;
+    user.daily_coins_earned += badge.rewardCoins;
+    user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + badge.rewardCoins;
+    user.monthly_coins_earned += badge.rewardCoins;
     user.xp = (user.xp ?? 0) + 40;
 
     pushNotification(
@@ -1240,6 +1342,143 @@ async function startServer() {
     res.json({
       badgeId: badge.id,
       coinsAwarded: badge.rewardCoins,
+      user: sanitizeUser(user),
+    });
+  });
+
+  // Hourly Mystery Box
+  app.post('/api/rewards/mystery-box', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.authUser!;
+    if (store.settings.mystery_box_enabled === 'false') {
+      res.status(403).json({ error: 'মিস্ট্রি বক্স বর্তমানে বন্ধ রয়েছে।' });
+      return;
+    }
+
+    const now = Date.now();
+    const cooldownMins = Math.max(
+      1,
+      Number.parseInt(store.settings.mystery_box_cooldown_minutes, 10) || 120
+    );
+    const cooldownMs = cooldownMins * 60 * 1000;
+    const lastOpened = user.last_mystery_box_at ?? 0;
+    if (lastOpened > 0 && now - lastOpened < cooldownMs) {
+      const remainingMins = Math.max(1, Math.ceil((cooldownMs - (now - lastOpened)) / 60000));
+      res.status(400).json({
+        error: `পরবর্তী মিস্ট্রি বক্স খুলতে আরও প্রায় ${remainingMins} মিনিট অপেক্ষা করুন।`,
+      });
+      return;
+    }
+
+    const minCoins = Math.max(1, Number.parseInt(store.settings.mystery_box_min_coins, 10) || 5);
+    const maxCoins = Math.max(
+      minCoins,
+      Number.parseInt(store.settings.mystery_box_max_coins, 10) || 30
+    );
+    const rewardCoins = crypto.randomInt(minCoins, maxCoins + 1);
+
+    rolloverUserPeriods(user);
+    user.last_mystery_box_at = now;
+    user.coins += rewardCoins;
+    user.daily_coins_earned += rewardCoins;
+    user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + rewardCoins;
+    user.monthly_coins_earned += rewardCoins;
+    user.xp = (user.xp ?? 0) + 15;
+
+    pushNotification(
+      user.id,
+      'মাইনিং ট্রেজার বক্স!',
+      `ট্রেজার বক্স খুলে +${rewardCoins} বোনাস কয়েন পেয়েছেন!`,
+      'reward'
+    );
+    saveDatabase();
+
+    res.json({
+      coinsAwarded: rewardCoins,
+      nextBoxAt: now + cooldownMs,
+      user: sanitizeUser(user),
+    });
+  });
+
+  // Special Tasks / Offers
+  const taskStartTimestamps = new Map<string, number>();
+
+  app.get('/api/tasks', (req: AuthenticatedRequest, res) => {
+    const currentUser = extractBearerUser(req);
+    const tasks = store.special_tasks
+      .filter((t) => t.status === 'active')
+      .sort((a, b) => b.created_at - a.created_at)
+      .map((t) => ({
+        id: t.id,
+        title: t.title,
+        description: t.description,
+        url: t.url,
+        platform: t.platform,
+        reward_coins: t.reward_coins,
+        total_completed: t.completed_user_ids.length,
+        completed: currentUser ? t.completed_user_ids.includes(currentUser.id) : false,
+        created_at: t.created_at,
+      }));
+    res.json({ tasks });
+  });
+
+  app.post('/api/tasks/:id/start', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.authUser!;
+    const taskId = Number.parseInt(String(req.params.id), 10);
+    const task = store.special_tasks.find((t) => t.id === taskId && t.status === 'active');
+    if (!task) {
+      res.status(404).json({ error: 'টাস্কটি পাওয়া যায়নি।' });
+      return;
+    }
+    if (task.completed_user_ids.includes(user.id)) {
+      res.status(400).json({ error: 'আপনি ইতিমধ্যে এই টাস্কটি সম্পন্ন করেছেন।' });
+      return;
+    }
+    taskStartTimestamps.set(`${user.id}:${task.id}`, Date.now());
+    res.json({ ok: true, waitSeconds: 5 });
+  });
+
+  app.post('/api/tasks/:id/claim', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.authUser!;
+    const taskId = Number.parseInt(String(req.params.id), 10);
+    const task = store.special_tasks.find((t) => t.id === taskId && t.status === 'active');
+    if (!task) {
+      res.status(404).json({ error: 'টাস্কটি পাওয়া যায়নি।' });
+      return;
+    }
+    if (task.completed_user_ids.includes(user.id)) {
+      res.status(400).json({ error: 'আপনি ইতিমধ্যে এই টাস্কের কয়েন নিয়েছেন।' });
+      return;
+    }
+
+    const key = `${user.id}:${task.id}`;
+    const startedAt = taskStartTimestamps.get(key);
+    if (!startedAt || Date.now() - startedAt < 4000) {
+      res.status(400).json({
+        error: 'আগে টাস্ক লিংকে ভিজিট করে অন্তত ৫ সেকেন্ড অপেক্ষা করুন, তারপর ক্লেইম করুন।',
+      });
+      return;
+    }
+    taskStartTimestamps.delete(key);
+
+    rolloverUserPeriods(user);
+    task.completed_user_ids.push(user.id);
+    user.coins += task.reward_coins;
+    user.daily_coins_earned += task.reward_coins;
+    user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + task.reward_coins;
+    user.monthly_coins_earned += task.reward_coins;
+    user.xp = (user.xp ?? 0) + 25;
+
+    pushNotification(
+      user.id,
+      'স্পেশাল টাস্ক সম্পন্ন!',
+      `"${task.title}" টাস্ক সম্পন্ন করে +${task.reward_coins} কয়েন পেয়েছেন।`,
+      'reward'
+    );
+    saveDatabase();
+
+    res.json({
+      taskId: task.id,
+      coinsAwarded: task.reward_coins,
       user: sanitizeUser(user),
     });
   });
@@ -1306,23 +1545,12 @@ async function startServer() {
     const streakBonus = Math.min(30, (nextStreak - 1) * 5);
     const totalAwarded = baseCheckin + streakBonus;
 
+    rolloverUserPeriods(user);
     user.last_checkin_date = today;
     user.checkin_streak = nextStreak;
     user.coins += totalAwarded;
-
-    const { month } = getDhakaDateInfo();
-    if (user.daily_ads_date !== today) {
-      user.daily_ads_date = today;
-      user.daily_ads_count = 0;
-      user.daily_coins_earned = 0;
-      user.daily_mission_claimed = false;
-    }
-    if (user.monthly_ads_month !== month) {
-      user.monthly_ads_month = month;
-      user.monthly_ads_count = 0;
-      user.monthly_coins_earned = 0;
-    }
     user.daily_coins_earned += totalAwarded;
+    user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + totalAwarded;
     user.monthly_coins_earned += totalAwarded;
 
     saveDatabase();
@@ -1335,7 +1563,7 @@ async function startServer() {
 
   app.post('/api/rewards/claim-mission', requireAuth, (req: AuthenticatedRequest, res) => {
     const user = req.authUser!;
-    const { today, month } = getDhakaDateInfo();
+    const { today } = getDhakaDateInfo();
     const targetAds = Math.max(
       1,
       Number.parseInt(store.settings.daily_mission_target_ads, 10) || 20
@@ -1360,14 +1588,11 @@ async function startServer() {
       return;
     }
 
+    rolloverUserPeriods(user);
     user.daily_mission_claimed = true;
     user.coins += missionReward;
     user.daily_coins_earned += missionReward;
-    if (user.monthly_ads_month !== month) {
-      user.monthly_ads_month = month;
-      user.monthly_ads_count = 0;
-      user.monthly_coins_earned = 0;
-    }
+    user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + missionReward;
     user.monthly_coins_earned += missionReward;
 
     saveDatabase();
@@ -1378,7 +1603,9 @@ async function startServer() {
   });
 
   app.get('/api/leaderboard', (_req, res) => {
-    const { today, month } = getDhakaDateInfo();
+    settlePreviousWeekPrizes();
+    const { today, week, month } = getDhakaDateInfo();
+    const [prize1, prize2, prize3] = getWeeklyPrizeAmounts();
 
     const daily = store.users
       .filter((u) => u.status === 'active' && u.daily_ads_date === today && u.daily_coins_earned > 0)
@@ -1390,6 +1617,27 @@ async function startServer() {
         name: u.name,
         ads_viewed: u.daily_ads_count,
         coins_earned: u.daily_coins_earned,
+      }));
+
+    const weekly = store.users
+      .filter(
+        (u) =>
+          u.status === 'active' &&
+          u.weekly_ads_week === week &&
+          (u.weekly_coins_earned ?? 0) > 0
+      )
+      .sort(
+        (a, b) =>
+          (b.weekly_coins_earned ?? 0) - (a.weekly_coins_earned ?? 0) ||
+          (b.weekly_ads_count ?? 0) - (a.weekly_ads_count ?? 0)
+      )
+      .slice(0, 10)
+      .map((u, idx) => ({
+        rank: idx + 1,
+        uid: u.uid,
+        name: u.name,
+        ads_viewed: u.weekly_ads_count ?? 0,
+        coins_earned: u.weekly_coins_earned ?? 0,
       }));
 
     const monthly = store.users
@@ -1407,7 +1655,27 @@ async function startServer() {
         coins_earned: u.monthly_coins_earned,
       }));
 
-    res.json({ today, month, daily, monthly });
+    const latestPrizeRecord =
+      store.weekly_prize_history.length > 0
+        ? store.weekly_prize_history[store.weekly_prize_history.length - 1]
+        : null;
+
+    res.json({
+      today,
+      week,
+      month,
+      daily,
+      weekly,
+      monthly,
+      weeklyPrizes: {
+        enabled: store.settings.weekly_prize_enabled !== 'false',
+        prize1,
+        prize2,
+        prize3,
+        currentWeekAwarded: store.weekly_prize_history.some((h) => h.week === week),
+      },
+      lastWinners: latestPrizeRecord,
+    });
   });
 
   // User Adsterra Links (Profile Section, max 10)
@@ -1813,8 +2081,12 @@ async function startServer() {
       return;
     }
 
+    rolloverUserPeriods(user);
     redeem.used_user_ids.push(user.id);
     user.coins += redeem.coins_reward;
+    user.daily_coins_earned += redeem.coins_reward;
+    user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + redeem.coins_reward;
+    user.monthly_coins_earned += redeem.coins_reward;
     saveDatabase();
 
     res.json({
@@ -1839,6 +2111,10 @@ async function startServer() {
     const withdrawals = [...store.withdrawals].sort((a, b) => b.created_at - a.created_at);
     const payments = [...store.payments].sort((a, b) => b.created_at - a.created_at);
     const redeemCodes = [...store.redeem_codes].sort((a, b) => b.created_at - a.created_at);
+    const specialTasks = [...store.special_tasks].sort((a, b) => b.created_at - a.created_at);
+    const weeklyPrizeHistory = [...store.weekly_prize_history].sort(
+      (a, b) => b.awarded_at - a.awarded_at
+    );
 
     res.json({
       users,
@@ -1846,6 +2122,8 @@ async function startServer() {
       withdrawals,
       payments,
       redeemCodes,
+      specialTasks,
+      weeklyPrizeHistory,
       settings: store.settings,
     });
   });
@@ -2250,6 +2528,111 @@ async function startServer() {
     res.json({ sentCount });
   });
 
+  // Admin Special Tasks Management
+  app.post('/api/admin/tasks', requireAdmin, (req, res) => {
+    const { title, description, url, platform, rewardCoins } = req.body as {
+      title?: unknown;
+      description?: unknown;
+      url?: unknown;
+      platform?: unknown;
+      rewardCoins?: unknown;
+    };
+
+    if (typeof title !== 'string' || title.trim().length < 2) {
+      res.status(400).json({ error: 'টাস্কের শিরোনাম দিন।' });
+      return;
+    }
+    if (typeof url !== 'string') {
+      res.status(400).json({ error: 'সঠিক লিংক দিন।' });
+      return;
+    }
+    const parsedUrl = sanitizeHttpUrl(url);
+    if (!parsedUrl.valid) {
+      res.status(400).json({ error: 'লিংক অবশ্যই http:// বা https:// দিয়ে শুরু হতে হবে।' });
+      return;
+    }
+
+    const validPlatforms = ['telegram', 'youtube', 'website', 'social'] as const;
+    const cleanPlatform = validPlatforms.includes(platform as (typeof validPlatforms)[number])
+      ? (platform as DbSpecialTask['platform'])
+      : 'website';
+    const reward = Math.max(1, Math.min(100000, Math.floor(Number(rewardCoins) || 25)));
+
+    store.counters.taskId += 1;
+    const task: DbSpecialTask = {
+      id: store.counters.taskId,
+      title: title.trim().slice(0, 80),
+      description:
+        typeof description === 'string' && description.trim().length > 0
+          ? description.trim().slice(0, 200)
+          : parsedUrl.domain,
+      url: parsedUrl.url,
+      platform: cleanPlatform,
+      reward_coins: reward,
+      completed_user_ids: [],
+      status: 'active',
+      created_at: Date.now(),
+    };
+    store.special_tasks.push(task);
+    saveDatabase();
+    res.status(201).json({ task });
+  });
+
+  app.patch('/api/admin/tasks/:id', requireAdmin, (req, res) => {
+    const id = Number.parseInt(String(req.params.id), 10);
+    const task = store.special_tasks.find((t) => t.id === id);
+    if (!task) {
+      res.status(404).json({ error: 'টাস্কটি পাওয়া যায়নি।' });
+      return;
+    }
+    const { status, rewardCoins, title } = req.body as {
+      status?: unknown;
+      rewardCoins?: unknown;
+      title?: unknown;
+    };
+    if (status === 'active' || status === 'paused') {
+      task.status = status;
+    }
+    if (typeof rewardCoins === 'number' && Number.isFinite(rewardCoins) && rewardCoins >= 1) {
+      task.reward_coins = Math.min(100000, Math.floor(rewardCoins));
+    }
+    if (typeof title === 'string' && title.trim().length >= 2) {
+      task.title = title.trim().slice(0, 80);
+    }
+    saveDatabase();
+    res.json({ task });
+  });
+
+  app.delete('/api/admin/tasks/:id', requireAdmin, (req, res) => {
+    const id = Number.parseInt(String(req.params.id), 10);
+    const idx = store.special_tasks.findIndex((t) => t.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'টাস্কটি পাওয়া যায়নি।' });
+      return;
+    }
+    store.special_tasks.splice(idx, 1);
+    saveDatabase();
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/weekly-prizes/award-now', requireAdmin, (_req, res) => {
+    const { week } = getDhakaDateInfo();
+    if (store.settings.weekly_prize_enabled === 'false') {
+      res.status(400).json({ error: 'সাপ্তাহিক পুরস্কার সিস্টেম বর্তমানে বন্ধ রয়েছে।' });
+      return;
+    }
+    if (store.weekly_prize_history.some((h) => h.week === week)) {
+      res.status(400).json({ error: `এই সপ্তাহের (${week}) পুরস্কার ইতিমধ্যে বিতরণ করা হয়েছে।` });
+      return;
+    }
+    const record = awardWeeklyPrizesForWeek(week, true);
+    if (!record) {
+      res.status(400).json({ error: 'এই সপ্তাহে পুরস্কার দেওয়ার মতো কোনো সক্রিয় আয়কারী পাওয়া যায়নি।' });
+      return;
+    }
+    res.json({ record });
+  });
+
   app.post('/api/admin/change-password', requireAdmin, (req: AuthenticatedRequest, res) => {
     const admin = req.authUser!;
     const { currentPassword, newPassword, newEmail } = req.body as {
@@ -2341,6 +2724,14 @@ async function startServer() {
       'spin_enabled',
       'spin_daily_free',
       'spin_ads_per_ticket',
+      'mystery_box_enabled',
+      'mystery_box_cooldown_minutes',
+      'mystery_box_min_coins',
+      'mystery_box_max_coins',
+      'weekly_prize_enabled',
+      'weekly_prize_1_coins',
+      'weekly_prize_2_coins',
+      'weekly_prize_3_coins',
     ];
 
     for (const key of allowedKeys) {

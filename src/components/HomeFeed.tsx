@@ -8,13 +8,18 @@ import {
   Coins,
   ExternalLink,
   Flame,
+  Globe,
   Link2,
+  ListChecks,
   Megaphone,
   MonitorPlay,
   MousePointerClick,
+  Package,
   Pause,
+  PlayCircle,
   RefreshCw,
   Search,
+  Send,
   Sparkles,
   Target,
   Ticket,
@@ -24,7 +29,13 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { useLanguage } from '../i18n';
-import type { AppSettings, HourlyClickStats, PublicAd, UserProfile } from '../types';
+import type {
+  AppSettings,
+  HourlyClickStats,
+  PublicAd,
+  SpecialTaskItem,
+  UserProfile,
+} from '../types';
 import { SpinWheelModal } from './SpinWheelModal';
 
 interface HomeFeedProps {
@@ -199,6 +210,11 @@ export function HomeFeed({
   const [autoPlayActive, setAutoPlayActive] = useState(false);
   const [autoEarnedCoins, setAutoEarnedCoins] = useState(0);
   const [spinModalOpen, setSpinModalOpen] = useState(false);
+  const [boxLoading, setBoxLoading] = useState(false);
+  const [tasks, setTasks] = useState<SpecialTaskItem[]>([]);
+  const [startedTaskReadyAt, setStartedTaskReadyAt] = useState<Record<number, number>>({});
+  const [claimingTaskId, setClaimingTaskId] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const activeViewRef = useRef<ActiveViewState | null>(null);
   activeViewRef.current = activeView;
@@ -233,9 +249,13 @@ export function HomeFeed({
 
   const loadAds = useCallback(async () => {
     try {
-      const res = await api.getAds();
-      setAds(res.ads);
-      setHourlyStats(res.hourlyStats);
+      const [adsRes, tasksRes] = await Promise.all([
+        api.getAds(),
+        api.getTasks().catch(() => ({ tasks: [] as SpecialTaskItem[] })),
+      ]);
+      setAds(adsRes.ads);
+      setHourlyStats(adsRes.hourlyStats);
+      setTasks(tasksRes.tasks);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'এড লোড করা যায়নি।');
     } finally {
@@ -246,6 +266,11 @@ export function HomeFeed({
   useEffect(() => {
     void loadAds();
   }, [loadAds, user?.id]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const startViewingAd = useCallback(
     async (ad: PublicAd) => {
@@ -552,6 +577,76 @@ export function HomeFeed({
     }
   };
 
+  const handleOpenMysteryBox = async () => {
+    if (!user) {
+      onRequireAuth();
+      return;
+    }
+    setActionError(null);
+    setRewardNotice(null);
+    setBoxLoading(true);
+    try {
+      const res = await api.openMysteryBox();
+      onUserUpdated(res.user);
+      playCompletionChime();
+      const msg = `মাইনিং ট্রেজার বক্স খুলে +${res.coinsAwarded} বোনাস কয়েন পেয়েছেন!`;
+      setRewardNotice(msg);
+      onNotify?.('success', msg);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'বক্স খোলা যায়নি।';
+      setActionError(msg);
+      onNotify?.('error', msg);
+    } finally {
+      setBoxLoading(false);
+    }
+  };
+
+  const handleStartTask = (task: SpecialTaskItem) => {
+    if (!user) {
+      onRequireAuth();
+      return;
+    }
+    if (task.completed) return;
+    setStartedTaskReadyAt((prev) => ({
+      ...prev,
+      [task.id]: Date.now() + 5000,
+    }));
+    void api.startTask(task.id).catch(() => {
+      // ignore if already started
+    });
+  };
+
+  const handleClaimTask = async (task: SpecialTaskItem) => {
+    if (!user) {
+      onRequireAuth();
+      return;
+    }
+    setActionError(null);
+    setRewardNotice(null);
+    setClaimingTaskId(task.id);
+    try {
+      const res = await api.claimTask(task.id);
+      onUserUpdated(res.user);
+      setTasks((prev) =>
+        prev.map((item) =>
+          item.id === task.id
+            ? { ...item, completed: true, total_completed: item.total_completed + 1 }
+            : item
+        )
+      );
+      playCompletionChime();
+      const msg = `"${task.title}" টাস্ক সম্পন্ন করে +${res.coinsAwarded} কয়েন পেয়েছেন!`;
+      setRewardNotice(msg);
+      onNotify?.('success', msg);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'টাস্ক রিওয়ার্ড দাবি করা যায়নি।';
+      setActionError(msg);
+      onNotify?.('error', msg);
+    } finally {
+      setClaimingTaskId(null);
+    }
+  };
+
   const filteredAds = useMemo(() => {
     return ads.filter((ad) => {
       const q = searchQuery.trim().toLowerCase();
@@ -794,38 +889,206 @@ export function HomeFeed({
                 </div>
               </div>
 
-              {/* Lucky Spin Wheel Card */}
-              {settings.spin_enabled !== 'false' && (
-                <div className="game-subpanel p-3.5 flex flex-wrap items-center justify-between gap-3 border border-[#F59E0B]/40 bg-gradient-to-r from-[#242017] via-[#1C2336] to-[#162138]">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#3D2B07] border-2 border-[#F59E0B] text-[#FBBF24] flex items-center justify-center shrink-0">
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs sm:text-sm font-extrabold text-white">
-                          লাকি স্পিন হুইল
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-[#F59E0B]/20 border border-[#F59E0B]/50 text-[#FCD34D] text-[11px] font-extrabold font-mono-num">
-                          {user.spin_tickets ?? 0} টিকিট
-                        </span>
+              {/* Lucky Spin & Hourly Mystery Box Row */}
+              {(settings.spin_enabled !== 'false' || settings.mystery_box_enabled !== 'false') && (
+                <div
+                  className={`grid grid-cols-1 ${
+                    settings.spin_enabled !== 'false' && settings.mystery_box_enabled !== 'false'
+                      ? 'sm:grid-cols-2'
+                      : ''
+                  } gap-3.5`}
+                >
+                  {settings.spin_enabled !== 'false' && (
+                    <div className="game-subpanel p-3.5 flex flex-wrap items-center justify-between gap-3 border border-[#F59E0B]/40 bg-gradient-to-r from-[#242017] via-[#1C2336] to-[#162138]">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#3D2B07] border-2 border-[#F59E0B] text-[#FBBF24] flex items-center justify-center shrink-0">
+                          <Sparkles className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs sm:text-sm font-extrabold text-white">
+                              লাকি স্পিন হুইল
+                            </span>
+                            <span className="text-[11px] font-extrabold text-[#FCD34D] font-mono-num">
+                              · {user.spin_tickets ?? 0} টিকিট
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
+                            পরবর্তী ফ্রি স্পিন: {user.spin_ads_progress ?? 0}/
+                            {Math.max(1, Number.parseInt(settings.spin_ads_per_ticket, 10) || 10)} এড
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
-                        পরবর্তী ফ্রি স্পিন: {user.spin_ads_progress ?? 0}/
-                        {Math.max(1, Number.parseInt(settings.spin_ads_per_ticket, 10) || 10)} এড (সর্বোচ্চ ২০০ কয়েন)
-                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setSpinModalOpen(true)}
+                        className="game-btn game-btn-gold h-10 px-4 text-xs font-extrabold whitespace-nowrap shrink-0"
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        স্পিন করুন
+                      </button>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSpinModalOpen(true)}
-                    className="game-btn game-btn-gold h-10 px-4 text-xs font-extrabold whitespace-nowrap shrink-0"
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    স্পিন করুন
-                  </button>
+                  )}
+
+                  {settings.mystery_box_enabled !== 'false' &&
+                    (() => {
+                      const boxCooldownMins = Math.max(
+                        1,
+                        Number.parseInt(settings.mystery_box_cooldown_minutes, 10) || 120
+                      );
+                      const boxCooldownMs = boxCooldownMins * 60 * 1000;
+                      const lastOpened = user.last_mystery_box_at ?? 0;
+                      const remainingMs =
+                        lastOpened > 0 ? Math.max(0, lastOpened + boxCooldownMs - nowMs) : 0;
+                      const boxReady = remainingMs <= 0;
+                      const remTotalSec = Math.ceil(remainingMs / 1000);
+                      const remH = Math.floor(remTotalSec / 3600);
+                      const remM = Math.floor((remTotalSec % 3600) / 60);
+                      const remS = remTotalSec % 60;
+                      const countdownLabel =
+                        remH > 0
+                          ? `${String(remH).padStart(2, '0')}:${String(remM).padStart(2, '0')}:${String(remS).padStart(2, '0')}`
+                          : `${String(remM).padStart(2, '0')}:${String(remS).padStart(2, '0')}`;
+                      const minC = Number.parseInt(settings.mystery_box_min_coins, 10) || 5;
+                      const maxC = Number.parseInt(settings.mystery_box_max_coins, 10) || 30;
+
+                      return (
+                        <div className="game-subpanel p-3.5 flex flex-wrap items-center justify-between gap-3 border border-[#38BDF8]/40 bg-gradient-to-r from-[#13263E] via-[#182640] to-[#162138]">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-[#0C2B48] border-2 border-[#38BDF8] text-[#38BDF8] flex items-center justify-center shrink-0">
+                              <Package className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-xs sm:text-sm font-extrabold text-white block">
+                                মাইনিং ট্রেজার বক্স
+                              </span>
+                              <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
+                                ফ্রি বোনাস: {minC}–{maxC} কয়েন
+                              </p>
+                            </div>
+                          </div>
+                          {boxReady ? (
+                            <button
+                              type="button"
+                              disabled={boxLoading}
+                              onClick={() => void handleOpenMysteryBox()}
+                              className="game-btn game-btn-blue h-10 px-4 text-xs font-extrabold whitespace-nowrap shrink-0"
+                            >
+                              <Package className="w-4 h-4" />
+                              {boxLoading ? 'খুলছে...' : 'বক্স খুলুন'}
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0D1526] border border-[#2B3E66] text-xs font-bold text-[#93C5FD] font-mono-num whitespace-nowrap shrink-0">
+                              <Clock className="w-3.5 h-3.5" />
+                              {countdownLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Special Tasks & Partner Offers */}
+          {tasks.length > 0 && (
+            <div className="game-panel p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ListChecks className="w-4 h-4 text-[#4ADE80]" />
+                  <h2 className="text-sm sm:text-base font-extrabold text-white">
+                    স্পেশাল টাস্ক ও অফার বোনাস
+                  </h2>
+                </div>
+                <span className="text-xs font-bold text-[#94A3B8] font-mono-num">
+                  {tasks.filter((item) => item.completed).length}/{tasks.length} সম্পন্ন
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {tasks.map((task) => {
+                  const readyAt = startedTaskReadyAt[task.id];
+                  const waitSec = readyAt ? Math.max(0, Math.ceil((readyAt - nowMs) / 1000)) : 0;
+                  const canClaim = Boolean(readyAt && waitSec <= 0);
+
+                  return (
+                    <div
+                      key={task.id}
+                      className={`game-subpanel p-3.5 flex items-center justify-between gap-3 border ${
+                        task.completed
+                          ? 'border-[#22C55E]/40 bg-[#0F2F23]/60'
+                          : 'border-[#2B3E66]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#111A2E] border border-[#334155] flex items-center justify-center shrink-0 text-[#38BDF8]">
+                          {task.platform === 'telegram' ? (
+                            <Send className="w-4 h-4" />
+                          ) : task.platform === 'youtube' ? (
+                            <PlayCircle className="w-4 h-4 text-[#F87171]" />
+                          ) : (
+                            <Globe className="w-4 h-4 text-[#4ADE80]" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm font-extrabold text-white truncate">
+                            {task.title}
+                          </p>
+                          <p className="text-[11px] text-[#CBD5E1] truncate mt-0.5">
+                            {task.description}
+                          </p>
+                          <p className="text-xs font-extrabold text-[#FBBF24] font-mono-num mt-0.5">
+                            +{task.reward_coins} {t('coins_unit')}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        {task.completed ? (
+                          <span className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#0F4A28] border border-[#22C55E]/50 text-xs font-bold text-[#6EE7B7] whitespace-nowrap">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            সম্পন্ন
+                          </span>
+                        ) : !user ? (
+                          <button
+                            type="button"
+                            onClick={onRequireAuth}
+                            className="game-btn game-btn-blue h-10 px-3.5 text-xs whitespace-nowrap"
+                          >
+                            ভিজিট করুন
+                          </button>
+                        ) : canClaim ? (
+                          <button
+                            type="button"
+                            disabled={claimingTaskId === task.id}
+                            onClick={() => void handleClaimTask(task)}
+                            className="game-btn game-btn-green h-10 px-3.5 text-xs whitespace-nowrap"
+                          >
+                            {claimingTaskId === task.id ? '...' : `ক্লেইম +${task.reward_coins}`}
+                          </button>
+                        ) : readyAt ? (
+                          <span className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#111A2E] border border-[#2B3E66] text-xs font-bold text-[#FBBF24] font-mono-num whitespace-nowrap">
+                            <Timer className="w-3.5 h-3.5" />
+                            {waitSec}s
+                          </span>
+                        ) : (
+                          <a
+                            href={task.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => handleStartTask(task)}
+                            className="game-btn game-btn-blue h-10 px-3.5 text-xs whitespace-nowrap inline-flex items-center gap-1.5"
+                          >
+                            ভিজিট করুন
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
