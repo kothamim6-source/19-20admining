@@ -425,25 +425,25 @@ export function AdminPanel({
     <div className="space-y-5 pb-24 lg:pb-8">
       {/* Top KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-2xl bg-white border border-[#E6E2D6] p-4">
-          <p className="text-xs text-[#646B66]">{t('adm_total_users')}</p>
-          <p className="mt-1 text-2xl font-bold text-[#1E2420] font-mono-num">{users.length}</p>
+        <div className="game-panel p-4">
+          <p className="text-xs font-semibold text-[#CBD5E1]">{t('adm_total_users')}</p>
+          <p className="mt-1 text-2xl font-extrabold text-white font-mono-num">{users.length}</p>
         </div>
-        <div className="rounded-2xl bg-white border border-[#E6E2D6] p-4">
-          <p className="text-xs text-[#646B66]">{t('adm_active_ads')}</p>
-          <p className="mt-1 text-2xl font-bold text-[#1D5B47] font-mono-num">
+        <div className="game-panel p-4">
+          <p className="text-xs font-semibold text-[#CBD5E1]">{t('adm_active_ads')}</p>
+          <p className="mt-1 text-2xl font-extrabold text-[#4ADE80] font-mono-num">
             {activeAdsCount} / {ads.length}
           </p>
         </div>
-        <div className="rounded-2xl bg-white border border-[#E6E2D6] p-4">
-          <p className="text-xs text-[#646B66]">{t('adm_pending_wd')}</p>
-          <p className="mt-1 text-2xl font-bold text-[#C67D1A] font-mono-num">
+        <div className="game-panel p-4">
+          <p className="text-xs font-semibold text-[#CBD5E1]">{t('adm_pending_wd')}</p>
+          <p className="mt-1 text-2xl font-extrabold text-[#FBBF24] font-mono-num">
             {pendingWithdrawals}
           </p>
         </div>
-        <div className="rounded-2xl bg-white border border-[#E6E2D6] p-4">
-          <p className="text-xs text-[#646B66]">{t('adm_pending_pay')}</p>
-          <p className="mt-1 text-2xl font-bold text-[#C67D1A] font-mono-num">
+        <div className="game-panel p-4">
+          <p className="text-xs font-semibold text-[#CBD5E1]">{t('adm_pending_pay')}</p>
+          <p className="mt-1 text-2xl font-extrabold text-[#FBBF24] font-mono-num">
             {pendingPayments}
           </p>
         </div>
@@ -451,7 +451,7 @@ export function AdminPanel({
 
       {/* Admin Sub-Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-[#EAE6D8] rounded-xl overflow-x-auto max-w-full">
+        <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1">
           {(
             [
               { id: 'withdrawals', label: t('adm_tab_wd', { count: pendingWithdrawals }) },
@@ -466,10 +466,8 @@ export function AdminPanel({
               key={tab.id}
               type="button"
               onClick={() => setSubTab(tab.id)}
-              className={`px-3.5 py-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                subTab === tab.id
-                  ? 'bg-white text-[#1D5B47] shadow-xs'
-                  : 'text-[#5C645E] hover:text-[#1E2420]'
+              className={`game-btn px-3.5 py-2 text-xs whitespace-nowrap shrink-0 ${
+                subTab === tab.id ? 'game-btn-gold' : 'game-btn-slate'
               }`}
             >
               {tab.label}
@@ -480,7 +478,7 @@ export function AdminPanel({
         <button
           type="button"
           onClick={() => void loadOverview()}
-          className="h-9 px-3 rounded-xl bg-white border border-[#E6E2D6] text-xs font-semibold text-[#1E2420] flex items-center gap-1.5 hover:bg-[#FAF8F2] cursor-pointer"
+          className="game-btn game-btn-slate h-10 px-4 text-xs whitespace-nowrap shrink-0"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           {t('btn_refresh')}
@@ -489,10 +487,10 @@ export function AdminPanel({
 
       {notice && (
         <div
-          className={`rounded-xl px-4 py-3 text-xs font-semibold border ${
+          className={`rounded-xl px-4 py-3 text-xs font-bold border-2 ${
             notice.type === 'success'
-              ? 'bg-[#EDF5F1] border-[#B6D9CA] text-[#154636]'
-              : 'bg-red-50 border-red-200 text-red-700'
+              ? 'bg-[#0F3F23] border-[#34D399]/50 text-[#D1FAE5]'
+              : 'bg-[#4C1118] border-[#F87171]/50 text-[#FEE2E2]'
           }`}
         >
           {notice.text}
@@ -500,59 +498,59 @@ export function AdminPanel({
       )}
 
       {loading ? (
-        <div className="h-48 rounded-2xl bg-white border border-[#E6E2D6] animate-pulse" />
+        <div className="h-48 game-panel animate-pulse" />
       ) : (
         <>
           {/* 1. Withdrawals */}
           {subTab === 'withdrawals' && (
-            <div className="rounded-2xl bg-white border border-[#E6E2D6] overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#EFECE2]">
-                <h2 className="text-sm font-bold text-[#1E2420]">
+            <div className="game-panel overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E]">
+                <h2 className="text-sm font-bold text-white">
                   বিকাশ ও নগদ উইথড্র রিকুয়েস্ট
                 </h2>
               </div>
               {withdrawals.length === 0 ? (
-                <p className="p-6 text-xs text-[#646B66]">কোনো উইথড্র রিকুয়েস্ট নেই।</p>
+                <p className="p-6 text-xs text-[#CBD5E1]">কোনো উইথড্র রিকুয়েস্ট নেই।</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#FAF8F2] text-[#646B66] border-b border-[#EFECE2]">
+                    <thead className="bg-[#111A2E] text-[#CBD5E1] border-b border-[#2B3E66]">
                       <tr>
-                        <th className="py-3 px-4 font-semibold">ইউজার</th>
-                        <th className="py-3 px-4 font-semibold">গেটওয়ে ও নম্বর</th>
-                        <th className="py-3 px-4 font-semibold text-right">কয়েন</th>
-                        <th className="py-3 px-4 font-semibold text-right">টাকা (BDT)</th>
-                        <th className="py-3 px-4 font-semibold">স্ট্যাটাস</th>
-                        <th className="py-3 px-4 font-semibold text-right">অ্যাকশন</th>
+                        <th className="py-3 px-4 font-bold">ইউজার</th>
+                        <th className="py-3 px-4 font-bold">গেটওয়ে ও নম্বর</th>
+                        <th className="py-3 px-4 font-bold text-right">কয়েন</th>
+                        <th className="py-3 px-4 font-bold text-right">টাকা (BDT)</th>
+                        <th className="py-3 px-4 font-bold">স্ট্যাটাস</th>
+                        <th className="py-3 px-4 font-bold text-right">অ্যাকশন</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EFECE2]">
+                    <tbody className="divide-y divide-[#253659]">
                       {withdrawals.map((w) => (
-                        <tr key={w.id} className="hover:bg-[#FAF8F2]">
+                        <tr key={w.id} className="hover:bg-[#1E2E4E] transition-colors">
                           <td className="py-3 px-4">
-                            <p className="font-bold text-[#1E2420]">{w.user_name}</p>
-                            <p className="text-[11px] text-[#646B66] font-mono-num">
+                            <p className="font-bold text-white">{w.user_name}</p>
+                            <p className="text-[11px] text-[#94A3B8] font-mono-num">
                               UID: {w.user_uid}
                             </p>
                           </td>
-                          <td className="py-3 px-4 font-mono-num">
-                            <span className="font-bold uppercase">{w.gateway}</span> ·{' '}
+                          <td className="py-3 px-4 font-mono-num text-[#E2E8F0]">
+                            <span className="font-bold uppercase text-[#FBBF24]">{w.gateway}</span> ·{' '}
                             {w.account_number}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono-num font-semibold">
+                          <td className="py-3 px-4 text-right font-mono-num font-semibold text-[#E2E8F0]">
                             {w.coins_amount}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono-num font-bold text-[#1D5B47]">
+                          <td className="py-3 px-4 text-right font-mono-num font-bold text-[#4ADE80]">
                             ৳{w.bdt_amount}
                           </td>
-                          <td className="py-3 px-4 font-semibold capitalize">
+                          <td className="py-3 px-4 font-bold capitalize">
                             <span
                               className={
                                 w.status === 'approved'
-                                  ? 'text-[#1D5B47]'
+                                  ? 'text-[#4ADE80]'
                                   : w.status === 'rejected'
-                                  ? 'text-red-600'
-                                  : 'text-[#B4690E]'
+                                  ? 'text-[#F87171]'
+                                  : 'text-[#FBBF24]'
                               }
                             >
                               {w.status}
@@ -560,11 +558,11 @@ export function AdminPanel({
                           </td>
                           <td className="py-3 px-4 text-right">
                             {w.status === 'pending' ? (
-                              <div className="inline-flex items-center gap-1.5">
+                              <div className="inline-flex items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => void handleProcessWithdrawal(w.id, 'approve')}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[#1D5B47] text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  className="game-btn game-btn-green px-3 py-1.5 text-xs"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   Approve
@@ -572,14 +570,14 @@ export function AdminPanel({
                                 <button
                                   type="button"
                                   onClick={() => void handleProcessWithdrawal(w.id, 'reject')}
-                                  className="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  className="game-btn game-btn-red px-3 py-1.5 text-xs"
                                 >
                                   <XCircle className="w-3.5 h-3.5" />
                                   Reject
                                 </button>
                               </div>
                             ) : (
-                              <span className="text-[#646B66]">Processed</span>
+                              <span className="text-[#94A3B8] font-semibold">Processed</span>
                             )}
                           </td>
                         </tr>
@@ -593,64 +591,64 @@ export function AdminPanel({
 
           {/* 2. Payments (Recharges & Subscriptions) */}
           {subTab === 'payments' && (
-            <div className="rounded-2xl bg-white border border-[#E6E2D6] overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#EFECE2]">
-                <h2 className="text-sm font-bold text-[#1E2420]">
+            <div className="game-panel overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E]">
+                <h2 className="text-sm font-bold text-white">
                   কয়েন রিচার্জ ও সাবস্ক্রিপশন রিকুয়েস্ট
                 </h2>
               </div>
               {payments.length === 0 ? (
-                <p className="p-6 text-xs text-[#646B66]">কোনো পেমেন্ট রিকুয়েস্ট নেই।</p>
+                <p className="p-6 text-xs text-[#CBD5E1]">কোনো পেমেন্ট রিকুয়েস্ট নেই।</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#FAF8F2] text-[#646B66] border-b border-[#EFECE2]">
+                    <thead className="bg-[#111A2E] text-[#CBD5E1] border-b border-[#2B3E66]">
                       <tr>
-                        <th className="py-3 px-4 font-semibold">ইউজার</th>
-                        <th className="py-3 px-4 font-semibold">ধরন</th>
-                        <th className="py-3 px-4 font-semibold">গেটওয়ে / TrxID</th>
-                        <th className="py-3 px-4 font-semibold text-right">টাকা</th>
-                        <th className="py-3 px-4 font-semibold">স্ট্যাটাস</th>
-                        <th className="py-3 px-4 font-semibold text-right">অ্যাকশন</th>
+                        <th className="py-3 px-4 font-bold">ইউজার</th>
+                        <th className="py-3 px-4 font-bold">ধরন</th>
+                        <th className="py-3 px-4 font-bold">গেটওয়ে / TrxID</th>
+                        <th className="py-3 px-4 font-bold text-right">টাকা</th>
+                        <th className="py-3 px-4 font-bold">স্ট্যাটাস</th>
+                        <th className="py-3 px-4 font-bold text-right">অ্যাকশন</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EFECE2]">
+                    <tbody className="divide-y divide-[#253659]">
                       {payments.map((p) => (
-                        <tr key={p.id} className="hover:bg-[#FAF8F2]">
+                        <tr key={p.id} className="hover:bg-[#1E2E4E] transition-colors">
                           <td className="py-3 px-4">
-                            <p className="font-bold text-[#1E2420]">{p.user_name}</p>
-                            <p className="text-[11px] text-[#646B66] font-mono-num">
+                            <p className="font-bold text-white">{p.user_name}</p>
+                            <p className="text-[11px] text-[#94A3B8] font-mono-num">
                               UID: {p.user_uid}
                             </p>
                           </td>
                           <td className="py-3 px-4">
                             {p.type === 'subscription' ? (
-                              <span className="font-semibold text-[#1D5B47]">
+                              <span className="font-bold text-[#4ADE80]">
                                 Auto-Play ({p.plan_days} দিন)
                               </span>
                             ) : (
-                              <span className="font-semibold text-[#C67D1A]">
+                              <span className="font-bold text-[#FBBF24]">
                                 Recharge (+{p.coins_amount} কয়েন)
                               </span>
                             )}
                           </td>
                           <td className="py-3 px-4 font-mono-num">
-                            <p className="font-bold uppercase">
+                            <p className="font-bold uppercase text-white">
                               {p.gateway} · {p.trx_id}
                             </p>
-                            <p className="text-[11px] text-[#646B66]">From: {p.sender_number}</p>
+                            <p className="text-[11px] text-[#CBD5E1]">From: {p.sender_number}</p>
                           </td>
-                          <td className="py-3 px-4 text-right font-mono-num font-bold">
+                          <td className="py-3 px-4 text-right font-mono-num font-bold text-[#4ADE80]">
                             ৳{p.bdt_amount}
                           </td>
-                          <td className="py-3 px-4 font-semibold capitalize">
+                          <td className="py-3 px-4 font-bold capitalize">
                             <span
                               className={
                                 p.status === 'approved'
-                                  ? 'text-[#1D5B47]'
+                                  ? 'text-[#4ADE80]'
                                   : p.status === 'rejected'
-                                  ? 'text-red-600'
-                                  : 'text-[#B4690E]'
+                                  ? 'text-[#F87171]'
+                                  : 'text-[#FBBF24]'
                               }
                             >
                               {p.status}
@@ -658,11 +656,11 @@ export function AdminPanel({
                           </td>
                           <td className="py-3 px-4 text-right">
                             {p.status === 'pending' ? (
-                              <div className="inline-flex items-center gap-1.5">
+                              <div className="inline-flex items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => void handleProcessPayment(p.id, 'approve')}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[#1D5B47] text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  className="game-btn game-btn-green px-3 py-1.5 text-xs"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   Approve
@@ -670,14 +668,14 @@ export function AdminPanel({
                                 <button
                                   type="button"
                                   onClick={() => void handleProcessPayment(p.id, 'reject')}
-                                  className="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  className="game-btn game-btn-red px-3 py-1.5 text-xs"
                                 >
                                   <XCircle className="w-3.5 h-3.5" />
                                   Reject
                                 </button>
                               </div>
                             ) : (
-                              <span className="text-[#646B66]">Processed</span>
+                              <span className="text-[#94A3B8] font-semibold">Processed</span>
                             )}
                           </td>
                         </tr>
@@ -694,17 +692,17 @@ export function AdminPanel({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <form
                 onSubmit={handleCreateAdminAd}
-                className="lg:col-span-5 rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-3.5"
+                className="lg:col-span-5 game-panel p-5 space-y-3.5"
               >
                 <div className="flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-[#1D5B47]" />
-                  <h2 className="text-sm font-bold text-[#1E2420]">
+                  <Plus className="w-4 h-4 text-[#4ADE80]" />
+                  <h2 className="text-sm font-bold text-white">
                     অ্যাডমিন প্যানেল থেকে নতুন এড বসান
                   </h2>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#3C443E] mb-1">
+                  <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
                     এডের টাইটেল
                   </label>
                   <input
@@ -713,12 +711,12 @@ export function AdminPanel({
                     value={adTitle}
                     onChange={(e) => setAdTitle(e.target.value)}
                     placeholder="যেমন: Sponsored Offer 1"
-                    className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-sm"
+                    className="game-input w-full h-10 px-3 text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#3C443E] mb-1">
+                  <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
                     Adsterra / Target URL
                   </label>
                   <input
@@ -727,13 +725,13 @@ export function AdminPanel({
                     value={adUrl}
                     onChange={(e) => setAdUrl(e.target.value)}
                     placeholder="https://..."
-                    className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-sm"
+                    className="game-input w-full h-10 px-3 text-sm"
                   />
                 </div>
 
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block text-xs font-semibold text-[#3C443E] mb-1">
+                    <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
                       সময় (সেকেন্ড)
                     </label>
                     <input
@@ -743,11 +741,11 @@ export function AdminPanel({
                       max={300}
                       value={adDuration}
                       onChange={(e) => setAdDuration(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-sm font-mono-num"
+                      className="game-input w-full h-10 px-3 text-sm font-mono-num"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#3C443E] mb-1">
+                    <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
                       রিওয়ার্ড (কয়েন)
                     </label>
                     <input
@@ -757,11 +755,11 @@ export function AdminPanel({
                       max={5000}
                       value={adReward}
                       onChange={(e) => setAdReward(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-sm font-mono-num"
+                      className="game-input w-full h-10 px-3 text-sm font-mono-num"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#3C443E] mb-1">
+                    <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
                       কোড (ঐচ্ছিক)
                     </label>
                     <input
@@ -770,17 +768,17 @@ export function AdminPanel({
                       value={adCode}
                       onChange={(e) => setAdCode(e.target.value)}
                       placeholder="EFEG"
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-sm font-mono-num uppercase"
+                      className="game-input w-full h-10 px-3 text-sm font-mono-num uppercase"
                     />
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2 text-xs font-semibold text-[#1E2420] cursor-pointer select-none pt-0.5">
+                <label className="flex items-center gap-2 text-xs font-semibold text-[#E2E8F0] cursor-pointer select-none pt-0.5">
                   <input
                     type="checkbox"
                     checked={adPinned}
                     onChange={(e) => setAdPinned(e.target.checked)}
-                    className="w-4 h-4 accent-[#1D5B47] rounded cursor-pointer"
+                    className="w-4 h-4 accent-[#F59E0B] rounded cursor-pointer"
                   />
                   <span>{t('adm_pin_checkbox')}</span>
                 </label>
@@ -788,19 +786,19 @@ export function AdminPanel({
                 <button
                   type="submit"
                   disabled={creatingAd}
-                  className="w-full h-10 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-xs font-bold cursor-pointer"
+                  className="game-btn game-btn-green w-full h-11 text-sm"
                 >
                   {creatingAd ? 'যোগ হচ্ছে...' : 'হোম পেইজে এড পাবলিশ করুন'}
                 </button>
               </form>
 
-              <div className="lg:col-span-7 rounded-2xl bg-white border border-[#E6E2D6] overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#EFECE2]">
-                  <h2 className="text-sm font-bold text-[#1E2420]">
+              <div className="lg:col-span-7 game-panel overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E]">
+                  <h2 className="text-sm font-bold text-white">
                     সকল এড লিস্ট (Admin + Users)
                   </h2>
                 </div>
-                <div className="divide-y divide-[#EFECE2]">
+                <div className="divide-y divide-[#253659]">
                   {ads.map((ad) => {
                     const isBoosted = (ad.boost_expires_at ?? 0) > Date.now();
                     const isPinned = Boolean(ad.is_pinned);
@@ -809,37 +807,37 @@ export function AdminPanel({
                     return (
                       <div
                         key={ad.id}
-                        className={`px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
-                          isPinned ? 'bg-[#F5FAF7]' : ''
+                        className={`px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs ${
+                          isPinned ? 'bg-[#122D25]' : ''
                         }`}
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold font-mono-num text-[#1E2420]">{ad.code}</span>
+                            <span className="font-bold font-mono-num text-[#FBBF24]">{ad.code}</span>
                             {isPinned && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1D5B47]">
-                                <Pin className="w-3 h-3 fill-[#1D5B47]" />
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4ADE80]">
+                                <Pin className="w-3 h-3 fill-[#4ADE80]" />
                                 {t('adm_pinned_tag')}
                               </span>
                             )}
                             {isBoosted && (
-                              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#9C610C]">
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#FBBF24]">
                                 · ⚡ Boosted
                               </span>
                             )}
-                            <span className="font-semibold text-[#1E2420] truncate">
+                            <span className="font-bold text-white truncate">
                               {ad.title}
                             </span>
-                            <span className="text-[#646B66]">
+                            <span className="text-[#CBD5E1]">
                               · {ad.is_admin_ad ? 'Admin Ad' : `User (${ad.owner_uid})`}
                             </span>
                           </div>
-                          <p className="text-[#646B66] truncate max-w-md">{ad.url}</p>
-                          <p className="text-[11px] text-[#59615C] font-mono-num">
+                          <p className="text-[#94A3B8] truncate max-w-md">{ad.url}</p>
+                          <p className="text-[11px] text-[#CBD5E1] font-mono-num mt-0.5">
                             {ad.duration_seconds}s · +{ad.reward_coins} coins · {ad.views_count} views ·{' '}
                             <strong
                               className={
-                                ad.status === 'active' ? 'text-[#1D5B47]' : 'text-[#B4690E]'
+                                ad.status === 'active' ? 'text-[#4ADE80]' : 'text-[#FBBF24]'
                               }
                             >
                               {ad.status}
@@ -847,14 +845,12 @@ export function AdminPanel({
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <button
                             type="button"
                             onClick={() => void handleToggleAdPin(ad)}
-                            className={`px-2.5 py-1.5 rounded-lg border font-semibold inline-flex items-center gap-1 cursor-pointer ${
-                              isPinned
-                                ? 'border-[#1D5B47] bg-[#1D5B47] text-white'
-                                : 'border-[#DFDBD0] bg-white text-[#1E2420] hover:border-[#1D5B47] hover:text-[#1D5B47]'
+                            className={`game-btn px-2.5 py-1.5 text-xs ${
+                              isPinned ? 'game-btn-green' : 'game-btn-slate'
                             }`}
                           >
                             <Pin className="w-3.5 h-3.5" />
@@ -863,10 +859,8 @@ export function AdminPanel({
                           <button
                             type="button"
                             onClick={() => void handleToggleAdBoost(ad)}
-                            className={`px-2.5 py-1.5 rounded-lg border font-semibold inline-flex items-center gap-1 cursor-pointer ${
-                              isBoosted
-                                ? 'border-[#DFBD69] bg-[#FAF0D1] text-[#7A4B08]'
-                                : 'border-[#DFDBD0] bg-white text-[#59615C] hover:text-[#9C610C]'
+                            className={`game-btn px-2.5 py-1.5 text-xs ${
+                              isBoosted ? 'game-btn-gold' : 'game-btn-slate'
                             }`}
                           >
                             <Zap className="w-3.5 h-3.5" />
@@ -875,16 +869,16 @@ export function AdminPanel({
                           <button
                             type="button"
                             onClick={() => void handleToggleAdStatus(ad)}
-                            className="px-2.5 py-1.5 rounded-lg border border-[#DFDBD0] bg-[#FAF8F2] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            className="game-btn game-btn-slate px-2.5 py-1.5 text-xs"
                           >
                             {ad.status === 'active' ? (
                               <>
-                                <PauseCircle className="w-3.5 h-3.5 text-[#B4690E]" />
+                                <PauseCircle className="w-3.5 h-3.5 text-[#FBBF24]" />
                                 Pause
                               </>
                             ) : (
                               <>
-                                <PlayCircle className="w-3.5 h-3.5 text-[#1D5B47]" />
+                                <PlayCircle className="w-3.5 h-3.5 text-[#4ADE80]" />
                                 Activate
                               </>
                             )}
@@ -893,9 +887,9 @@ export function AdminPanel({
                             type="button"
                             onClick={() => void handleDeleteAd(ad.id)}
                             aria-label="এড ডিলিট করুন"
-                            className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="game-btn game-btn-red px-2.5 py-1.5 text-xs"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -911,17 +905,17 @@ export function AdminPanel({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <form
                 onSubmit={handleCreateRedeemCode}
-                className="lg:col-span-5 rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-3.5"
+                className="lg:col-span-5 game-panel p-5 space-y-3.5"
               >
                 <div className="flex items-center gap-2">
-                  <Ticket className="w-4 h-4 text-[#1D5B47]" />
-                  <h2 className="text-sm font-bold text-[#1E2420]">
+                  <Ticket className="w-4 h-4 text-[#FBBF24]" />
+                  <h2 className="text-sm font-bold text-white">
                     {t('adm_redeem_create_title')}
                   </h2>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#3C443E] mb-1">
+                  <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
                     {t('adm_redeem_code_label')}
                   </label>
                   <input
@@ -930,13 +924,13 @@ export function AdminPanel({
                     value={rCode}
                     onChange={(e) => setRCode(e.target.value.toUpperCase())}
                     placeholder={t('adm_redeem_code_ph')}
-                    className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-sm font-mono-num uppercase"
+                    className="game-input w-full h-10 px-3 text-sm font-mono-num uppercase"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#3C443E] mb-1">
+                    <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
                       {t('adm_redeem_coins_label')}
                     </label>
                     <input
@@ -946,11 +940,11 @@ export function AdminPanel({
                       max={1000000}
                       value={rCoins}
                       onChange={(e) => setRCoins(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-sm font-mono-num"
+                      className="game-input w-full h-10 px-3 text-sm font-mono-num"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#3C443E] mb-1">
+                    <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
                       {t('adm_redeem_max_label')}
                     </label>
                     <input
@@ -960,13 +954,13 @@ export function AdminPanel({
                       max={1000000}
                       value={rMaxUses}
                       onChange={(e) => setRMaxUses(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-sm font-mono-num"
+                      className="game-input w-full h-10 px-3 text-sm font-mono-num"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#3C443E] mb-1">
+                  <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
                     {t('adm_redeem_exp_label')}
                   </label>
                   <input
@@ -975,27 +969,27 @@ export function AdminPanel({
                     max={3650}
                     value={rExpireDays}
                     onChange={(e) => setRExpireDays(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-sm font-mono-num"
+                    className="game-input w-full h-10 px-3 text-sm font-mono-num"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={creatingRedeem}
-                  className="w-full h-10 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  className="game-btn game-btn-green w-full h-11 text-sm"
                 >
                   {creatingRedeem ? t('btn_wait') : t('adm_redeem_create_btn')}
                 </button>
               </form>
 
-              <div className="lg:col-span-7 rounded-2xl bg-white border border-[#E6E2D6] overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#EFECE2]">
-                  <h2 className="text-sm font-bold text-[#1E2420]">{t('adm_redeem_list_title')}</h2>
+              <div className="lg:col-span-7 game-panel overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E]">
+                  <h2 className="text-sm font-bold text-white">{t('adm_redeem_list_title')}</h2>
                 </div>
                 {redeemCodes.length === 0 ? (
-                  <p className="p-6 text-xs text-[#646B66]">{t('adm_redeem_empty')}</p>
+                  <p className="p-6 text-xs text-[#CBD5E1]">{t('adm_redeem_empty')}</p>
                 ) : (
-                  <div className="divide-y divide-[#EFECE2]">
+                  <div className="divide-y divide-[#253659]">
                     {redeemCodes.map((item) => {
                       const usedCount = item.used_user_ids?.length ?? 0;
                       const isExpired = item.expires_at > 0 && Date.now() > item.expires_at;
@@ -1011,17 +1005,17 @@ export function AdminPanel({
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-bold font-mono-num text-sm text-[#1E2420] tracking-wider">
+                              <span className="font-bold font-mono-num text-sm text-white tracking-wider">
                                 {item.code}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => void handleCopyRedeemCode(item)}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF8F2] border border-[#DFDBD0] text-[11px] font-semibold text-[#1D5B47] cursor-pointer"
+                                className="game-btn game-btn-slate px-2.5 py-1 text-[11px]"
                               >
                                 {copiedRedeemId === item.id ? (
                                   <>
-                                    <Check className="w-3 h-3" />
+                                    <Check className="w-3 h-3 text-[#4ADE80]" />
                                     {t('btn_copied')}
                                   </>
                                 ) : (
@@ -1031,12 +1025,12 @@ export function AdminPanel({
                                   </>
                                 )}
                               </button>
-                              <span className="font-bold font-mono-num text-[#1D5B47]">
+                              <span className="font-bold font-mono-num text-[#4ADE80]">
                                 +{item.coins_reward} {t('coins_unit')}
                               </span>
                             </div>
 
-                            <div className="mt-1.5 flex items-center gap-3 flex-wrap text-[11px] text-[#59615C] font-mono-num">
+                            <div className="mt-1.5 flex items-center gap-3 flex-wrap text-[11px] text-[#CBD5E1] font-mono-num">
                               <span>
                                 {t('adm_redeem_used', {
                                   used: usedCount,
@@ -1046,10 +1040,10 @@ export function AdminPanel({
                               <span
                                 className={`font-bold ${
                                   isExpired || isFull
-                                    ? 'text-red-600'
+                                    ? 'text-[#F87171]'
                                     : item.status === 'active'
-                                    ? 'text-[#1D5B47]'
-                                    : 'text-[#B4690E]'
+                                    ? 'text-[#4ADE80]'
+                                    : 'text-[#FBBF24]'
                                 }`}
                               >
                                 {isExpired
@@ -1061,28 +1055,28 @@ export function AdminPanel({
                                   : 'Paused'}
                               </span>
                             </div>
-                            <div className="mt-1.5 w-full max-w-xs h-1.5 rounded-full bg-[#EFECE2] overflow-hidden">
+                            <div className="mt-1.5 w-full max-w-xs h-2 rounded-full bg-[#0D1526] border border-[#293B60] overflow-hidden">
                               <div
-                                className="h-full bg-[#1D5B47] rounded-full transition-all"
+                                className="h-full bg-gradient-to-r from-[#22C55E] to-[#FBBF24] rounded-full transition-all"
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => void handleToggleRedeemStatus(item)}
-                              className="px-2.5 py-1.5 rounded-lg border border-[#DFDBD0] bg-[#FAF8F2] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              className="game-btn game-btn-slate px-2.5 py-1.5 text-xs"
                             >
                               {item.status === 'active' ? (
                                 <>
-                                  <PauseCircle className="w-3.5 h-3.5 text-[#B4690E]" />
+                                  <PauseCircle className="w-3.5 h-3.5 text-[#FBBF24]" />
                                   Pause
                                 </>
                               ) : (
                                 <>
-                                  <PlayCircle className="w-3.5 h-3.5 text-[#1D5B47]" />
+                                  <PlayCircle className="w-3.5 h-3.5 text-[#4ADE80]" />
                                   Activate
                                 </>
                               )}
@@ -1091,9 +1085,9 @@ export function AdminPanel({
                               type="button"
                               onClick={() => void handleDeleteRedeemCode(item.id)}
                               aria-label="Delete redeem code"
-                              className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                              className="game-btn game-btn-red px-2.5 py-1.5 text-xs"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
@@ -1107,25 +1101,25 @@ export function AdminPanel({
 
           {/* 5. Users Manager */}
           {subTab === 'users' && (
-            <div className="rounded-2xl bg-white border border-[#E6E2D6] overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#EFECE2] flex flex-wrap items-center justify-between gap-3">
+            <div className="game-panel overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#1D5B47]" />
-                  <h2 className="text-sm font-bold text-[#1E2420]">ইউজার ম্যানেজমেন্ট</h2>
+                  <Users className="w-4 h-4 text-[#4ADE80]" />
+                  <h2 className="text-sm font-bold text-white">ইউজার ম্যানেজমেন্ট</h2>
                 </div>
                 <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 text-[#646B66] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="UID, নাম বা ইমেইল খুঁজুন..."
-                    className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#DFDBD0] bg-[#FAF8F2] text-xs"
+                    className="game-input w-full h-10 pl-9 pr-3 text-xs"
                   />
                 </div>
               </div>
 
-              <div className="divide-y divide-[#EFECE2]">
+              <div className="divide-y divide-[#253659]">
                 {filteredUsers.map((u) => {
                   const coinInputVal = coinInputs[u.id] ?? '100';
                   const hasAuto = u.auto_play_expires_at > Date.now();
@@ -1136,53 +1130,54 @@ export function AdminPanel({
                     >
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-sm text-[#1E2420]">{u.name}</span>
-                          <span className="font-mono-num text-[#4B554E]">UID: {u.uid}</span>
+                          <span className="font-bold text-sm text-white">{u.name}</span>
+                          <span className="font-mono-num text-[#CBD5E1]">UID: {u.uid}</span>
                           {u.vip && (
-                            <span className="font-semibold text-[#9C610C]">
+                            <span className="font-bold text-[#FBBF24]">
                               · VIP: {u.vip.label}
                             </span>
                           )}
                           {u.role === 'admin' && (
-                            <span className="font-bold text-[#1D5B47] inline-flex items-center gap-1">
+                            <span className="font-bold text-[#4ADE80] inline-flex items-center gap-1">
                               <ShieldCheck className="w-3.5 h-3.5" /> Admin
                             </span>
                           )}
                           {u.status === 'banned' && (
-                            <span className="font-bold text-red-600">· Banned</span>
+                            <span className="font-bold text-[#F87171]">· Banned</span>
                           )}
                           {u.referral_blocked_reason && (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
+                            <span className="px-2 py-0.5 rounded-md bg-[#2A1D09] border border-[#F59E0B]/40 text-[11px] font-bold text-[#FDE68A]">
                               Self-Ref Blocked ({u.referral_blocked_reason})
                             </span>
                           )}
                         </div>
-                        <p className="text-[#4B554E]">
+                        <p className="text-[#CBD5E1]">
                           {u.email}
                           {(u.last_ip || u.register_ip) && (
-                            <span className="ml-2 font-mono-num text-xs text-[#4B554E]">
+                            <span className="ml-2 font-mono-num text-xs text-[#94A3B8]">
                               · IP: {u.last_ip || u.register_ip}
                             </span>
                           )}
                         </p>
-                        <p className="mt-1 font-mono-num text-[#3C443E]">
-                          কয়েন: <strong>{u.coins}</strong> · লিংক: {u.links_count ?? 0}/10 · ভিউ:{' '}
-                          {u.total_ads_viewed} · রেফার: {u.referral_count ?? 0} · অটো-প্লে:{' '}
-                          <strong className={hasAuto ? 'text-[#1D5B47]' : 'text-[#4B554E]'}>
+                        <p className="mt-1 font-mono-num text-[#E2E8F0]">
+                          কয়েন: <strong className="text-[#FBBF24]">{u.coins}</strong> · লিংক:{' '}
+                          {u.links_count ?? 0}/10 · ভিউ: {u.total_ads_viewed} · রেফার:{' '}
+                          {u.referral_count ?? 0} · অটো-প্লে:{' '}
+                          <strong className={hasAuto ? 'text-[#4ADE80]' : 'text-[#94A3B8]'}>
                             {hasAuto ? 'Active' : 'Off'}
                           </strong>
                         </p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5">
                           <input
                             type="number"
                             value={coinInputVal}
                             onChange={(e) =>
                               setCoinInputs((prev) => ({ ...prev, [u.id]: e.target.value }))
                             }
-                            className="w-20 h-8 px-2 rounded-lg border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                            className="game-input w-20 h-9 px-2 font-mono-num text-xs"
                           />
                           <button
                             type="button"
@@ -1191,7 +1186,7 @@ export function AdminPanel({
                                 coinsDelta: Math.abs(Number.parseInt(coinInputVal, 10) || 0),
                               })
                             }
-                            className="h-8 px-2.5 rounded-lg bg-[#EDF5F1] text-[#1D5B47] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            className="game-btn game-btn-green h-9 px-2.5 text-xs"
                           >
                             <Coins className="w-3.5 h-3.5" />+ কয়েন
                           </button>
@@ -1202,7 +1197,7 @@ export function AdminPanel({
                                 coinsDelta: -Math.abs(Number.parseInt(coinInputVal, 10) || 0),
                               })
                             }
-                            className="h-8 px-2.5 rounded-lg bg-[#FAF2DE] text-[#8A5106] font-semibold cursor-pointer"
+                            className="game-btn game-btn-gold h-9 px-2.5 text-xs"
                           >
                             - কয়েন
                           </button>
@@ -1211,7 +1206,7 @@ export function AdminPanel({
                         <button
                           type="button"
                           onClick={() => void handleUserUpdate(u, { addAutoPlayDays: 30 })}
-                          className="h-8 px-2.5 rounded-lg border border-[#DFDBD0] bg-white font-semibold text-[#1D5B47] cursor-pointer"
+                          className="game-btn game-btn-blue h-9 px-3 text-xs"
                         >
                           +৩০ দিন Auto
                         </button>
@@ -1224,10 +1219,8 @@ export function AdminPanel({
                                 status: u.status === 'active' ? 'banned' : 'active',
                               })
                             }
-                            className={`h-8 px-2.5 rounded-lg border font-semibold inline-flex items-center gap-1 cursor-pointer ${
-                              u.status === 'active'
-                                ? 'border-red-200 text-red-600 bg-red-50'
-                                : 'border-[#B6D9CA] text-[#1D5B47] bg-[#EDF5F1]'
+                            className={`game-btn h-9 px-3 text-xs ${
+                              u.status === 'active' ? 'game-btn-red' : 'game-btn-green'
                             }`}
                           >
                             <Ban className="w-3.5 h-3.5" />
@@ -1242,23 +1235,23 @@ export function AdminPanel({
             </div>
           )}
 
-          {/* 5. Settings & cPanel Guide */}
+          {/* 6. Settings & cPanel Guide */}
           {subTab === 'settings' && settingsForm && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <form
                 onSubmit={handleSaveSettings}
-                className="lg:col-span-7 rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-4"
+                className="lg:col-span-7 game-panel p-5 space-y-4"
               >
                 <div className="flex items-center gap-2">
-                  <Settings className="w-4 h-4 text-[#1D5B47]" />
-                  <h2 className="text-sm font-bold text-[#1E2420]">
+                  <Settings className="w-4 h-4 text-[#FBBF24]" />
+                  <h2 className="text-sm font-bold text-white">
                     গেটওয়ে, কয়েন রেট ও সাবস্ক্রিপশন সেটিংস
                   </h2>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
                   <div>
-                    <label className="block font-semibold text-[#3C443E] mb-1">
+                    <label className="block font-semibold text-[#E2E8F0] mb-1">
                       বিকাশ পার্সোনাল/মার্চেন্ট নম্বর
                     </label>
                     <input
@@ -1267,11 +1260,11 @@ export function AdminPanel({
                       onChange={(e) =>
                         setSettingsForm({ ...settingsForm, bkash_number: e.target.value })
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                      className="game-input w-full h-10 px-3 font-mono-num"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#3C443E] mb-1">
+                    <label className="block font-semibold text-[#E2E8F0] mb-1">
                       নগদ পার্সোনাল/মার্চেন্ট নম্বর
                     </label>
                     <input
@@ -1280,11 +1273,11 @@ export function AdminPanel({
                       onChange={(e) =>
                         setSettingsForm({ ...settingsForm, nagad_number: e.target.value })
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                      className="game-input w-full h-10 px-3 font-mono-num"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#3C443E] mb-1">
+                    <label className="block font-semibold text-[#E2E8F0] mb-1">
                       ১০ টাকায় কত কয়েন (Rate)
                     </label>
                     <input
@@ -1293,11 +1286,11 @@ export function AdminPanel({
                       onChange={(e) =>
                         setSettingsForm({ ...settingsForm, coins_per_10_bdt: e.target.value })
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                      className="game-input w-full h-10 px-3 font-mono-num"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#3C443E] mb-1">
+                    <label className="block font-semibold text-[#E2E8F0] mb-1">
                       সর্বনিম্ন উইথড্র (Coins)
                     </label>
                     <input
@@ -1306,11 +1299,11 @@ export function AdminPanel({
                       onChange={(e) =>
                         setSettingsForm({ ...settingsForm, min_withdraw_coins: e.target.value })
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                      className="game-input w-full h-10 px-3 font-mono-num"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#3C443E] mb-1">
+                    <label className="block font-semibold text-[#E2E8F0] mb-1">
                       প্রতি ভিউয়ে মালিকের কয়েন খরচ
                     </label>
                     <input
@@ -1322,11 +1315,11 @@ export function AdminPanel({
                           owner_view_cost_coins: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                      className="game-input w-full h-10 px-3 font-mono-num"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#3C443E] mb-1">
+                    <label className="block font-semibold text-[#E2E8F0] mb-1">
                       নতুন ইউজার ওয়েলকাম বোনাস (Coins)
                     </label>
                     <input
@@ -1338,11 +1331,11 @@ export function AdminPanel({
                           welcome_bonus_coins: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                      className="game-input w-full h-10 px-3 font-mono-num"
                     />
                   </div>
-                  <div>
-                    <label className="block font-semibold text-[#3C443E] mb-1">
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-[#E2E8F0] mb-1">
                       শো হওয়ার আগে মিনিমাম ৫টি লিংক শর্ত
                     </label>
                     <select
@@ -1353,7 +1346,7 @@ export function AdminPanel({
                           require_min_5_links: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2]"
+                      className="game-input w-full h-10 px-3"
                     >
                       <option value="false">বন্ধ (১টি লিংক দিলেই শো হবে)</option>
                       <option value="true">চালু (কমপক্ষে ৫টি লিংক লাগবে)</option>
@@ -1361,13 +1354,13 @@ export function AdminPanel({
                   </div>
 
                   {/* Auto-Play Subscription Control Section */}
-                  <div className="sm:col-span-2 pt-3 border-t border-[#EFECE2]">
-                    <p className="font-bold text-[#1D5B47] mb-2">
+                  <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66]">
+                    <p className="font-bold text-[#4ADE80] mb-2">
                       অটো-প্লে সাবস্ক্রিপশন কন্ট্রোল ও প্রাইস
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           অটো-প্লে সাবস্ক্রিপশন সিস্টেম
                         </label>
                         <select
@@ -1378,14 +1371,14 @@ export function AdminPanel({
                               auto_play_enabled: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2]"
+                          className="game-input w-full h-10 px-3"
                         >
                           <option value="true">চালু (Users কিনতে ও চালাতে পারবে)</option>
                           <option value="false">বন্ধ (Disabled)</option>
                         </select>
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           কয়েন দিয়ে সাবস্ক্রিপশন কেনা
                         </label>
                         <select
@@ -1396,7 +1389,7 @@ export function AdminPanel({
                               allow_coin_subscription: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2]"
+                          className="game-input w-full h-10 px-3"
                         >
                           <option value="true">চালু (কয়েন + বিকাশ/নগদ)</option>
                           <option value="false">বন্ধ (শুধুমাত্র বিকাশ/নগদ টাকা)</option>
@@ -1404,7 +1397,7 @@ export function AdminPanel({
                       </div>
 
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           প্ল্যান ১ — দিন (Days)
                         </label>
                         <input
@@ -1414,11 +1407,11 @@ export function AdminPanel({
                           onChange={(e) =>
                             setSettingsForm({ ...settingsForm, plan_1_days: e.target.value })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           প্ল্যান ১ — প্রাইস (BDT টাকা)
                         </label>
                         <input
@@ -1428,12 +1421,12 @@ export function AdminPanel({
                           onChange={(e) =>
                             setSettingsForm({ ...settingsForm, plan_7d_bdt: e.target.value })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
 
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           প্ল্যান ২ — দিন (Days)
                         </label>
                         <input
@@ -1443,11 +1436,11 @@ export function AdminPanel({
                           onChange={(e) =>
                             setSettingsForm({ ...settingsForm, plan_2_days: e.target.value })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           প্ল্যান ২ — প্রাইস (BDT টাকা)
                         </label>
                         <input
@@ -1457,12 +1450,12 @@ export function AdminPanel({
                           onChange={(e) =>
                             setSettingsForm({ ...settingsForm, plan_15d_bdt: e.target.value })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
 
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           প্ল্যান ৩ — দিন (Days)
                         </label>
                         <input
@@ -1472,11 +1465,11 @@ export function AdminPanel({
                           onChange={(e) =>
                             setSettingsForm({ ...settingsForm, plan_3_days: e.target.value })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           প্ল্যান ৩ — প্রাইস (BDT টাকা)
                         </label>
                         <input
@@ -1486,20 +1479,20 @@ export function AdminPanel({
                           onChange={(e) =>
                             setSettingsForm({ ...settingsForm, plan_30d_bdt: e.target.value })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                     </div>
                   </div>
 
                   {/* Referral, Check-in & Mission Rewards Control Section */}
-                  <div className="sm:col-span-2 pt-3 border-t border-[#EFECE2]">
-                    <p className="font-bold text-[#1D5B47] mb-2">
+                  <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66]">
+                    <p className="font-bold text-[#4ADE80] mb-2">
                       রেফারেল, ডেইলি চেক-ইন ও মিশন সেটিংস
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           রেফারেল সাইনআপ বোনাস (Coins)
                         </label>
                         <input
@@ -1512,11 +1505,11 @@ export function AdminPanel({
                               referral_signup_bonus_coins: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           রেফারেল লাইফটাইম কমিশন (%)
                         </label>
                         <input
@@ -1530,11 +1523,11 @@ export function AdminPanel({
                               referral_commission_percent: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           ডেইলি চেক-ইন বোনাস (Coins)
                         </label>
                         <input
@@ -1547,11 +1540,11 @@ export function AdminPanel({
                               daily_checkin_coins: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           ডেইলি মিশন টার্গেট (কতটি এড)
                         </label>
                         <input
@@ -1564,11 +1557,11 @@ export function AdminPanel({
                               daily_mission_target_ads: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           ডেইলি মিশন সম্পন্ন করলে বোনাস (Coins)
                         </label>
                         <input
@@ -1581,11 +1574,11 @@ export function AdminPanel({
                               daily_mission_reward_coins: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           একই ডিভাইস বা একই IP থেকে রেফারেল নিয়ন্ত্রণ
                         </label>
                         <select
@@ -1596,7 +1589,7 @@ export function AdminPanel({
                               prevent_same_ip_device_referral: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2]"
+                          className="game-input w-full h-10 px-3"
                         >
                           <option value="true">
                             চালু (একই ডিভাইস বা IP থেকে রেফারেল বোনাস কাউন্ট হবে না)
@@ -1608,13 +1601,13 @@ export function AdminPanel({
                   </div>
 
                   {/* Hourly Click Limit & Ad-Click Enforcement Section */}
-                  <div className="sm:col-span-2 pt-3 border-t border-[#EFECE2]">
-                    <p className="font-bold text-[#1D5B47] mb-2">
+                  <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66]">
+                    <p className="font-bold text-[#4ADE80] mb-2">
                       ১ ঘন্টার ক্লিক লিমিট, কুলডাউন ও এড-ক্লিক নিয়ম
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           ১ ঘন্টায় সর্বোচ্চ ক্লিক (0 = আনলিমিটেড)
                         </label>
                         <input
@@ -1627,11 +1620,11 @@ export function AdminPanel({
                               hourly_max_clicks: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           একই এড পুনরায় দেখার বিরতি (মিনিট)
                         </label>
                         <input
@@ -1644,11 +1637,11 @@ export function AdminPanel({
                               ad_cooldown_minutes: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           ম্যানুয়াল এডে ক্লিক বাধ্যতামূলক?
                         </label>
                         <select
@@ -1659,7 +1652,7 @@ export function AdminPanel({
                               require_ad_click: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2]"
+                          className="game-input w-full h-10 px-3"
                         >
                           <option value="true">হ্যাঁ (এডে ক্লিক করাই লাগবে)</option>
                           <option value="false">না (শুধু টাইমার দেখলেই হবে)</option>
@@ -1669,23 +1662,23 @@ export function AdminPanel({
                   </div>
 
                   {/* Per-Duration Reward & Owner Cost Table */}
-                  <div className="sm:col-span-2 pt-3 border-t border-[#EFECE2]">
-                    <p className="font-bold text-[#1D5B47] mb-1">
+                  <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66]">
+                    <p className="font-bold text-[#4ADE80] mb-1">
                       সেকেন্ড অনুযায়ী এড দেখা ও এড দেওয়ার কয়েন সেটিংস
                     </p>
-                    <p className="text-[11px] text-[#646B66] mb-3">
+                    <p className="text-[11px] text-[#CBD5E1] mb-3">
                       কোন সেকেন্ডের এড দেখলে ইউজার কত কয়েন পাবে এবং এড দিতে মালিকের কত কয়েন খরচ হবে তা নির্ধারণ করুন।
                     </p>
-                    <div className="rounded-xl border border-[#DFDBD0] overflow-hidden">
+                    <div className="game-subpanel overflow-hidden">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-[#FAF8F2] text-[#646B66] border-b border-[#EFECE2]">
+                        <thead className="bg-[#0D1526] text-[#CBD5E1] border-b border-[#2B3E66]">
                           <tr>
-                            <th className="py-2.5 px-3 font-semibold">সময় (সেকেন্ড)</th>
-                            <th className="py-2.5 px-3 font-semibold">দেখলে পাবে (Coins)</th>
-                            <th className="py-2.5 px-3 font-semibold">এড দিতে খরচ (Coins/ভিউ)</th>
+                            <th className="py-2.5 px-3 font-bold">সময় (সেকেন্ড)</th>
+                            <th className="py-2.5 px-3 font-bold">দেখলে পাবে (Coins)</th>
+                            <th className="py-2.5 px-3 font-bold">এড দিতে খরচ (Coins/ভিউ)</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#EFECE2]">
+                        <tbody className="divide-y divide-[#253659]">
                           {(
                             [
                               {
@@ -1720,8 +1713,8 @@ export function AdminPanel({
                               },
                             ] as const
                           ).map((row) => (
-                            <tr key={row.label} className="bg-white">
-                              <td className="py-2 px-3 font-bold text-[#1E2420] whitespace-nowrap">
+                            <tr key={row.label}>
+                              <td className="py-2 px-3 font-bold text-white whitespace-nowrap">
                                 {row.label}
                               </td>
                               <td className="py-2 px-3">
@@ -1735,7 +1728,7 @@ export function AdminPanel({
                                       [row.rewardKey]: e.target.value,
                                     })
                                   }
-                                  className="w-full h-9 px-2.5 rounded-lg border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                                  className="game-input w-full h-9 px-2.5 font-mono-num"
                                 />
                               </td>
                               <td className="py-2 px-3">
@@ -1749,7 +1742,7 @@ export function AdminPanel({
                                       [row.costKey]: e.target.value,
                                     })
                                   }
-                                  className="w-full h-9 px-2.5 rounded-lg border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                                  className="game-input w-full h-9 px-2.5 font-mono-num"
                                 />
                               </td>
                             </tr>
@@ -1760,14 +1753,14 @@ export function AdminPanel({
                   </div>
 
                   {/* Ad Boost & VIP Level Settings Section */}
-                  <div className="sm:col-span-2 pt-3 border-t border-[#EFECE2] space-y-3">
-                    <p className="font-bold text-[#1D5B47]">
+                  <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
+                    <p className="font-bold text-[#FBBF24]">
                       এড বুস্ট ও VIP লেভেল সেটিংস (Bronze / Silver / Gold)
                     </p>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           এড বুস্ট খরচ (Coins)
                         </label>
                         <input
@@ -1780,11 +1773,11 @@ export function AdminPanel({
                               boost_cost_coins: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           বুস্ট মেয়াদ (ঘন্টা)
                         </label>
                         <input
@@ -1797,11 +1790,11 @@ export function AdminPanel({
                               boost_duration_hours: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#3C443E] mb-1">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
                           Bronze উইথড্র ফি (%)
                         </label>
                         <input
@@ -1816,16 +1809,16 @@ export function AdminPanel({
                               vip_bronze_fee_pct: e.target.value,
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] font-mono-num"
+                          className="game-input w-full h-10 px-3 font-mono-num"
                         />
                       </div>
                     </div>
 
-                    <div className="rounded-xl bg-[#FAF8F2] border border-[#E6E2D6] p-3 space-y-2">
-                      <p className="font-bold text-[#425466]">Silver VIP শর্ত ও সুবিধা</p>
+                    <div className="game-subpanel p-3.5 space-y-2.5">
+                      <p className="font-bold text-[#E2E8F0]">Silver VIP শর্ত ও সুবিধা</p>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#59615C] mb-1">
+                          <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1">
                             মোট এড দেখা
                           </label>
                           <input
@@ -1835,11 +1828,11 @@ export function AdminPanel({
                             onChange={(e) =>
                               setSettingsForm({ ...settingsForm, vip_silver_ads: e.target.value })
                             }
-                            className="w-full h-9 px-2.5 rounded-lg border border-[#DFDBD0] bg-white font-mono-num"
+                            className="game-input w-full h-9 px-2.5 font-mono-num"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#59615C] mb-1">
+                          <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1">
                             অথবা মোট রেফার
                           </label>
                           <input
@@ -1849,11 +1842,11 @@ export function AdminPanel({
                             onChange={(e) =>
                               setSettingsForm({ ...settingsForm, vip_silver_refs: e.target.value })
                             }
-                            className="w-full h-9 px-2.5 rounded-lg border border-[#DFDBD0] bg-white font-mono-num"
+                            className="game-input w-full h-9 px-2.5 font-mono-num"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#59615C] mb-1">
+                          <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1">
                             প্রতি এডে বোনাস (%)
                           </label>
                           <input
@@ -1867,11 +1860,11 @@ export function AdminPanel({
                                 vip_silver_bonus_pct: e.target.value,
                               })
                             }
-                            className="w-full h-9 px-2.5 rounded-lg border border-[#DFDBD0] bg-white font-mono-num"
+                            className="game-input w-full h-9 px-2.5 font-mono-num"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#59615C] mb-1">
+                          <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1">
                             উইথড্র ফি (%)
                           </label>
                           <input
@@ -1886,17 +1879,17 @@ export function AdminPanel({
                                 vip_silver_fee_pct: e.target.value,
                               })
                             }
-                            className="w-full h-9 px-2.5 rounded-lg border border-[#DFDBD0] bg-white font-mono-num"
+                            className="game-input w-full h-9 px-2.5 font-mono-num"
                           />
                         </div>
                       </div>
                     </div>
 
-                    <div className="rounded-xl bg-[#FFFDF6] border border-[#E5C97B] p-3 space-y-2">
-                      <p className="font-bold text-[#9C610C]">Gold VIP শর্ত ও সুবিধা</p>
+                    <div className="rounded-xl bg-[#242017] border-2 border-[#F59E0B]/40 p-3.5 space-y-2.5">
+                      <p className="font-bold text-[#FBBF24]">Gold VIP শর্ত ও সুবিধা</p>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#59615C] mb-1">
+                          <label className="block text-[11px] font-semibold text-[#FEF3C7] mb-1">
                             মোট এড দেখা
                           </label>
                           <input
@@ -1906,11 +1899,11 @@ export function AdminPanel({
                             onChange={(e) =>
                               setSettingsForm({ ...settingsForm, vip_gold_ads: e.target.value })
                             }
-                            className="w-full h-9 px-2.5 rounded-lg border border-[#DFDBD0] bg-white font-mono-num"
+                            className="game-input w-full h-9 px-2.5 font-mono-num"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#59615C] mb-1">
+                          <label className="block text-[11px] font-semibold text-[#FEF3C7] mb-1">
                             অথবা মোট রেফার
                           </label>
                           <input
@@ -1920,11 +1913,11 @@ export function AdminPanel({
                             onChange={(e) =>
                               setSettingsForm({ ...settingsForm, vip_gold_refs: e.target.value })
                             }
-                            className="w-full h-9 px-2.5 rounded-lg border border-[#DFDBD0] bg-white font-mono-num"
+                            className="game-input w-full h-9 px-2.5 font-mono-num"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#59615C] mb-1">
+                          <label className="block text-[11px] font-semibold text-[#FEF3C7] mb-1">
                             প্রতি এডে বোনাস (%)
                           </label>
                           <input
@@ -1938,11 +1931,11 @@ export function AdminPanel({
                                 vip_gold_bonus_pct: e.target.value,
                               })
                             }
-                            className="w-full h-9 px-2.5 rounded-lg border border-[#DFDBD0] bg-white font-mono-num"
+                            className="game-input w-full h-9 px-2.5 font-mono-num"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#59615C] mb-1">
+                          <label className="block text-[11px] font-semibold text-[#FEF3C7] mb-1">
                             উইথড্র ফি (%)
                           </label>
                           <input
@@ -1957,7 +1950,7 @@ export function AdminPanel({
                                 vip_gold_fee_pct: e.target.value,
                               })
                             }
-                            className="w-full h-9 px-2.5 rounded-lg border border-[#DFDBD0] bg-white font-mono-num"
+                            className="game-input w-full h-9 px-2.5 font-mono-num"
                           />
                         </div>
                       </div>
@@ -1967,7 +1960,7 @@ export function AdminPanel({
 
                 <button
                   type="submit"
-                  className="h-10 px-6 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-xs font-bold cursor-pointer"
+                  className="game-btn game-btn-green h-11 px-6 text-sm"
                 >
                   {t('adm_save_settings')}
                 </button>
@@ -1977,18 +1970,18 @@ export function AdminPanel({
                 {/* Admin Password & Email Change Card */}
                 <form
                   onSubmit={handleChangeAdminPassword}
-                  className="rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-3"
+                  className="game-panel p-5 space-y-3"
                 >
                   <div className="flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-[#1D5B47]" />
-                    <h2 className="text-sm font-bold text-[#1E2420]">
+                    <KeyRound className="w-4 h-4 text-[#FBBF24]" />
+                    <h2 className="text-sm font-bold text-white">
                       অ্যাডমিন পাসওয়ার্ড ও ইমেইল পরিবর্তন
                     </h2>
                   </div>
 
                   <div className="space-y-2.5 text-xs">
                     <div>
-                      <label className="block font-semibold text-[#3C443E] mb-1">
+                      <label className="block font-semibold text-[#E2E8F0] mb-1">
                         অ্যাডমিন ইমেইল
                       </label>
                       <input
@@ -1996,11 +1989,11 @@ export function AdminPanel({
                         required
                         value={newAdminEmail}
                         onChange={(e) => setNewAdminEmail(e.target.value)}
-                        className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2]"
+                        className="game-input w-full h-10 px-3"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#3C443E] mb-1">
+                      <label className="block font-semibold text-[#E2E8F0] mb-1">
                         বর্তমান পাসওয়ার্ড
                       </label>
                       <input
@@ -2009,11 +2002,11 @@ export function AdminPanel({
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
                         placeholder="বর্তমান পাসওয়ার্ড দিন"
-                        className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2]"
+                        className="game-input w-full h-10 px-3"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#3C443E] mb-1">
+                      <label className="block font-semibold text-[#E2E8F0] mb-1">
                         নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)
                       </label>
                       <input
@@ -2023,11 +2016,11 @@ export function AdminPanel({
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="নতুন পাসওয়ার্ড দিন"
-                        className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2]"
+                        className="game-input w-full h-10 px-3"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#3C443E] mb-1">
+                      <label className="block font-semibold text-[#E2E8F0] mb-1">
                         নতুন পাসওয়ার্ড আবার দিন
                       </label>
                       <input
@@ -2037,7 +2030,7 @@ export function AdminPanel({
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="পাসওয়ার্ড নিশ্চিত করুন"
-                        className="w-full h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2]"
+                        className="game-input w-full h-10 px-3"
                       />
                     </div>
                   </div>
@@ -2045,43 +2038,67 @@ export function AdminPanel({
                   <button
                     type="submit"
                     disabled={changingPass}
-                    className="w-full h-10 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-xs font-bold cursor-pointer"
+                    className="game-btn game-btn-gold w-full h-11 text-sm"
                   >
                     {changingPass ? 'আপডেট হচ্ছে...' : 'পাসওয়ার্ড পরিবর্তন করুন'}
                   </button>
                 </form>
 
                 {/* cPanel Guide Card */}
-                <div className="rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-3">
+                <div className="game-panel p-5 space-y-3">
                   <div className="flex items-center gap-2">
-                    <Server className="w-4 h-4 text-[#1D5B47]" />
-                    <h2 className="text-sm font-bold text-[#1E2420]">
+                    <Server className="w-4 h-4 text-[#4ADE80]" />
+                    <h2 className="text-sm font-bold text-white">
                       cPanel হোস্টিং গাইড (১০০% সেলফ-হোস্টেড)
                     </h2>
                   </div>
-                  <p className="text-xs text-[#4C544F] leading-relaxed">
+                  <p className="text-xs text-[#CBD5E1] leading-relaxed">
                     এই প্রজেক্টের কোনো এক্সটার্নাল ডাটাবেস বা Firebase প্রয়োজন নেই। সব ইউজার, এড,
                     বিকাশ/নগদ রিকুয়েস্ট ও সেটিংস সরাসরি আপনার cPanel ফোল্ডারের{' '}
-                    <code className="px-1.5 py-0.5 rounded bg-[#FAF8F2] border border-[#E6E2D6] font-mono-num">
+                    <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
                       data/admint-db.json
                     </code>{' '}
                     ফাইলে সংরক্ষিত থাকে।
                   </p>
-                  <ol className="text-xs text-[#3C443E] space-y-2 list-decimal pl-4">
+                  <ol className="text-xs text-[#E2E8F0] space-y-2 list-decimal pl-4">
                     <li>
-                      ফাইলগুলো cPanel-এর একটি ফোল্ডারে (যেমন <code className="font-mono-num">admint</code>) আপলোড করুন।
+                      ফাইলগুলো cPanel-এর একটি ফোল্ডারে (যেমন{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
+                        admint
+                      </code>
+                      ) আপলোড করুন।
                     </li>
                     <li>
-                      cPanel → <strong>Setup Node.js App</strong> এ গিয়ে Node.js 20 বা 22 নির্বাচন করুন।
+                      cPanel → <strong className="text-white">Setup Node.js App</strong> এ গিয়ে Node.js 20 বা 22 নির্বাচন করুন।
                     </li>
                     <li>
-                      Application Startup File দিন: <code className="font-mono-num font-bold">server.mjs</code> (বা Node 22 হলে <code className="font-mono-num font-bold">server.ts</code>)।
+                      Application Startup File দিন:{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num font-bold">
+                        server.mjs
+                      </code>{' '}
+                      (বা Node 22 হলে{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num font-bold">
+                        server.ts
+                      </code>
+                      )।
                     </li>
                     <li>
-                      Environment Variable যোগ করুন: <code className="font-mono-num">NODE_ENV=production</code> ও <code className="font-mono-num">SESSION_SECRET</code>।
+                      Environment Variable যোগ করুন:{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
+                        NODE_ENV=production
+                      </code>{' '}
+                      ও{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
+                        SESSION_SECRET
+                      </code>
+                      ।
                     </li>
                     <li>
-                      টার্মিনালে <code className="font-mono-num">npm install && npm run build:cpanel</code> রান করে অ্যাপটি Start করুন।
+                      টার্মিনালে{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
+                        npm install && npm run build:cpanel
+                      </code>{' '}
+                      রান করে অ্যাপটি Start করুন।
                     </li>
                   </ol>
                 </div>

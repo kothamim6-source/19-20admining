@@ -262,14 +262,14 @@ export function ProfileView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-5 space-y-4">
           {/* Your UID Card */}
-          <div className="rounded-2xl bg-white border border-[#DFDBD0] p-4 space-y-2.5">
+          <div className="game-panel p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#4B554E]">{t('prof_your_uid')}</p>
-                <p className="mt-1 text-2xl font-bold tracking-wide text-[#161C18] font-mono-num">
+                <p className="text-xs font-bold text-[#CBD5E1]">{t('prof_your_uid')}</p>
+                <p className="mt-1 text-2xl font-extrabold tracking-wide text-[#FBBF24] font-mono-num">
                   {user.uid}
                 </p>
-                <p className="text-xs font-medium text-[#4B554E] mt-0.5 truncate max-w-[230px]">
+                <p className="text-xs font-medium text-[#CBD5E1] mt-0.5 truncate max-w-[230px]">
                   {user.name} · {user.email}
                 </p>
               </div>
@@ -277,10 +277,8 @@ export function ProfileView({
                 type="button"
                 onClick={() => void handleCopyUid()}
                 aria-label={t('btn_copy')}
-                className={`min-h-[44px] px-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer shrink-0 ${
-                  copied
-                    ? 'bg-[#1D5B47] text-white'
-                    : 'bg-[#EDF5F1] hover:bg-[#D7EAE3] text-[#154636]'
+                className={`game-btn min-h-[44px] px-4 text-xs shrink-0 ${
+                  copied ? 'game-btn-gold' : 'game-btn-green'
                 }`}
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -288,21 +286,21 @@ export function ProfileView({
               </button>
             </div>
             {copied && (
-              <div className="rounded-xl bg-[#EDF5F1] border border-[#B6D9CA] px-3 py-2 text-xs font-bold text-[#154636] flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#1D5B47] shrink-0" />
+              <div className="rounded-xl bg-[#0F4A28] border-2 border-[#22C55E] px-3 py-2 text-xs font-bold text-white flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-[#6EE7B7] shrink-0" />
                 <span>{t('prof_uid_copied_banner', { uid: user.uid })}</span>
               </div>
             )}
           </div>
 
           {/* Auto-play time left Card */}
-          <div className="rounded-2xl bg-white border border-[#DFDBD0] p-4 space-y-3">
+          <div className="game-panel p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-bold text-[#161C18]">{t('prof_autoplay_left')}</p>
+              <p className="text-sm font-extrabold text-white">{t('prof_autoplay_left')}</p>
               <button
                 type="button"
                 onClick={onOpenSubscribe}
-                className="text-xs font-bold text-[#1D5B47] hover:underline cursor-pointer"
+                className="game-btn game-btn-gold h-8 px-3 text-xs"
               >
                 {countdown.active ? t('prof_extend_time') : t('prof_get_sub')}
               </button>
@@ -314,14 +312,11 @@ export function ProfileView({
                 { label: t('prof_min'), value: countdown.min },
                 { label: t('prof_sec'), value: countdown.sec },
               ].map((unit) => (
-                <div
-                  key={unit.label}
-                  className="rounded-xl bg-[#FAF8F2] border border-[#E6E2D6] py-3 px-2 text-center"
-                >
-                  <p className="text-xl font-bold text-[#1D5B47] font-mono-num">
+                <div key={unit.label} className="game-subpanel py-3 px-2 text-center">
+                  <p className="text-xl font-extrabold text-[#4ADE80] font-mono-num">
                     {String(unit.value).padStart(2, '0')}
                   </p>
-                  <p className="text-xs font-medium text-[#4B554E] mt-0.5">{unit.label}</p>
+                  <p className="text-xs font-semibold text-[#CBD5E1] mt-0.5">{unit.label}</p>
                 </div>
               ))}
             </div>
@@ -329,71 +324,71 @@ export function ProfileView({
 
           {/* Stats Row */}
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl bg-white border border-[#DFDBD0] p-3.5">
-              <p className="text-xs font-semibold text-[#4B554E]">{t('prof_total_viewed')}</p>
-              <p className="mt-1.5 text-2xl font-bold text-[#B86E0E] font-mono-num">
+            <div className="game-panel p-3.5">
+              <p className="text-xs font-bold text-[#CBD5E1]">{t('prof_total_viewed')}</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-[#FBBF24] font-mono-num">
                 {user.total_ads_viewed}
               </p>
             </div>
-            <div className="rounded-2xl bg-white border border-[#DFDBD0] p-3.5">
-              <p className="text-xs font-semibold text-[#4B554E]">{t('prof_views_received')}</p>
-              <p className="mt-1.5 text-2xl font-bold text-[#B86E0E] font-mono-num">
+            <div className="game-panel p-3.5">
+              <p className="text-xs font-bold text-[#CBD5E1]">{t('prof_views_received')}</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-white font-mono-num">
                 {user.total_views_received}
               </p>
             </div>
-            <div className="rounded-2xl bg-white border border-[#DFDBD0] p-3.5">
-              <p className="text-xs font-semibold text-[#4B554E]">{t('prof_avail_coins')}</p>
-              <p className="mt-1.5 text-2xl font-bold text-[#1D5B47] font-mono-num">
+            <div className="game-panel p-3.5">
+              <p className="text-xs font-bold text-[#CBD5E1]">{t('prof_avail_coins')}</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-[#4ADE80] font-mono-num">
                 {user.coins}
               </p>
             </div>
           </div>
 
           {/* VIP Level System Card */}
-          <div className="rounded-2xl bg-white border border-[#DFDBD0] p-4 space-y-3">
+          <div className="game-panel p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  className={`w-10 h-10 rounded-xl border-2 flex items-center justify-center shrink-0 ${
                     vip.tier === 'gold'
-                      ? 'bg-[#FAF0D1] text-[#9C610C]'
+                      ? 'bg-[#3D2B07] border-[#F59E0B] text-[#FBBF24]'
                       : vip.tier === 'silver'
-                      ? 'bg-[#EEF2F5] text-[#425466]'
-                      : 'bg-[#F5EDE4] text-[#8A4F24]'
+                      ? 'bg-[#1E293B] border-[#94A3B8] text-[#E2E8F0]'
+                      : 'bg-[#2C1A10] border-[#B45309] text-[#F59E0B]'
                   }`}
                 >
                   <Award className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-[#4B554E]">{t('prof_vip_label')}</p>
-                  <p className="text-sm font-bold text-[#161C18]">{vip.label} Tier</p>
+                  <p className="text-xs font-bold text-[#CBD5E1]">{t('prof_vip_label')}</p>
+                  <p className="text-sm font-extrabold text-white">{vip.label} Tier</p>
                 </div>
               </div>
               <div className="text-right font-mono-num text-xs">
-                <p className="font-bold text-[#1D5B47]">
+                <p className="font-extrabold text-[#4ADE80]">
                   {t('prof_vip_bonus_ad', { pct: vip.bonusPercent })}
                 </p>
-                <p className="text-xs font-medium text-[#4B554E]">
+                <p className="text-xs font-semibold text-[#CBD5E1]">
                   {t('prof_vip_withdraw_fee', { pct: vip.withdrawFeePercent })}
                 </p>
               </div>
             </div>
 
             {vip.nextTierLabel ? (
-              <div className="rounded-xl bg-[#FAF8F2] border border-[#E6E2D6] p-3 space-y-2 text-xs">
-                <p className="font-bold text-[#161C18]">
+              <div className="game-subpanel p-3 space-y-2.5 text-xs">
+                <p className="font-bold text-white">
                   {t('prof_vip_unlock_next', { tier: vip.nextTierLabel })}
                 </p>
                 <div>
-                  <div className="flex justify-between text-[#3C443E] font-semibold font-mono-num mb-1">
+                  <div className="flex justify-between text-[#CBD5E1] font-bold font-mono-num mb-1">
                     <span>{t('prof_vip_ads_metric')}</span>
-                    <span>
+                    <span className="text-[#4ADE80]">
                       {Math.min(user.total_ads_viewed, vip.nextTargetAds)} / {vip.nextTargetAds}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-[#E6E2D6] overflow-hidden">
+                  <div className="h-2.5 rounded-full bg-[#090F1D] border border-[#2B3E66] overflow-hidden">
                     <div
-                      className="h-full bg-[#1D5B47]"
+                      className="h-full bg-[#22C55E]"
                       style={{
                         width: `${Math.min(
                           100,
@@ -406,18 +401,18 @@ export function ProfileView({
                   </div>
                 </div>
                 <div>
-                  <div className="flex justify-between text-[#3C443E] font-semibold font-mono-num mb-1">
+                  <div className="flex justify-between text-[#CBD5E1] font-bold font-mono-num mb-1">
                     <span>{t('prof_vip_refs_metric')}</span>
-                    <span>
+                    <span className="text-[#FBBF24]">
                       {t('prof_vip_refs_person', {
                         done: Math.min(refCount, vip.nextTargetRefs),
                         target: vip.nextTargetRefs,
                       })}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-[#E6E2D6] overflow-hidden">
+                  <div className="h-2.5 rounded-full bg-[#090F1D] border border-[#2B3E66] overflow-hidden">
                     <div
-                      className="h-full bg-[#C67D1A]"
+                      className="h-full bg-[#F59E0B]"
                       style={{
                         width: `${Math.min(
                           100,
@@ -429,43 +424,43 @@ export function ProfileView({
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl bg-[#FAF0D1] border border-[#E5C97B] px-3 py-2 text-xs font-bold text-[#7A4B08]">
+              <div className="rounded-xl bg-[#3D2B07] border-2 border-[#F59E0B] px-3 py-2 text-xs font-bold text-[#FEF3C7]">
                 {t('prof_vip_gold_max')}
               </div>
             )}
 
             <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono-num">
               <div
-                className={`rounded-xl p-2 border ${
+                className={`rounded-xl p-2 border-2 ${
                   vip.tier === 'bronze'
-                    ? 'border-[#C99B72] bg-[#FAF4ED]'
-                    : 'border-[#E6E2D6] bg-[#FAF8F2]'
+                    ? 'border-[#D97706] bg-[#2C1A10]'
+                    : 'border-[#293B60] bg-[#111A2E]'
                 }`}
               >
-                <p className="font-bold text-[#8A4F24]">Bronze</p>
-                <p className="text-[#4B554E] font-medium">+0% · {bronzeFeePct}%</p>
+                <p className="font-extrabold text-[#F59E0B]">Bronze</p>
+                <p className="text-[#CBD5E1] font-semibold">+0% · {bronzeFeePct}%</p>
               </div>
               <div
-                className={`rounded-xl p-2 border ${
+                className={`rounded-xl p-2 border-2 ${
                   vip.tier === 'silver'
-                    ? 'border-[#8EA0B3] bg-[#EEF2F5]'
-                    : 'border-[#E6E2D6] bg-[#FAF8F2]'
+                    ? 'border-[#94A3B8] bg-[#1E293B]'
+                    : 'border-[#293B60] bg-[#111A2E]'
                 }`}
               >
-                <p className="font-bold text-[#354656]">Silver</p>
-                <p className="text-[#4B554E] font-medium">
+                <p className="font-extrabold text-[#E2E8F0]">Silver</p>
+                <p className="text-[#CBD5E1] font-semibold">
                   +{silverBonusPct}% · {silverFeePct}%
                 </p>
               </div>
               <div
-                className={`rounded-xl p-2 border ${
+                className={`rounded-xl p-2 border-2 ${
                   vip.tier === 'gold'
-                    ? 'border-[#DFBD69] bg-[#FAF0D1]'
-                    : 'border-[#E6E2D6] bg-[#FAF8F2]'
+                    ? 'border-[#FBBF24] bg-[#3D2B07]'
+                    : 'border-[#293B60] bg-[#111A2E]'
                 }`}
               >
-                <p className="font-bold text-[#9C610C]">Gold</p>
-                <p className="text-[#4B554E] font-medium">
+                <p className="font-extrabold text-[#FBBF24]">Gold</p>
+                <p className="text-[#CBD5E1] font-semibold">
                   +{goldBonusPct}% · {goldFeePct}%
                 </p>
               </div>
@@ -473,13 +468,13 @@ export function ProfileView({
           </div>
 
           {/* Referral & Team Bonus Card */}
-          <div className="rounded-2xl bg-white border border-[#DFDBD0] p-4 space-y-3">
+          <div className="game-panel p-4 space-y-3">
             <div>
-              <h3 className="text-base font-bold text-[#161C18] flex items-center gap-1.5">
-                <Gift className="w-4 h-4 text-[#1D5B47]" />
+              <h3 className="text-base font-extrabold text-white flex items-center gap-1.5">
+                <Gift className="w-4 h-4 text-[#FBBF24]" />
                 {t('prof_ref_title')}
               </h3>
-              <p className="text-xs font-medium text-[#4B554E] mt-1 leading-relaxed">
+              <p className="text-xs font-medium text-[#CBD5E1] mt-1 leading-relaxed">
                 {t('prof_ref_desc', {
                   bonus: referralSignupBonus,
                   pct: referralCommissionPct,
@@ -487,23 +482,21 @@ export function ProfileView({
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <input
                 type="text"
                 readOnly
                 value={referralLink}
                 onClick={(e) => (e.currentTarget as HTMLInputElement).select()}
                 aria-label={t('prof_ref_copy_link')}
-                className="w-full h-11 px-3.5 rounded-xl border border-[#D4CFC2] bg-[#FAF8F2] text-xs sm:text-sm font-mono-num text-[#161C18] select-all"
+                className="game-input w-full h-11 px-3.5 text-xs sm:text-sm font-mono-num select-all"
               />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => void handleCopyRefLink()}
-                  className={`h-11 px-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                    copiedRef
-                      ? 'bg-[#154636] text-white ring-2 ring-[#1D5B47]/30'
-                      : 'bg-[#1D5B47] hover:bg-[#164737] text-white'
+                  className={`game-btn h-11 px-3.5 text-xs sm:text-sm ${
+                    copiedRef ? 'game-btn-gold' : 'game-btn-green'
                   }`}
                 >
                   {copiedRef ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -512,60 +505,60 @@ export function ProfileView({
                 <button
                   type="button"
                   onClick={() => void handleShareRefLink()}
-                  className="h-11 px-3.5 rounded-xl border border-[#D4CFC2] bg-[#FAF8F2] hover:bg-[#EFECE2] text-[#161C18] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="game-btn game-btn-blue h-11 px-3.5 text-xs sm:text-sm"
                 >
-                  <Share2 className="w-4 h-4 text-[#1D5B47]" />
+                  <Share2 className="w-4 h-4" />
                   <span>{t('prof_ref_share_btn')}</span>
                 </button>
               </div>
             </div>
 
             {copiedRef && (
-              <div className="rounded-xl bg-[#EDF5F1] border border-[#B6D9CA] px-3.5 py-2.5 text-xs font-bold text-[#154636] flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#1D5B47] shrink-0" />
+              <div className="rounded-xl bg-[#0F4A28] border-2 border-[#22C55E] px-3.5 py-2.5 text-xs font-bold text-white flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#6EE7B7] shrink-0" />
                 <span>{t('prof_ref_copied_banner')}</span>
               </div>
             )}
 
-            <div className="rounded-xl bg-[#FAF2DE] border border-[#E5D2A4] px-3 py-2 text-xs font-semibold text-[#5D4312] flex items-start gap-2">
-              <ShieldAlert className="w-4 h-4 text-[#B4690E] shrink-0 mt-0.5" />
+            <div className="rounded-xl bg-[#2A1D09] border border-[#D97706] px-3 py-2.5 text-xs font-semibold text-[#FEF3C7] flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 text-[#FBBF24] shrink-0 mt-0.5" />
               <span>{t('prof_ref_antifraud')}</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded-xl bg-[#FAF8F2] border border-[#E6E2D6] p-3">
-                <p className="font-semibold text-[#4B554E]">{t('prof_ref_total')}</p>
-                <p className="mt-0.5 text-lg font-bold text-[#161C18] font-mono-num">
+              <div className="game-subpanel p-3">
+                <p className="font-bold text-[#CBD5E1]">{t('prof_ref_total')}</p>
+                <p className="mt-0.5 text-lg font-extrabold text-white font-mono-num">
                   {t('prof_ref_total_count', { count: refCount })}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#FAF8F2] border border-[#E6E2D6] p-3">
-                <p className="font-semibold text-[#4B554E]">{t('prof_ref_earned')}</p>
-                <p className="mt-0.5 text-lg font-bold text-[#1D5B47] font-mono-num">
+              <div className="game-subpanel p-3">
+                <p className="font-bold text-[#CBD5E1]">{t('prof_ref_earned')}</p>
+                <p className="mt-0.5 text-lg font-extrabold text-[#4ADE80] font-mono-num">
                   +{refCoinsEarned} {t('coins_unit')}
                 </p>
               </div>
             </div>
 
             {referrals.length > 0 && (
-              <div className="pt-2 border-t border-[#EFECE2] space-y-1.5">
-                <p className="text-xs font-bold text-[#2D3530] flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-[#1D5B47]" />
+              <div className="pt-2 border-t border-[#293B60] space-y-1.5">
+                <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[#4ADE80]" />
                   {t('prof_ref_team', { count: referrals.length })}
                 </p>
-                <div className="max-h-40 overflow-y-auto divide-y divide-[#EFECE2]">
+                <div className="max-h-40 overflow-y-auto divide-y divide-[#253659]">
                   {referrals.map((member) => (
                     <div
                       key={member.uid}
                       className="py-2 flex items-center justify-between text-xs"
                     >
                       <div>
-                        <span className="font-bold text-[#161C18]">{member.name}</span>{' '}
-                        <span className="text-xs text-[#4B554E] font-mono-num">
+                        <span className="font-bold text-white">{member.name}</span>{' '}
+                        <span className="text-xs text-[#94A3B8] font-mono-num">
                           ({member.uid})
                         </span>
                       </div>
-                      <span className="text-xs font-bold text-[#1D5B47] font-mono-num">
+                      <span className="text-xs font-bold text-[#4ADE80] font-mono-num">
                         {t('prof_ref_ads_done', { count: member.total_ads_viewed })}
                       </span>
                     </div>
@@ -578,13 +571,13 @@ export function ProfileView({
 
         {/* Right Column: Your Links 0/10 Manager */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="rounded-2xl bg-white border border-[#DFDBD0] p-5 space-y-4">
+          <div className="game-panel p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-[#161C18] font-mono-num">
+                <h2 className="text-base sm:text-lg font-extrabold text-white font-mono-num">
                   {t('prof_links_title', { count: links.length })}
                 </h2>
-                <p className="text-xs font-medium text-[#4B554E] mt-1">{t('prof_links_desc')}</p>
+                <p className="text-xs font-medium text-[#CBD5E1] mt-1">{t('prof_links_desc')}</p>
               </div>
               <button
                 type="button"
@@ -594,7 +587,7 @@ export function ProfileView({
                   setError(null);
                   setLinkNotice(null);
                 }}
-                className="h-11 px-4 rounded-full bg-[#D7EAE3] hover:bg-[#C3E0D6] text-[#154636] text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                className="game-btn game-btn-gold h-11 px-4 text-xs sm:text-sm whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
                 {t('prof_add_link_btn')}
@@ -602,12 +595,12 @@ export function ProfileView({
             </div>
 
             {user.coins < minOwnerCost && (
-              <div className="rounded-xl bg-[#FAF2DE] border border-[#E5D2A4] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#5D4312]">
+              <div className="rounded-xl bg-[#2A1D09] border-2 border-[#D97706] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#FEF3C7]">
                 <span>{t('prof_low_coins_warn', { min: minOwnerCost })}</span>
                 <button
                   type="button"
                   onClick={onNavigateWallet}
-                  className="font-bold text-[#1D5B47] hover:underline cursor-pointer"
+                  className="game-btn game-btn-gold h-8 px-3 text-xs"
                 >
                   {t('prof_recharge_arrow')}
                 </button>
@@ -615,15 +608,15 @@ export function ProfileView({
             )}
 
             {linkNotice && (
-              <div className="rounded-xl bg-[#EDF5F1] border border-[#B6D9CA] px-4 py-3 text-xs sm:text-sm font-bold text-[#154636] flex items-center justify-between gap-2">
+              <div className="rounded-xl bg-[#0F4A28] border-2 border-[#22C55E] px-4 py-3 text-xs sm:text-sm font-bold text-white flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#1D5B47] shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[#6EE7B7] shrink-0" />
                   {linkNotice}
                 </span>
                 <button
                   type="button"
                   onClick={() => setLinkNotice(null)}
-                  className="text-[#1D5B47] hover:text-[#154636] cursor-pointer"
+                  className="text-[#A7F3D0] hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -631,23 +624,20 @@ export function ProfileView({
             )}
 
             {error && (
-              <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm font-semibold text-red-700">
+              <div className="rounded-xl bg-[#4C1118] border-2 border-[#EF4444] px-4 py-3 text-xs sm:text-sm font-semibold text-red-100">
                 {error}
               </div>
             )}
 
             {/* Add Adsterra Link Form */}
             {showAddForm && (
-              <form
-                onSubmit={handleAddLink}
-                className="rounded-2xl bg-[#FAF8F2] border border-[#D4CFC2] p-4 space-y-3"
-              >
+              <form onSubmit={handleAddLink} className="game-subpanel p-4 space-y-3 border-2 border-[#3B5284]">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#161C18]">{t('prof_add_form_title')}</h3>
+                  <h3 className="text-sm font-extrabold text-white">{t('prof_add_form_title')}</h3>
                   <button
                     type="button"
                     onClick={() => setShowAddForm(false)}
-                    className="p-1 text-[#4B554E] hover:text-[#161C18] cursor-pointer"
+                    className="game-btn game-btn-slate h-8 px-2"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -655,7 +645,7 @@ export function ProfileView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-[#2D3530] mb-1">
+                    <label className="block text-xs font-bold text-[#E2E8F0] mb-1">
                       {t('prof_url_label')}
                     </label>
                     <input
@@ -664,11 +654,11 @@ export function ProfileView({
                       value={url}
                       onChange={(e) => setUrl(e.target.value)}
                       placeholder="https://www.profitablecpmrate.com/..."
-                      className="w-full h-11 px-3.5 rounded-xl border border-[#D4CFC2] bg-white text-sm text-[#161C18] focus:outline-none focus:ring-2 focus:ring-[#1D5B47]/20 focus:border-[#1D5B47]"
+                      className="game-input w-full h-11 px-3.5 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-[#2D3530] mb-1">
+                    <label className="block text-xs font-bold text-[#E2E8F0] mb-1">
                       {t('prof_link_title_label')}
                     </label>
                     <input
@@ -676,17 +666,17 @@ export function ProfileView({
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="Tech Offer Link 1"
-                      className="w-full h-11 px-3.5 rounded-xl border border-[#D4CFC2] bg-white text-sm text-[#161C18] focus:outline-none focus:ring-2 focus:ring-[#1D5B47]/20 focus:border-[#1D5B47]"
+                      className="game-input w-full h-11 px-3.5 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-[#2D3530] mb-1">
+                    <label className="block text-xs font-bold text-[#E2E8F0] mb-1">
                       {t('prof_duration_label')}
                     </label>
                     <select
                       value={durationSeconds}
                       onChange={(e) => setDurationSeconds(Number(e.target.value))}
-                      className="w-full h-11 px-3.5 rounded-xl border border-[#D4CFC2] bg-white text-sm text-[#161C18] focus:outline-none focus:ring-2 focus:ring-[#1D5B47]/20 focus:border-[#1D5B47]"
+                      className="game-input w-full h-11 px-3.5 text-sm"
                     >
                       {DURATION_OPTIONS.map((sec) => {
                         const pricing = getDurationPricing(sec);
@@ -700,25 +690,25 @@ export function ProfileView({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-[#EDF5F1] border border-[#C6E1D7] px-3 py-2 text-xs font-semibold text-[#154636] font-mono-num">
+                <div className="rounded-xl bg-[#0F2F23] border border-[#22C55E]/50 px-3 py-2 text-xs font-bold text-[#DCFCE7] font-mono-num">
                   {t('prof_link_preview_cost', {
                     cost: selectedPricing.cost,
                     reward: selectedPricing.reward,
                   })}
                 </div>
 
-                <div className="flex justify-end gap-2 pt-1">
+                <div className="flex justify-end gap-2.5 pt-1">
                   <button
                     type="button"
                     onClick={() => setShowAddForm(false)}
-                    className="h-10 px-4 rounded-xl border border-[#D4CFC2] bg-white text-xs font-bold text-[#3C443E] cursor-pointer"
+                    className="game-btn game-btn-slate h-11 px-4 text-xs"
                   >
                     {t('btn_cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="h-10 px-5 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    className="game-btn game-btn-green h-11 px-5 text-xs sm:text-sm"
                   >
                     {submitting ? t('prof_saving') : t('prof_save_link')}
                   </button>
@@ -728,9 +718,9 @@ export function ProfileView({
 
             {/* Existing Links List */}
             {links.length === 0 ? (
-              <div className="rounded-xl bg-[#FAF8F2] border border-dashed border-[#D4CFC2] p-8 text-center">
-                <p className="text-sm font-bold text-[#161C18]">{t('prof_no_links')}</p>
-                <p className="text-xs font-medium text-[#4B554E] mt-1">{t('prof_no_links_desc')}</p>
+              <div className="game-subpanel border-dashed p-8 text-center">
+                <p className="text-sm font-bold text-white">{t('prof_no_links')}</p>
+                <p className="text-xs font-medium text-[#CBD5E1] mt-1">{t('prof_no_links_desc')}</p>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -741,73 +731,75 @@ export function ProfileView({
                   return (
                     <div
                       key={link.id}
-                      className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 transition-all ${
+                      className={`rounded-xl border-2 p-3.5 flex flex-wrap items-center justify-between gap-3 transition-all ${
                         isNew
-                          ? 'border-[#1D5B47] ring-2 ring-[#1D5B47]/20 bg-[#EDF5F1]/60'
+                          ? 'border-[#22C55E] bg-[#0F3822]'
                           : isBoosted
-                          ? 'border-[#DFBD69] bg-[#FFFDF6]'
-                          : 'border-[#DFDBD0] bg-[#FAF8F2]'
+                          ? 'border-[#F59E0B] bg-[#242017]'
+                          : 'border-[#293B60] bg-[#111A2E]'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                          className={`w-10 h-10 rounded-xl border-2 flex items-center justify-center shrink-0 ${
                             isBoosted
-                              ? 'bg-[#FAF0D1] text-[#9C610C]'
-                              : 'bg-[#EDF5F1] text-[#1D5B47]'
+                              ? 'bg-[#3D2B07] border-[#F59E0B] text-[#FBBF24]'
+                              : 'bg-[#103825] border-[#22C55E]/60 text-[#4ADE80]'
                           }`}
                         >
                           {isBoosted ? (
-                            <Zap className="w-4 h-4 fill-[#F5B74F] text-[#C67D1A]" />
+                            <Zap className="w-4 h-4 fill-[#FBBF24] text-[#FBBF24]" />
                           ) : (
                             <Link2 className="w-4 h-4" />
                           )}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-bold text-[#161C18] truncate">
+                            <span className="text-sm font-extrabold text-white truncate">
                               {link.title}
                             </span>
                             {isNew && (
-                              <span className="px-2 py-0.5 rounded-md bg-[#1D5B47] text-white text-[11px] font-bold">
+                              <span className="px-2 py-0.5 rounded-md bg-[#15803D] text-white text-[11px] font-bold">
                                 {t('prof_link_new_tag')}
                               </span>
                             )}
                             <span
                               className={`text-xs font-bold ${
-                                link.status === 'active' ? 'text-[#1D5B47]' : 'text-[#B4690E]'
+                                link.status === 'active' ? 'text-[#4ADE80]' : 'text-[#FBBF24]'
                               }`}
                             >
                               · {link.status === 'active' ? 'Active' : 'Paused'}
                             </span>
                             {isBoosted && (
-                              <span className="text-xs font-bold text-[#9C610C] font-mono-num">
+                              <span className="text-xs font-bold text-[#FBBF24] font-mono-num">
                                 · Boosted ({boostCountdown.hours}h {boostCountdown.min}m)
                               </span>
                             )}
                           </div>
-                          <p className="text-xs font-medium text-[#4B554E] truncate max-w-[260px] sm:max-w-sm">
+                          <p className="text-xs font-medium text-[#CBD5E1] truncate max-w-[260px] sm:max-w-sm">
                             {link.url}
                           </p>
-                          <div className="flex items-center gap-2 text-xs font-semibold text-[#3C443E] mt-0.5 tabular-nums">
+                          <div className="flex items-center gap-2 text-xs font-semibold text-[#94A3B8] mt-0.5 tabular-nums">
                             <span>
                               {link.duration_seconds} {t('sec_unit')}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span>{t('prof_views_got', { count: link.views_count })}</span>
+                            <span className="text-[#FBBF24] font-bold">
+                              {t('prof_views_got', { count: link.views_count })}
+                            </span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
                         {link.status === 'active' && (
                           <button
                             type="button"
                             disabled={boostingId === link.id}
                             onClick={() => void handleBoostLink(link)}
-                            className="min-h-[38px] px-2.5 flex items-center gap-1 rounded-lg border border-[#DFBD69] bg-[#FAF0D1] hover:bg-[#F5E4B2] text-xs font-bold text-[#7A4B08] cursor-pointer disabled:opacity-60 font-mono-num"
+                            className="game-btn game-btn-gold h-9 px-3 text-xs font-mono-num"
                           >
-                            <Zap className="w-3.5 h-3.5 fill-[#F5B74F] text-[#C67D1A]" />
+                            <Zap className="w-3.5 h-3.5 fill-[#0F172A] text-[#0F172A]" />
                             <span>
                               {boostingId === link.id
                                 ? '...'
@@ -822,7 +814,7 @@ export function ProfileView({
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label="লিংক খুলুন"
-                          className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg border border-[#D4CFC2] bg-white text-[#3C443E] hover:text-[#1D5B47]"
+                          className="game-btn game-btn-slate h-9 px-2.5"
                         >
                           <ExternalLink className="w-4 h-4" />
                         </a>
@@ -830,16 +822,16 @@ export function ProfileView({
                           type="button"
                           onClick={() => void handleToggleStatus(link)}
                           aria-label={link.status === 'active' ? 'পজ করুন' : 'চালু করুন'}
-                          className="min-h-[38px] px-2.5 flex items-center gap-1 rounded-lg border border-[#D4CFC2] bg-white text-xs font-bold text-[#161C18] hover:bg-[#EDF5F1] cursor-pointer"
+                          className="game-btn game-btn-slate h-9 px-3 text-xs"
                         >
                           {link.status === 'active' ? (
                             <>
-                              <PauseCircle className="w-4 h-4 text-[#B4690E]" />
+                              <PauseCircle className="w-4 h-4 text-[#FBBF24]" />
                               <span>Pause</span>
                             </>
                           ) : (
                             <>
-                              <PlayCircle className="w-4 h-4 text-[#1D5B47]" />
+                              <PlayCircle className="w-4 h-4 text-[#4ADE80]" />
                               <span>Resume</span>
                             </>
                           )}
@@ -848,7 +840,7 @@ export function ProfileView({
                           type="button"
                           onClick={() => void handleDeleteLink(link)}
                           aria-label="লিংক মুছুন"
-                          className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 cursor-pointer"
+                          className="game-btn game-btn-red h-9 px-2.5"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

@@ -10,14 +10,14 @@ import {
   Flame,
   Link2,
   Megaphone,
+  MonitorPlay,
   MousePointerClick,
   Pause,
-  Play,
   RefreshCw,
   Search,
   Target,
-  ThumbsUp,
   Ticket,
+  Timer,
   X,
   Zap,
 } from 'lucide-react';
@@ -71,6 +71,102 @@ function playCompletionChime(): void {
   }
 }
 
+function MiningRobotIcon({
+  active = false,
+  className = 'w-6 h-6',
+}: {
+  active?: boolean;
+  className?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Side Robot Bolts */}
+      <rect
+        x="3.5"
+        y="16.5"
+        width="3.5"
+        height="6.5"
+        rx="1.4"
+        fill="#94A3B8"
+        stroke="#0F172A"
+        strokeWidth="1.5"
+      />
+      <rect
+        x="25"
+        y="16.5"
+        width="3.5"
+        height="6.5"
+        rx="1.4"
+        fill="#94A3B8"
+        stroke="#0F172A"
+        strokeWidth="1.5"
+      />
+      {/* Metallic Robot Head */}
+      <rect
+        x="7"
+        y="14"
+        width="18"
+        height="14"
+        rx="3.5"
+        fill="#F8FAFC"
+        stroke="#0F172A"
+        strokeWidth="1.7"
+      />
+      {/* Gold Mining Helmet */}
+      <path
+        d="M7 13C7 7.8 11 4.5 16 4.5C21 4.5 25 7.8 25 13H7Z"
+        fill="#FBBF24"
+        stroke="#0F172A"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="5"
+        y="11.8"
+        width="22"
+        height="3.2"
+        rx="1.5"
+        fill="#F59E0B"
+        stroke="#0F172A"
+        strokeWidth="1.5"
+      />
+      {/* Helmet Headlamp */}
+      <circle
+        cx="16"
+        cy="8.8"
+        r="2.8"
+        fill={active ? '#FEF9C3' : '#FEF08A'}
+        stroke="#0F172A"
+        strokeWidth="1.4"
+      />
+      {active && (
+        <circle cx="16" cy="8.8" r="1.2" fill="#22C55E" />
+      )}
+      {/* Dark HUD Visor */}
+      <rect x="9.5" y="16.8" width="13" height="6" rx="2" fill="#0F172A" />
+      {/* Glowing Visor Eyes */}
+      <circle cx="13" cy="19.8" r="1.5" fill={active ? '#4ADE80' : '#38BDF8'} />
+      <circle cx="19" cy="19.8" r="1.5" fill={active ? '#4ADE80' : '#38BDF8'} />
+      {/* Vent Grille */}
+      <line
+        x1="12.5"
+        y1="25.2"
+        x2="19.5"
+        y2="25.2"
+        stroke="#475569"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function HomeFeed({
   user,
   myLinksCount,
@@ -81,7 +177,7 @@ export function HomeFeed({
   onOpenSubscribe,
   onNotify,
 }: HomeFeedProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [ads, setAds] = useState<PublicAd[]>([]);
   const [hourlyStats, setHourlyStats] = useState<HourlyClickStats>({
     clicksCount: 0,
@@ -474,11 +570,11 @@ export function HomeFeed({
 
   return (
     <div className="space-y-4 pb-24 lg:pb-8">
-      {/* Top Notice Banner matching screenshot */}
-      <div className="rounded-2xl bg-[#FAF2DE] border border-[#E5D2A4] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-[#5D4312]">
-          <Megaphone className="w-4 h-4 text-[#C67D1A] shrink-0" />
-          <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0" />
+      {/* Top Notice Banner */}
+      <div className="rounded-2xl bg-[#2A1D09] border-2 border-[#D97706]/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 text-sm font-bold text-[#FEF3C7]">
+          <Megaphone className="w-4 h-4 text-[#FBBF24] shrink-0" />
+          <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0" />
           <span>
             {user && myLinksCount < 5
               ? t('home_notice_need_links', { count: myLinksCount })
@@ -489,7 +585,7 @@ export function HomeFeed({
           <button
             type="button"
             onClick={() => onNavigate('profile')}
-            className="text-xs font-semibold text-[#1D5B47] hover:underline whitespace-nowrap cursor-pointer"
+            className="game-btn game-btn-gold h-9 px-3.5 text-xs whitespace-nowrap"
           >
             {t('home_add_link_arrow')}
           </button>
@@ -498,15 +594,15 @@ export function HomeFeed({
 
       {/* Zero-Coin Warning when user's coins run out */}
       {user && user.coins < minOwnerCost && (
-        <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm text-red-800">
-            <span className="font-semibold">{t('home_zero_coin_title')}</span>{' '}
+        <div className="rounded-2xl bg-[#4C1118] border-2 border-[#EF4444] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-sm text-red-100">
+            <span className="font-extrabold text-white">{t('home_zero_coin_title')}</span>{' '}
             {t('home_zero_coin_desc', { min: minOwnerCost })}
           </div>
           <button
             type="button"
             onClick={() => onNavigate('wallet')}
-            className="px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+            className="game-btn game-btn-gold h-10 px-4 text-xs whitespace-nowrap"
           >
             {t('home_recharge_btn')}
           </button>
@@ -515,53 +611,53 @@ export function HomeFeed({
 
       {/* Main Desktop 2-Column Split / Mobile Stacked */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left/Main Column: Hero Stats + Ad Feed */}
+        {/* Left/Main Column: Player HUD + Ad Feed */}
         <div className="lg:col-span-8 space-y-4">
-          {/* Emerald Hero Banner matching screenshot */}
-          <div className="rounded-2xl bg-[#1D5B47] text-white p-5 sm:p-6 shadow-sm">
-            <div className="grid grid-cols-3 divide-x divide-white/20 text-center">
-              <div className="px-2">
-                <p className="text-xs sm:text-sm text-white/95 font-medium">{t('hero_viewed')}</p>
-                <p className="mt-1 text-2xl sm:text-3xl font-bold text-[#F5B74F] font-mono-num">
+          {/* Tactile Game Player HUD Banner */}
+          <div className="game-panel bg-gradient-to-br from-[#162D34] via-[#18243E] to-[#1D2C50] p-4 sm:p-5">
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3 text-center">
+              <div className="game-subpanel p-3">
+                <p className="text-xs sm:text-sm text-[#CBD5E1] font-bold">{t('hero_viewed')}</p>
+                <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#FBBF24] font-mono-num">
                   {user ? user.total_ads_viewed : 0}
                 </p>
               </div>
-              <div className="px-2">
-                <p className="text-xs sm:text-sm text-white/95 font-medium">{t('hero_earned_views')}</p>
-                <p className="mt-1 text-2xl sm:text-3xl font-bold text-white font-mono-num">
+              <div className="game-subpanel p-3">
+                <p className="text-xs sm:text-sm text-[#CBD5E1] font-bold">{t('hero_earned_views')}</p>
+                <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-white font-mono-num">
                   {user ? user.total_views_received : 0}
                 </p>
               </div>
-              <div className="px-2">
-                <p className="text-xs sm:text-sm text-white/95 font-medium">{t('hero_available_coins')}</p>
-                <p className="mt-1 text-2xl sm:text-3xl font-bold text-[#B7F2D9] font-mono-num">
+              <div className="game-subpanel p-3">
+                <p className="text-xs sm:text-sm text-[#CBD5E1] font-bold">{t('hero_available_coins')}</p>
+                <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#4ADE80] font-mono-num">
                   {user ? user.coins : 0}
                 </p>
-                <p className="text-xs text-white/90 font-mono-num">≈ ৳{bdtEstimate} BDT</p>
+                <p className="text-xs text-[#A7F3D0] font-mono-num font-semibold">≈ ৳{bdtEstimate} BDT</p>
               </div>
             </div>
 
             {user && (
-              <div className="mt-4 pt-3 border-t border-white/20 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-white font-medium">
-                  <Award className="w-4 h-4 text-[#F5B74F] shrink-0" />
+              <div className="mt-3.5 pt-3 border-t border-[#2B3E66] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-white font-semibold">
+                  <Award className="w-4 h-4 text-[#FBBF24] shrink-0" />
                   <span>
                     {t('vip_level_prefix')}{' '}
-                    <strong className="text-[#F5B74F]">{userVip.label}</strong>
+                    <strong className="text-[#FBBF24]">{userVip.label}</strong>
                     {userVip.bonusPercent > 0 ? (
-                      <span className="text-[#B7F2D9] font-mono-num">
+                      <span className="text-[#4ADE80] font-mono-num">
                         {' '}
                         {t('vip_bonus_per_ad', { pct: userVip.bonusPercent })}
                       </span>
                     ) : (
-                      <span className="text-white/90"> {t('vip_unlock_hint')}</span>
+                      <span className="text-[#CBD5E1]"> {t('vip_unlock_hint')}</span>
                     )}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('profile')}
-                  className="text-xs font-semibold text-[#B7F2D9] hover:underline font-mono-num cursor-pointer"
+                  className="game-btn game-btn-slate h-8 px-3 text-xs font-mono-num"
                 >
                   {t('vip_withdraw_fee_detail', { pct: userVip.withdrawFeePercent })}
                 </button>
@@ -569,28 +665,28 @@ export function HomeFeed({
             )}
           </div>
 
-          {/* Hourly Click Quota + Daily Check-in & Mission Strip */}
+          {/* Hourly Click Quota + Daily Check-in & Mission Quests */}
           {user && (
-            <div className="rounded-2xl bg-white border border-[#E6E2D6] p-4 space-y-3">
+            <div className="game-panel p-4 space-y-3">
               {hourlyStats.maxClicks > 0 && (
-                <div className="rounded-xl bg-[#EDF5F1] border border-[#C6E1D7] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 font-semibold text-[#154636]">
-                    <MousePointerClick className="w-4 h-4 text-[#1D5B47]" />
+                <div className="rounded-xl bg-[#0F2F23] border border-[#22C55E]/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-[#DCFCE7]">
+                    <MousePointerClick className="w-4 h-4 text-[#4ADE80]" />
                     <span>
                       {t('hourly_click_label')}{' '}
-                      <strong className="font-mono-num">
+                      <strong className="font-mono-num text-[#FBBF24]">
                         {hourlyStats.clicksCount} / {hourlyStats.maxClicks}
                       </strong>
                     </span>
                   </div>
                   {hourlyStats.clicksCount >= hourlyStats.maxClicks && hourlyStats.nextSlotSeconds > 0 ? (
-                    <span className="text-[11px] font-bold text-[#B4690E] font-mono-num">
+                    <span className="text-xs font-bold text-[#FBBF24] font-mono-num">
                       {t('hourly_click_limit_wait', {
                         min: Math.max(1, Math.ceil(hourlyStats.nextSlotSeconds / 60)),
                       })}
                     </span>
                   ) : (
-                    <span className="text-[11px] text-[#1D5B47] font-mono-num">
+                    <span className="text-xs font-bold text-[#6EE7B7] font-mono-num">
                       {t('hourly_click_remaining', {
                         count: Math.max(0, hourlyStats.maxClicks - hourlyStats.clicksCount),
                       })}
@@ -601,22 +697,22 @@ export function HomeFeed({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {/* Daily Check-in */}
-                <div className="rounded-xl bg-[#FAF8F2] border border-[#EAE6D8] p-3.5 flex items-center justify-between gap-3">
+                <div className="game-subpanel p-3.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#1E2420]">
-                      <CalendarCheck2 className="w-4 h-4 text-[#1D5B47] shrink-0" />
+                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-white">
+                      <CalendarCheck2 className="w-4 h-4 text-[#4ADE80] shrink-0" />
                       <span>{t('checkin_title')}</span>
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#C67D1A] font-mono-num">
+                      <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[#FBBF24] font-mono-num">
                         <Flame className="w-3.5 h-3.5" />
                         {t('checkin_streak', { days: user.checkin_streak })}
                       </span>
                     </div>
-                    <p className="text-xs text-[#4B554E] mt-0.5 font-mono-num">
+                    <p className="text-xs text-[#CBD5E1] mt-0.5 font-mono-num">
                       {t('checkin_daily_free', { coins: dailyCheckinCoins })}
                     </p>
                   </div>
                   {user.today_date && user.last_checkin_date === user.today_date ? (
-                    <span className="px-3 py-2 rounded-xl bg-[#EDF5F1] text-[#1D5B47] text-xs font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                    <span className="px-3 py-2 rounded-xl bg-[#0F3F23] border border-[#22C55E]/50 text-[#6EE7B7] text-xs font-bold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       {t('checkin_claimed')}
                     </span>
@@ -625,7 +721,7 @@ export function HomeFeed({
                       type="button"
                       disabled={checkinLoading}
                       onClick={() => void handleDailyCheckin()}
-                      className="h-9 px-3.5 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-xs font-bold shrink-0 whitespace-nowrap cursor-pointer disabled:opacity-60"
+                      className="game-btn game-btn-green h-10 px-4 text-xs shrink-0 whitespace-nowrap"
                     >
                       {checkinLoading ? '...' : t('checkin_claim_btn', { coins: dailyCheckinCoins })}
                     </button>
@@ -633,23 +729,23 @@ export function HomeFeed({
                 </div>
 
                 {/* Daily Mission */}
-                <div className="rounded-xl bg-[#FAF8F2] border border-[#EAE6D8] p-3.5 flex items-center justify-between gap-3">
+                <div className="game-subpanel p-3.5 flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#1E2420]">
+                    <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-white">
                       <span className="inline-flex items-center gap-1.5">
-                        <Target className="w-4 h-4 text-[#C67D1A] shrink-0" />
+                        <Target className="w-4 h-4 text-[#FBBF24] shrink-0" />
                         {t('mission_title')}
                       </span>
-                      <span className="font-mono-num text-[#1D5B47]">
+                      <span className="font-mono-num text-[#6EE7B7]">
                         {t('mission_progress', {
                           done: Math.min(user.daily_ads_count, missionTargetAds),
                           target: missionTargetAds,
                         })}
                       </span>
                     </div>
-                    <div className="mt-2 h-1.5 w-full rounded-full bg-[#E6E2D6] overflow-hidden">
+                    <div className="mt-2 h-2.5 w-full rounded-full bg-[#090F1D] border border-[#2A3C61] overflow-hidden">
                       <div
-                        className="h-full bg-[#1D5B47] transition-all duration-500"
+                        className="h-full bg-gradient-to-r from-[#22C55E] to-[#FBBF24] transition-all duration-500"
                         style={{
                           width: `${Math.min(
                             100,
@@ -660,7 +756,7 @@ export function HomeFeed({
                     </div>
                   </div>
                   {user.daily_mission_claimed ? (
-                    <span className="px-3 py-2 rounded-xl bg-[#EDF5F1] text-[#1D5B47] text-xs font-semibold shrink-0 whitespace-nowrap">
+                    <span className="px-3 py-2 rounded-xl bg-[#0F3F23] border border-[#22C55E]/50 text-[#6EE7B7] text-xs font-bold shrink-0 whitespace-nowrap">
                       {t('mission_done')}
                     </span>
                   ) : user.daily_ads_count >= missionTargetAds ? (
@@ -668,12 +764,12 @@ export function HomeFeed({
                       type="button"
                       disabled={missionLoading}
                       onClick={() => void handleClaimMission()}
-                      className="h-9 px-3 rounded-xl bg-[#C67D1A] hover:bg-[#A66712] text-white text-xs font-bold shrink-0 whitespace-nowrap cursor-pointer disabled:opacity-60"
+                      className="game-btn game-btn-gold h-10 px-3.5 text-xs shrink-0 whitespace-nowrap"
                     >
                       {missionLoading ? '...' : t('checkin_claim_btn', { coins: missionRewardCoins })}
                     </button>
                   ) : (
-                    <span className="text-[11px] font-bold text-[#C67D1A] font-mono-num shrink-0 whitespace-nowrap">
+                    <span className="text-xs font-extrabold text-[#FBBF24] font-mono-num shrink-0 whitespace-nowrap">
                       +{missionRewardCoins} {t('coins_unit')}
                     </span>
                   )}
@@ -685,16 +781,16 @@ export function HomeFeed({
           {/* Search & Duration Filter Bar */}
           <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#646B66] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('search_ads_placeholder')}
-                className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-white border border-[#E6E2D6] text-sm text-[#1E2420] focus:outline-none focus:ring-2 focus:ring-[#1D5B47]/20 focus:border-[#1D5B47]"
+                className="game-input w-full h-11 pl-10 pr-3.5 text-sm"
               />
             </div>
-            <div className="flex items-center gap-1 p-1 bg-[#EAE6D8] rounded-xl overflow-x-auto">
+            <div className="flex items-center gap-1.5 p-1.5 game-subpanel overflow-x-auto">
               {(
                 [
                   { id: 'all', label: t('filter_all') },
@@ -707,10 +803,8 @@ export function HomeFeed({
                   key={tab.id}
                   type="button"
                   onClick={() => setDurationFilter(tab.id)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    durationFilter === tab.id
-                      ? 'bg-white text-[#1D5B47] shadow-xs'
-                      : 'text-[#5C645E] hover:text-[#1E2420]'
+                  className={`game-btn h-9 px-3 text-xs whitespace-nowrap shrink-0 ${
+                    durationFilter === tab.id ? 'game-btn-gold' : 'game-btn-slate'
                   }`}
                 >
                   {tab.label}
@@ -720,7 +814,7 @@ export function HomeFeed({
                 type="button"
                 onClick={() => void loadAds()}
                 aria-label={t('btn_refresh')}
-                className="p-1.5 rounded-lg text-[#5C645E] hover:text-[#1D5B47] hover:bg-white/70 transition-colors cursor-pointer"
+                className="game-btn game-btn-slate h-9 px-2.5 shrink-0"
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
@@ -728,12 +822,15 @@ export function HomeFeed({
           </div>
 
           {rewardNotice && (
-            <div className="rounded-xl bg-[#EDF5F1] border border-[#B6D9CA] px-4 py-2.5 text-xs font-semibold text-[#154636] flex items-center justify-between gap-2">
-              <span>{rewardNotice}</span>
+            <div className="rounded-xl bg-[#0F4A28] border-2 border-[#22C55E] px-4 py-3 text-xs sm:text-sm font-bold text-white flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#6EE7B7] shrink-0" />
+                {rewardNotice}
+              </span>
               <button
                 type="button"
                 onClick={() => setRewardNotice(null)}
-                className="text-[#1D5B47] hover:text-[#154636]"
+                className="text-[#A7F3D0] hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -741,12 +838,12 @@ export function HomeFeed({
           )}
 
           {actionError && (
-            <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-xs font-medium text-red-700 flex items-center justify-between gap-2">
+            <div className="rounded-xl bg-[#4C1118] border-2 border-[#EF4444] px-4 py-3 text-xs sm:text-sm font-semibold text-red-100 flex items-center justify-between gap-2">
               <span>{actionError}</span>
               <button
                 type="button"
                 onClick={() => setActionError(null)}
-                className="text-red-500 hover:text-red-700"
+                className="text-red-200 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -754,12 +851,12 @@ export function HomeFeed({
           )}
 
           {autoPlayActive && (
-            <div className="rounded-xl bg-[#1D5B47] text-white px-4 py-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-sm font-medium">
-                <Play className="w-4 h-4 text-[#F5B74F] fill-[#F5B74F]" />
+            <div className="rounded-2xl bg-[#0F4A28] border-2 border-[#22C55E] text-white px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-sm font-bold">
+                <MiningRobotIcon active className="w-7 h-7 shrink-0" />
                 <span>
                   {t('autoplay_running_bar')}{' '}
-                  <strong className="font-mono-num text-[#A6E8CE]">
+                  <strong className="font-mono-num text-[#FBBF24]">
                     +{autoEarnedCoins} {t('coins_unit')}
                   </strong>
                 </span>
@@ -767,7 +864,7 @@ export function HomeFeed({
               <button
                 type="button"
                 onClick={() => setAutoPlayActive(false)}
-                className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold whitespace-nowrap cursor-pointer"
+                className="game-btn game-btn-red h-9 px-3.5 text-xs whitespace-nowrap"
               >
                 {t('autoplay_stop')}
               </button>
@@ -780,17 +877,17 @@ export function HomeFeed({
               {[1, 2, 3, 4].map((i) => (
                 <div
                   key={i}
-                  className="h-[74px] rounded-2xl bg-white border border-[#E6E2D6] animate-pulse"
+                  className="h-[78px] rounded-2xl bg-[#18243E] border-2 border-[#2B3E66] animate-pulse"
                 />
               ))}
             </div>
           ) : filteredAds.length === 0 ? (
-            <div className="rounded-2xl bg-white border border-[#E6E2D6] p-8 text-center">
-              <p className="text-sm font-semibold text-[#1E2420]">{t('no_ads_title')}</p>
-              <p className="text-xs text-[#4B554E] mt-1">{t('no_ads_desc')}</p>
+            <div className="game-panel p-8 text-center">
+              <p className="text-sm font-bold text-white">{t('no_ads_title')}</p>
+              <p className="text-xs text-[#CBD5E1] mt-1">{t('no_ads_desc')}</p>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {filteredAds.map((ad) => {
                 const isActive = activeView?.ad.id === ad.id;
                 const progressPct = isActive
@@ -807,53 +904,53 @@ export function HomeFeed({
                 return (
                   <div
                     key={ad.id}
-                    className={`rounded-2xl border transition-colors ${
+                    className={`rounded-2xl border-2 transition-colors shadow-[0_5px_0_#090E1A] ${
                       isActive
-                        ? 'bg-white border-[#1D5B47] shadow-sm'
+                        ? 'bg-[#1D2D4F] border-[#22C55E]'
                         : ad.is_boosted
-                        ? 'bg-[#FFFDF6] border-[#E0BE68]'
-                        : 'bg-white border-[#E6E2D6]'
+                        ? 'bg-[#242017] border-[#D97706]'
+                        : 'bg-[#18243E] border-[#2B3E66]'
                     }`}
                   >
-                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="px-4 py-3.5 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div
-                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          className={`w-11 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 ${
                             ad.is_boosted
-                              ? 'bg-[#FAF0D1] text-[#9C610C]'
-                              : 'bg-[#EDF5F1] text-[#1D5B47]'
+                              ? 'bg-[#3D2B07] border-[#F59E0B] text-[#FBBF24]'
+                              : 'bg-[#103825] border-[#22C55E]/60 text-[#4ADE80]'
                           }`}
                         >
                           {ad.is_boosted ? (
-                            <Zap className="w-5 h-5 fill-[#F5B74F] text-[#C67D1A]" />
+                            <Zap className="w-5 h-5 fill-[#FBBF24] text-[#FBBF24]" />
                           ) : (
                             <Link2 className="w-5 h-5" />
                           )}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-sm text-[#1E2420] font-mono-num">
+                            <span className="font-extrabold text-sm sm:text-base text-white font-mono-num">
                               {ad.code}
                             </span>
                             {ad.is_boosted && (
-                              <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[#9C610C]">
+                              <span className="inline-flex items-center gap-0.5 text-xs font-extrabold text-[#FBBF24]">
                                 {t('ad_boosted')}
                               </span>
                             )}
-                            <span className="text-xs font-medium text-[#4B554E] truncate">
+                            <span className="text-xs font-semibold text-[#94A3B8] truncate">
                               {ad.is_admin_ad ? t('ad_featured') : t('ad_user_ad')}
                             </span>
                           </div>
-                          <p className="text-xs text-[#424A44] truncate">{ad.domain}</p>
-                          <div className="flex items-center gap-2 text-xs text-[#4B554E] mt-0.5 tabular-nums flex-wrap">
+                          <p className="text-xs text-[#CBD5E1] truncate">{ad.domain}</p>
+                          <div className="flex items-center gap-2 text-xs text-[#CBD5E1] mt-0.5 tabular-nums flex-wrap">
                             <span>
                               {ad.duration_seconds} {t('sec_unit')}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span className="font-bold text-[#1D5B47]">
+                            <span className="font-extrabold text-[#FBBF24]">
                               +{ad.reward_coins} {t('coins_unit')}
                               {(ad.vip_bonus_coins ?? 0) > 0 && (
-                                <span className="text-[#9C610C]">
+                                <span className="text-[#4ADE80]">
                                   {' '}
                                   (+{ad.vip_bonus_coins} VIP)
                                 </span>
@@ -869,11 +966,11 @@ export function HomeFeed({
 
                       <div className="shrink-0">
                         {ad.is_own ? (
-                          <span className="inline-flex items-center px-3 py-2 text-xs font-semibold text-[#4B554E] bg-[#F2EFE4] rounded-xl whitespace-nowrap">
+                          <span className="inline-flex items-center px-3 py-2 text-xs font-bold text-[#CBD5E1] bg-[#111A2E] border border-[#2A3C61] rounded-xl whitespace-nowrap">
                             {t('ad_your_link')}
                           </span>
                         ) : ad.cooldown_active && !isActive ? (
-                          <span className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-[#1D5B47] bg-[#EDF5F1] rounded-xl whitespace-nowrap font-mono-num">
+                          <span className="inline-flex items-center gap-1 px-3 py-2 text-xs font-bold text-[#93C5FD] bg-[#111A2E] border border-[#2A3C61] rounded-xl whitespace-nowrap font-mono-num">
                             <Clock className="w-3.5 h-3.5" />
                             {t('ad_cooldown_btn', {
                               min: Math.max(1, Math.ceil((ad.cooldown_remaining_seconds ?? 3600) / 60)),
@@ -885,14 +982,16 @@ export function HomeFeed({
                             onClick={() => void startViewingAd(ad)}
                             disabled={isActive && activeView.status === 'viewing'}
                             aria-label={`${ad.code} ${t('ad_view_btn')}`}
-                            className={`min-h-[44px] min-w-[56px] px-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                              isActive
-                                ? 'bg-[#1D5B47] text-white'
-                                : 'bg-[#E3EFEA] hover:bg-[#D1E7DF] text-[#1D5B47]'
+                            className={`game-btn min-h-[44px] px-4 text-xs sm:text-sm whitespace-nowrap ${
+                              isActive ? 'game-btn-gold' : 'game-btn-green'
                             }`}
                           >
-                            <ThumbsUp className="w-4 h-4" />
-                            <span className="hidden sm:inline">
+                            {isActive ? (
+                              <Timer className="w-4 h-4" />
+                            ) : (
+                              <MonitorPlay className="w-4 h-4" />
+                            )}
+                            <span>
                               {isActive ? t('ad_running_btn') : t('ad_view_btn')}
                             </span>
                           </button>
@@ -900,14 +999,14 @@ export function HomeFeed({
                       </div>
                     </div>
 
-                    {/* Inline Ad Display directly below the clicked Like button */}
+                    {/* Inline Ad Display directly below the clicked button */}
                     {isActive && activeView && (
-                      <div className="border-t border-[#E6E2D6] bg-[#FAF8F2] p-4 rounded-b-2xl space-y-3">
+                      <div className="border-t-2 border-[#2B3E66] bg-[#111A2E] p-4 rounded-b-2xl space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-[#1E2420]">
-                            <Clock className="w-4 h-4 text-[#1D5B47]" />
+                          <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white">
+                            <Clock className="w-4 h-4 text-[#4ADE80]" />
                             {activeView.status === 'viewing' && (
-                              <span className="font-mono-num">
+                              <span className="font-mono-num text-[#FBBF24]">
                                 {t('ad_viewing_status', {
                                   sec: activeView.secondsLeft,
                                   coins: activeView.ad.reward_coins,
@@ -915,18 +1014,18 @@ export function HomeFeed({
                               </span>
                             )}
                             {activeView.status === 'awaiting_click' && (
-                              <span className="text-[#B4690E]">
+                              <span className="text-[#FBBF24]">
                                 {activeView.message || t('ad_awaiting_click')}
                               </span>
                             )}
                             {activeView.status === 'claiming' && (
-                              <span>{t('ad_claiming')}</span>
+                              <span className="text-[#6EE7B7]">{t('ad_claiming')}</span>
                             )}
                             {activeView.status === 'completed' && (
-                              <span className="text-[#1D5B47]">{activeView.message}</span>
+                              <span className="text-[#4ADE80]">{activeView.message}</span>
                             )}
                             {activeView.status === 'error' && (
-                              <span className="text-red-700">{activeView.message}</span>
+                              <span className="text-red-300">{activeView.message}</span>
                             )}
                           </div>
 
@@ -936,10 +1035,8 @@ export function HomeFeed({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={handleAdClicked}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
-                                activeView.adClicked
-                                  ? 'bg-[#EDF5F1] text-[#1D5B47] border border-[#B6D9CA]'
-                                  : 'bg-[#1D5B47] hover:bg-[#164737] text-white'
+                              className={`game-btn h-9 px-3.5 text-xs ${
+                                activeView.adClicked ? 'game-btn-slate' : 'game-btn-blue'
                               }`}
                             >
                               <MousePointerClick className="w-3.5 h-3.5" />
@@ -953,7 +1050,7 @@ export function HomeFeed({
                                 setAutoPlayActive(false);
                               }}
                               aria-label={t('btn_close')}
-                              className="p-1.5 rounded-lg text-[#646B66] hover:bg-[#EAE6D8]"
+                              className="game-btn game-btn-slate h-9 px-2.5"
                             >
                               <X className="w-4 h-4" />
                             </button>
@@ -971,37 +1068,37 @@ export function HomeFeed({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={handleAdClicked}
-                              className="flex items-center justify-between gap-3 rounded-xl bg-[#FAF2DE] border border-[#E5D2A4] px-3.5 py-2.5 text-xs font-semibold text-[#5D4312] hover:bg-[#F5E8C7] transition-colors"
+                              className="flex items-center justify-between gap-3 rounded-xl bg-[#2D1F07] border-2 border-[#F59E0B] px-3.5 py-2.5 text-xs font-bold text-[#FEF3C7] hover:bg-[#3A2809] transition-colors"
                             >
                               <span className="flex items-center gap-2">
-                                <MousePointerClick className="w-4 h-4 text-[#C67D1A] shrink-0" />
+                                <MousePointerClick className="w-4 h-4 text-[#FBBF24] shrink-0" />
                                 {t('ad_click_banner')}
                               </span>
-                              <span className="px-2.5 py-1 rounded-lg bg-[#1D5B47] text-white text-[11px] font-bold shrink-0">
+                              <span className="px-3 py-1 rounded-lg bg-[#F59E0B] text-[#0F172A] text-xs font-extrabold shrink-0">
                                 {t('ad_visit_btn')}
                               </span>
                             </a>
                           )}
 
                         {/* Countdown Progress Bar */}
-                        <div className="h-2 w-full rounded-full bg-[#E6E2D6] overflow-hidden">
+                        <div className="h-3 w-full rounded-full bg-[#090F1D] border border-[#2B3E66] overflow-hidden">
                           <div
-                            className="h-full bg-[#1D5B47] transition-all duration-300"
+                            className="h-full bg-gradient-to-r from-[#22C55E] to-[#FBBF24] transition-all duration-300"
                             style={{ width: `${progressPct}%` }}
                           />
                         </div>
 
                         {/* Embedded Adsterra Frame */}
-                        <div className="rounded-xl overflow-hidden border border-[#DFDBD0] bg-white">
+                        <div className="rounded-xl overflow-hidden border-2 border-[#2B3E66] bg-white">
                           <a
                             href={activeView.ad.url}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={handleAdClicked}
-                            className="px-3 py-1.5 bg-[#F2EFE4] border-b border-[#DFDBD0] flex items-center justify-between text-[11px] text-[#59615C] hover:text-[#1D5B47]"
+                            className="px-3 py-2 bg-[#18243E] border-b border-[#2B3E66] flex items-center justify-between text-xs text-[#CBD5E1] hover:text-[#FBBF24]"
                           >
                             <span className="truncate font-mono-num">{activeView.ad.url}</span>
-                            <span className="shrink-0 ml-2 font-semibold">{activeView.ad.title}</span>
+                            <span className="shrink-0 ml-2 font-bold text-white">{activeView.ad.title}</span>
                           </a>
                           <iframe
                             title={activeView.ad.title}
@@ -1022,27 +1119,27 @@ export function HomeFeed({
         {/* Right Sidebar (Desktop) / Summary Cards */}
         <aside className="lg:col-span-4 space-y-4">
           {/* Auto-Play Subscription Card */}
-          <div className="rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-4">
+          <div className="game-panel p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-[#1E2420]">{t('autoplay_card_title')}</h3>
-                <p className="text-xs text-[#4B554E] mt-1">{t('autoplay_card_desc')}</p>
+                <h3 className="text-base font-extrabold text-white">{t('autoplay_card_title')}</h3>
+                <p className="text-xs text-[#CBD5E1] mt-1">{t('autoplay_card_desc')}</p>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-[#EDF5F1] text-[#1D5B47] flex items-center justify-center shrink-0">
-                {autoPlayActive ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
+              <div className="w-12 h-12 rounded-xl bg-[#103825] border-2 border-[#22C55E]/50 flex items-center justify-center shrink-0">
+                <MiningRobotIcon active={autoPlayActive} className="w-8 h-8" />
               </div>
             </div>
 
-            <div className="text-xs text-[#3C443E] bg-[#FAF8F2] border border-[#EAE6D8] rounded-xl p-3">
+            <div className="game-subpanel p-3 text-xs text-[#E2E8F0]">
               {isAutoSubscribed ? (
                 <span>
                   {t('autoplay_status_label')}{' '}
-                  <strong className="text-[#1D5B47]">{t('autoplay_active_desc')}</strong>
+                  <strong className="text-[#4ADE80]">{t('autoplay_active_desc')}</strong>
                 </span>
               ) : (
                 <span>
                   {t('autoplay_status_label')}{' '}
-                  <strong className="text-[#B4690E]">{t('autoplay_inactive_desc')}</strong>
+                  <strong className="text-[#FBBF24]">{t('autoplay_inactive_desc')}</strong>
                 </span>
               )}
             </div>
@@ -1050,7 +1147,13 @@ export function HomeFeed({
             <button
               type="button"
               onClick={handleToggleAutoPlay}
-              className="w-full h-11 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className={`game-btn w-full h-12 text-sm ${
+                autoPlayActive
+                  ? 'game-btn-red'
+                  : isAutoSubscribed
+                  ? 'game-btn-green'
+                  : 'game-btn-gold'
+              }`}
             >
               {autoPlayActive ? (
                 <>
@@ -1059,12 +1162,12 @@ export function HomeFeed({
                 </>
               ) : isAutoSubscribed ? (
                 <>
-                  <Play className="w-4 h-4" />
+                  <MiningRobotIcon active={false} className="w-5 h-5" />
                   {t('autoplay_btn_start')}
                 </>
               ) : (
                 <>
-                  <Play className="w-4 h-4" />
+                  <MiningRobotIcon active={false} className="w-5 h-5" />
                   {t('autoplay_btn_subscribe')}
                 </>
               )}
@@ -1072,15 +1175,12 @@ export function HomeFeed({
           </div>
 
           {/* Redeem Promo Code Card */}
-          <form
-            onSubmit={handleRedeemCode}
-            className="rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-3"
-          >
+          <form onSubmit={handleRedeemCode} className="game-panel p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <Ticket className="w-4 h-4 text-[#C67D1A]" />
-              <h3 className="text-sm font-bold text-[#1E2420]">{t('redeem_title')}</h3>
+              <Ticket className="w-4 h-4 text-[#FBBF24]" />
+              <h3 className="text-sm font-extrabold text-white">{t('redeem_title')}</h3>
             </div>
-            <p className="text-xs text-[#4B554E]">{t('redeem_desc')}</p>
+            <p className="text-xs text-[#CBD5E1]">{t('redeem_desc')}</p>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -1088,12 +1188,12 @@ export function HomeFeed({
                 value={redeemInput}
                 onChange={(e) => setRedeemInput(e.target.value.toUpperCase())}
                 placeholder={t('redeem_placeholder')}
-                className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-xs font-mono-num uppercase text-[#1E2420] focus:outline-none focus:ring-2 focus:ring-[#1D5B47]/20 focus:border-[#1D5B47]"
+                className="game-input flex-1 min-w-0 h-11 px-3 text-xs font-mono-num uppercase"
               />
               <button
                 type="submit"
                 disabled={redeemLoading || redeemInput.trim().length === 0}
-                className="h-10 px-4 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                className="game-btn game-btn-gold h-11 px-4 text-xs shrink-0"
               >
                 {redeemLoading ? '...' : t('redeem_btn')}
               </button>
@@ -1101,28 +1201,28 @@ export function HomeFeed({
           </form>
 
           {/* Quick Wallet & Link Guide Card */}
-          <div className="rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-3">
-            <h3 className="text-sm font-bold text-[#1E2420]">{t('guide_title')}</h3>
-            <ol className="space-y-2 text-xs text-[#4C544F] list-decimal pl-4">
+          <div className="game-panel p-5 space-y-3">
+            <h3 className="text-sm font-extrabold text-white">{t('guide_title')}</h3>
+            <ol className="space-y-2 text-xs text-[#CBD5E1] list-decimal pl-4 leading-relaxed">
               <li>{t('guide_step_1')}</li>
               <li>{t('guide_step_2')}</li>
               <li>{t('guide_step_3')}</li>
               <li>{t('guide_step_4')}</li>
             </ol>
-            <div className="pt-2 grid grid-cols-2 gap-2">
+            <div className="pt-2 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => onNavigate('profile')}
-                className="h-10 rounded-xl bg-[#D7EAE3] hover:bg-[#C6E1D7] text-[#154636] text-xs font-semibold cursor-pointer"
+                className="game-btn game-btn-green h-11 px-3 text-xs whitespace-nowrap"
               >
                 {t('guide_add_link_btn')}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('wallet')}
-                className="h-10 rounded-xl border border-[#DFDBD0] hover:bg-[#FAF8F2] text-[#1E2420] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="game-btn game-btn-slate h-11 px-3 text-xs whitespace-nowrap"
               >
-                <Coins className="w-3.5 h-3.5 text-[#C67D1A]" />
+                <Coins className="w-3.5 h-3.5 text-[#FBBF24]" />
                 {t('guide_wallet_btn')}
               </button>
             </div>
@@ -1130,19 +1230,29 @@ export function HomeFeed({
         </aside>
       </div>
 
-      {/* Floating Auto-Play FAB matching Screenshot 2 */}
+      {/* Floating Mining-Bot Auto-Play Button */}
       <button
         type="button"
         onClick={handleToggleAutoPlay}
         title={autoPlayActive ? t('autoplay_btn_stop') : t('autoplay_btn_start')}
         aria-label={autoPlayActive ? t('autoplay_btn_stop') : t('autoplay_btn_start')}
-        className="fixed bottom-20 lg:bottom-8 right-5 z-30 w-14 h-14 rounded-full bg-[#1D5B47] hover:bg-[#154636] text-white shadow-lg flex flex-col items-center justify-center transition-transform active:scale-95 cursor-pointer"
+        className={`fixed bottom-20 lg:bottom-8 right-4 sm:right-6 z-30 h-14 px-3.5 rounded-2xl border-2 border-b-4 shadow-[0_6px_0_#090E1A] flex items-center gap-2 transition-transform active:translate-y-0.5 cursor-pointer ${
+          autoPlayActive
+            ? 'bg-[#DC2626] border-[#991B1B] border-b-[#7F1D1D] text-white'
+            : 'bg-[#15803D] border-[#22C55E]/50 border-b-[#0B4620] text-white hover:bg-[#16A34A]'
+        }`}
       >
-        {autoPlayActive ? (
-          <Pause className="w-6 h-6 fill-white" />
-        ) : (
-          <Play className="w-6 h-6 fill-white ml-0.5" />
-        )}
+        <MiningRobotIcon active={autoPlayActive} className="w-7 h-7 shrink-0" />
+        <span className="text-xs font-extrabold whitespace-nowrap">
+          {autoPlayActive
+            ? t('autoplay_stop')
+            : lang === 'en'
+            ? 'Auto Bot'
+            : lang === 'hi'
+            ? 'ऑटो बॉट'
+            : 'অটো-প্লে'}
+        </span>
+        {autoPlayActive && <Pause className="w-3.5 h-3.5 fill-white shrink-0" />}
       </button>
     </div>
   );

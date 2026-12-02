@@ -208,28 +208,28 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F4EC] text-[#1E2420] flex flex-col">
+    <div className="min-h-screen bg-[#0E1628] text-[#F8FAFC] flex flex-col">
       {/* Global Floating Toast Banner */}
       {toast && (
         <div
           key={toast.id}
           role="status"
           aria-live="polite"
-          className={`fixed top-16 right-4 left-4 sm:left-auto sm:w-[400px] z-50 rounded-2xl border px-4 py-3 shadow-lg flex items-start justify-between gap-3 animate-toast-in ${
+          className={`fixed top-16 right-4 left-4 sm:left-auto sm:w-[400px] z-50 rounded-2xl border-2 px-4 py-3 shadow-2xl flex items-start justify-between gap-3 animate-toast-in ${
             toast.type === 'success'
-              ? 'bg-[#154636] border-[#1D5B47] text-white'
+              ? 'bg-[#0F4A28] border-[#22C55E] text-white'
               : toast.type === 'warning'
-              ? 'bg-[#FFF8E6] border-[#D99B26] text-[#5D3D08]'
-              : 'bg-red-700 border-red-800 text-white'
+              ? 'bg-[#422506] border-[#F59E0B] text-[#FEF3C7]'
+              : 'bg-[#69131C] border-[#EF4444] text-white'
           }`}
         >
-          <div className="flex items-start gap-2.5 text-xs sm:text-sm font-semibold leading-snug">
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm font-bold leading-snug">
             {toast.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-[#A6E8CE] shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 text-[#6EE7B7] shrink-0 mt-0.5" />
             ) : (
               <AlertTriangle
                 className={`w-4 h-4 shrink-0 mt-0.5 ${
-                  toast.type === 'warning' ? 'text-[#C67D1A]' : 'text-red-200'
+                  toast.type === 'warning' ? 'text-[#FBBF24]' : 'text-red-200'
                 }`}
               />
             )}
@@ -239,7 +239,7 @@ function AppContent() {
             type="button"
             onClick={() => setToast(null)}
             aria-label={t('btn_close')}
-            className="opacity-80 hover:opacity-100 shrink-0 cursor-pointer"
+            className="opacity-85 hover:opacity-100 shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -247,26 +247,26 @@ function AppContent() {
       )}
 
       {/* Desktop & Mobile Top Navigation (3-zone contract) */}
-      <header className="sticky top-0 z-40 bg-[#FAF8F2]/95 backdrop-blur-md border-b border-[#E6E2D6]">
+      <header className="sticky top-0 z-40 bg-[#111A2E]/95 backdrop-blur-md border-b-2 border-[#26385E]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
           {/* Zone 1: Brand wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className="text-lg font-bold tracking-tight text-[#1D5B47] whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#FBBF24] whitespace-nowrap shrink-0 cursor-pointer"
           >
             19-20 Ad mining
           </button>
 
           {/* Zone 2: Clean Desktop Text Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-[#4B554E]">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-bold text-[#CBD5E1]">
             <button
               type="button"
               onClick={() => setActiveTab('home')}
               className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === 'home'
-                  ? 'text-[#1D5B47] underline underline-offset-8 decoration-2'
-                  : 'hover:text-[#1E2420]'
+                  ? 'text-[#34D399] underline underline-offset-8 decoration-2'
+                  : 'hover:text-white'
               }`}
             >
               {t('nav_home')}
@@ -276,8 +276,8 @@ function AppContent() {
               onClick={() => setActiveTab('leaderboard')}
               className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === 'leaderboard'
-                  ? 'text-[#1D5B47] underline underline-offset-8 decoration-2'
-                  : 'hover:text-[#1E2420]'
+                  ? 'text-[#34D399] underline underline-offset-8 decoration-2'
+                  : 'hover:text-white'
               }`}
             >
               {t('nav_leaderboard')}
@@ -287,8 +287,8 @@ function AppContent() {
               onClick={() => openProtectedTab('profile')}
               className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === 'profile'
-                  ? 'text-[#1D5B47] underline underline-offset-8 decoration-2'
-                  : 'hover:text-[#1E2420]'
+                  ? 'text-[#34D399] underline underline-offset-8 decoration-2'
+                  : 'hover:text-white'
               }`}
             >
               {t('nav_profile')}
@@ -301,8 +301,8 @@ function AppContent() {
               }}
               className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === 'wallet'
-                  ? 'text-[#1D5B47] underline underline-offset-8 decoration-2'
-                  : 'hover:text-[#1E2420]'
+                  ? 'text-[#34D399] underline underline-offset-8 decoration-2'
+                  : 'hover:text-white'
               }`}
             >
               {t('nav_wallet')}
@@ -313,8 +313,8 @@ function AppContent() {
                 onClick={() => openProtectedTab('admin')}
                 className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   activeTab === 'admin'
-                    ? 'text-[#1D5B47] underline underline-offset-8 decoration-2'
-                    : 'hover:text-[#1E2420]'
+                    ? 'text-[#FBBF24] underline underline-offset-8 decoration-2'
+                    : 'hover:text-white'
                 }`}
               >
                 {t('nav_admin')}
@@ -325,12 +325,12 @@ function AppContent() {
           {/* Zone 3: Language Switcher + Primary Account / Coin Action */}
           <div className="flex items-center gap-2 shrink-0">
             <label className="relative inline-flex items-center">
-              <Globe className="w-3.5 h-3.5 text-[#1D5B47] absolute left-2.5 pointer-events-none" />
+              <Globe className="w-3.5 h-3.5 text-[#FBBF24] absolute left-2.5 pointer-events-none" />
               <select
                 aria-label="Language"
                 value={lang}
                 onChange={(e) => setLang(e.target.value as Lang)}
-                className="h-9 pl-7 pr-2 rounded-xl border border-[#DFDBD0] bg-white hover:bg-[#FAF8F2] text-xs font-semibold text-[#1E2420] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1D5B47]/20"
+                className="h-9 pl-7 pr-2 rounded-xl border-2 border-[#2C3F68] bg-[#18243E] hover:border-[#3D578C] text-xs font-bold text-[#F8FAFC] cursor-pointer focus:outline-none focus:border-[#FBBF24]"
               >
                 <option value="bn">বাংলা</option>
                 <option value="en">English</option>
@@ -346,16 +346,16 @@ function AppContent() {
                     setWalletInitialSection('withdraw');
                     setActiveTab('wallet');
                   }}
-                  className="h-9 px-3 rounded-xl bg-[#EDF5F1] text-[#1D5B47] text-xs font-bold font-mono-num flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="game-btn game-btn-gold h-9 px-3 text-xs font-mono-num whitespace-nowrap shrink-0"
                 >
-                  <Coins className="w-3.5 h-3.5 text-[#C67D1A]" />
+                  <Coins className="w-3.5 h-3.5 text-[#78350F]" />
                   <span>{user.coins}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleLogout}
                   aria-label={t('btn_logout')}
-                  className="h-9 px-3 rounded-xl border border-[#DFDBD0] bg-white hover:bg-[#FAF8F2] text-xs font-semibold text-[#1E2420] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="game-btn game-btn-slate h-9 px-3 text-xs whitespace-nowrap shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">{t('btn_logout')}</span>
@@ -365,7 +365,7 @@ function AppContent() {
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
-                className="h-9 px-3.5 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="game-btn game-btn-green h-9 px-4 text-xs whitespace-nowrap shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>{t('btn_login_signup')}</span>
@@ -433,7 +433,7 @@ function AppContent() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E6E2D6] h-16 px-2"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#111A2E]/95 backdrop-blur-md border-t-2 border-[#26385E] h-16 px-2"
       >
         <div
           className={`grid h-full items-center ${
@@ -443,23 +443,23 @@ function AppContent() {
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className={`flex flex-col items-center justify-center min-h-[44px] ${
-              activeTab === 'home' ? 'text-[#1D5B47]' : 'text-[#4B554E]'
+            className={`flex flex-col items-center justify-center min-h-[44px] rounded-xl transition-colors ${
+              activeTab === 'home' ? 'text-[#FBBF24]' : 'text-[#CBD5E1]'
             }`}
           >
             <Home className="w-5 h-5" />
-            <span className="text-[11px] font-semibold mt-0.5">{t('mob_home')}</span>
+            <span className="text-[11px] font-bold mt-0.5">{t('mob_home')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('leaderboard')}
-            className={`flex flex-col items-center justify-center min-h-[44px] ${
-              activeTab === 'leaderboard' ? 'text-[#1D5B47]' : 'text-[#4B554E]'
+            className={`flex flex-col items-center justify-center min-h-[44px] rounded-xl transition-colors ${
+              activeTab === 'leaderboard' ? 'text-[#FBBF24]' : 'text-[#CBD5E1]'
             }`}
           >
             <Trophy className="w-5 h-5" />
-            <span className="text-[11px] font-semibold mt-0.5">{t('mob_top10')}</span>
+            <span className="text-[11px] font-bold mt-0.5">{t('mob_top10')}</span>
           </button>
 
           <button
@@ -468,35 +468,35 @@ function AppContent() {
               setWalletInitialSection('withdraw');
               openProtectedTab('wallet');
             }}
-            className={`flex flex-col items-center justify-center min-h-[44px] ${
-              activeTab === 'wallet' ? 'text-[#1D5B47]' : 'text-[#4B554E]'
+            className={`flex flex-col items-center justify-center min-h-[44px] rounded-xl transition-colors ${
+              activeTab === 'wallet' ? 'text-[#FBBF24]' : 'text-[#CBD5E1]'
             }`}
           >
             <Wallet className="w-5 h-5" />
-            <span className="text-[11px] font-semibold mt-0.5">{t('mob_wallet')}</span>
+            <span className="text-[11px] font-bold mt-0.5">{t('mob_wallet')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => openProtectedTab('profile')}
-            className={`flex flex-col items-center justify-center min-h-[44px] ${
-              activeTab === 'profile' ? 'text-[#1D5B47]' : 'text-[#4B554E]'
+            className={`flex flex-col items-center justify-center min-h-[44px] rounded-xl transition-colors ${
+              activeTab === 'profile' ? 'text-[#FBBF24]' : 'text-[#CBD5E1]'
             }`}
           >
             <UserIcon className="w-5 h-5" />
-            <span className="text-[11px] font-semibold mt-0.5">{t('mob_profile')}</span>
+            <span className="text-[11px] font-bold mt-0.5">{t('mob_profile')}</span>
           </button>
 
           {user?.role === 'admin' && (
             <button
               type="button"
               onClick={() => openProtectedTab('admin')}
-              className={`flex flex-col items-center justify-center min-h-[44px] ${
-                activeTab === 'admin' ? 'text-[#1D5B47]' : 'text-[#4B554E]'
+              className={`flex flex-col items-center justify-center min-h-[44px] rounded-xl transition-colors ${
+                activeTab === 'admin' ? 'text-[#FBBF24]' : 'text-[#CBD5E1]'
               }`}
             >
               <ShieldCheck className="w-5 h-5" />
-              <span className="text-[11px] font-semibold mt-0.5">{t('mob_admin')}</span>
+              <span className="text-[11px] font-bold mt-0.5">{t('mob_admin')}</span>
             </button>
           )}
         </div>

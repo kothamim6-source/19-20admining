@@ -2,7 +2,8 @@
 
 @layer base {
   :root {
-    --font-sans: "Hind Siliguri", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-sans: "Hind Siliguri", "Outfit", system-ui, -apple-system, sans-serif;
+    --font-display: "Outfit", "Hind Siliguri", system-ui, -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   }
 
@@ -10,12 +11,16 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    color-scheme: dark;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #F6F4EC;
-    color: #161C18;
+    background-color: #0E1628;
+    background-image:
+      radial-gradient(circle at 18% 12%, rgba(21, 128, 61, 0.14), transparent 42%),
+      radial-gradient(circle at 85% 18%, rgba(245, 158, 11, 0.10), transparent 38%);
+    color: #F8FAFC;
     line-height: 1.55;
   }
 
@@ -27,6 +32,10 @@
   }
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
 .font-mono-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -34,6 +43,106 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Tactile Game Arena Panels & 3D Arcade Push-Buttons */
+.game-panel {
+  background-color: #18243E;
+  border: 2px solid #2B3E66;
+  border-radius: 1rem;
+  box-shadow: 0 6px 0 #090E1A;
+}
+
+.game-subpanel {
+  background-color: #111A2E;
+  border: 1.5px solid #293B60;
+  border-radius: 0.85rem;
+}
+
+.game-input {
+  background-color: #0D1526;
+  border: 2px solid #2D416B;
+  color: #F8FAFC;
+  border-radius: 0.75rem;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.game-input::placeholder {
+  color: #94A3B8;
+}
+
+.game-input:focus {
+  outline: none;
+  border-color: #FBBF24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.22);
+}
+
+.game-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  border-radius: 0.75rem;
+  border-bottom-width: 4px;
+  transition: transform 90ms ease, background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.game-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.game-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.game-btn-green {
+  background-color: #15803D;
+  border-color: #0B4620;
+  color: #FFFFFF;
+}
+.game-btn-green:hover:not(:disabled) {
+  background-color: #16A34A;
+}
+
+.game-btn-gold {
+  background-color: #F59E0B;
+  border-color: #B45309;
+  color: #0F172A;
+}
+.game-btn-gold:hover:not(:disabled) {
+  background-color: #FBBF24;
+}
+
+.game-btn-blue {
+  background-color: #2563EB;
+  border-color: #1E40AF;
+  color: #FFFFFF;
+}
+.game-btn-blue:hover:not(:disabled) {
+  background-color: #3B82F6;
+}
+
+.game-btn-slate {
+  background-color: #26385E;
+  border-color: #141E35;
+  color: #F8FAFC;
+}
+.game-btn-slate:hover:not(:disabled) {
+  background-color: #314776;
+}
+
+.game-btn-red {
+  background-color: #DC2626;
+  border-color: #881313;
+  color: #FFFFFF;
+}
+.game-btn-red:hover:not(:disabled) {
+  background-color: #EF4444;
 }
 
 @keyframes toastSlideIn {
@@ -48,5 +157,13 @@
 }
 
 .animate-toast-in {
-  animation: toastSlideIn 0.22s ease-out forwards;
+  animation: toastSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-btn,
+  .animate-toast-in {
+    transition: none;
+    animation: none;
+  }
 }
