@@ -8,6 +8,39 @@ export interface VipInfo {
   nextTargetRefs: number;
 }
 
+export interface MinerLevelInfo {
+  level: number;
+  title: string;
+  xp: number;
+  currentLevelFloor: number;
+  nextLevelXp: number;
+  progressPct: number;
+}
+
+export interface AchievementItem {
+  id: string;
+  titleBn: string;
+  titleEn: string;
+  descBn: string;
+  descEn: string;
+  metric: 'ads' | 'streak' | 'referrals';
+  target: number;
+  rewardCoins: number;
+  progress: number;
+  unlocked: boolean;
+  claimed: boolean;
+}
+
+export interface UserNotification {
+  id: number;
+  user_id: number;
+  title: string;
+  message: string;
+  type: 'reward' | 'payment' | 'withdrawal' | 'system' | 'referral';
+  read: boolean;
+  created_at: number;
+}
+
 export interface UserProfile {
   id: number;
   uid: string;
@@ -35,6 +68,13 @@ export interface UserProfile {
   today_date?: string;
   current_month?: string;
   vip?: VipInfo;
+  spin_tickets?: number;
+  spin_ads_progress?: number;
+  total_spins_used?: number;
+  claimed_badges?: string[];
+  miner_level?: MinerLevelInfo;
+  achievements?: AchievementItem[];
+  unread_notifications?: number;
   created_at: number;
   links_count?: number;
   register_ip?: string;
@@ -170,6 +210,10 @@ export interface AppSettings {
   vip_gold_bonus_pct: string;
   vip_gold_fee_pct: string;
   prevent_same_ip_device_referral: string;
+  site_notice_text: string;
+  spin_enabled: string;
+  spin_daily_free: string;
+  spin_ads_per_ticket: string;
 }
 
 export interface ReferralMember {

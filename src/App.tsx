@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
+  CheckCheck,
   CheckCircle2,
   Coins,
   Globe,
@@ -18,10 +20,12 @@ import { AdminPanel } from './components/AdminPanel';
 import { AuthModal } from './components/AuthModal';
 import { HomeFeed } from './components/HomeFeed';
 import { LeaderboardView } from './components/LeaderboardView';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { ProfileView } from './components/ProfileView';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { WalletView } from './components/WalletView';
 import { LanguageProvider, useLanguage, type Lang } from './i18n';
-import type { AppSettings, UserLink, UserProfile } from './types';
+import type { AppSettings, UserLink, UserNotification, UserProfile } from './types';
 
 const DEFAULT_SETTINGS: AppSettings = {
   bkash_number: '01700000000',
@@ -71,6 +75,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   vip_gold_bonus_pct: '20',
   vip_gold_fee_pct: '0',
   prevent_same_ip_device_referral: 'true',
+  site_notice_text: '',
+  spin_enabled: 'true',
+  spin_daily_free: '1',
+  spin_ads_per_ticket: '10',
 };
 
 type AppTab = 'home' | 'leaderboard' | 'profile' | 'wallet' | 'admin';
@@ -94,6 +102,11 @@ function AppContent() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [initialReferralCode, setInitialReferralCode] = useState('');
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loadingNotif, setLoadingNotif] = useState(false);
+  const notifPanelRef = useRef<HTMLDivElement | null>(null);
   const [toast, setToast] = useState<{
     id: number;
     type: 'success' | 'warning' | 'error';
@@ -168,6 +181,69 @@ function AppContent() {
     }
   }, [loadInitialPublic, loadUserLinks]);
 
+  const loadNotifications = useCallback(async (showSpinner = false) => {
+    if (!getAuthToken()) return;
+    if (showSpinner) setLoadingNotif(true);
+    try {
+      const res = await api.getNotifications();
+      setNotifications(res.notifications);
+      setUnreadCount(res.unreadCount);
+    } catch {
+      // ignore background poll errors
+    } finally {
+      if (showSpinner) setLoadingNotif(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setUnreadCount(0);
+      setNotifOpen(false);
+      return;
+    }
+    setUnreadCount(user.unread_notifications ?? 0);
+  }, [user?.id, user?.unread_notifications]);
+
+  useEffect(() => {
+    if (!user) return;
+    void loadNotifications(false);
+    const intervalId = window.setInterval(() => {
+      void loadNotifications(false);
+    }, 45000);
+    return () => window.clearInterval(intervalId);
+  }, [user?.id, loadNotifications]);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (notifPanelRef.current && !notifPanelRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [notifOpen]);
+
+  const handleToggleNotif = () => {
+    const next = !notifOpen;
+    setNotifOpen(next);
+    if (next) {
+      void loadNotifications(true);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await api.markNotificationsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      setUnreadCount(0);
+      setUser((prev) => (prev ? { ...prev, unread_notifications: 0 } : prev));
+    } catch {
+      // ignore
+    }
+  };
+
   const handleAuthSuccess = (
     loggedInUser: UserProfile,
     notice?: { type: 'success' | 'warning'; text: string }
@@ -175,6 +251,7 @@ function AppContent() {
     setUser(loggedInUser);
     void loadUserLinks(loggedInUser);
     void loadInitialPublic();
+    void loadNotifications(false);
     if (notice?.text) {
       notify(notice.type, notice.text);
     }
@@ -184,6 +261,9 @@ function AppContent() {
     setAuthToken(null);
     setUser(null);
     setMyLinks([]);
+    setNotifications([]);
+    setUnreadCount(0);
+    setNotifOpen(false);
     setActiveTab('home');
   };
 
@@ -248,12 +328,12 @@ function AppContent() {
 
       {/* Desktop & Mobile Top Navigation (3-zone contract) */}
       <header className="sticky top-0 z-40 bg-[#111A2E]/95 backdrop-blur-md border-b-2 border-[#26385E]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-8">
           {/* Zone 1: Brand wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#FBBF24] whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-base sm:text-xl font-extrabold tracking-tight text-[#FBBF24] whitespace-nowrap shrink-0 cursor-pointer"
           >
             19-20 Ad mining
           </button>
@@ -322,31 +402,103 @@ function AppContent() {
             )}
           </nav>
 
-          {/* Zone 3: Language Switcher + Primary Account / Coin Action */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Zone 3: PWA Install + Language + Bell + Coins + Account */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <PWAInstallButton compact />
+
             <label className="relative inline-flex items-center">
-              <Globe className="w-3.5 h-3.5 text-[#FBBF24] absolute left-2.5 pointer-events-none" />
+              <Globe className="w-3.5 h-3.5 text-[#FBBF24] absolute left-2 pointer-events-none" />
               <select
                 aria-label="Language"
                 value={lang}
                 onChange={(e) => setLang(e.target.value as Lang)}
-                className="h-9 pl-7 pr-2 rounded-xl border-2 border-[#2C3F68] bg-[#18243E] hover:border-[#3D578C] text-xs font-bold text-[#F8FAFC] cursor-pointer focus:outline-none focus:border-[#FBBF24]"
+                className="h-9 pl-6 pr-1.5 rounded-xl border-2 border-[#2C3F68] bg-[#18243E] hover:border-[#3D578C] text-xs font-bold text-[#F8FAFC] cursor-pointer focus:outline-none focus:border-[#FBBF24]"
               >
                 <option value="bn">বাংলা</option>
-                <option value="en">English</option>
-                <option value="hi">हिन्दी</option>
+                <option value="en">EN</option>
+                <option value="hi">HI</option>
               </select>
             </label>
 
             {user ? (
               <>
+                {/* Notification Bell & Popover */}
+                <div className="relative" ref={notifPanelRef}>
+                  <button
+                    type="button"
+                    onClick={handleToggleNotif}
+                    aria-label="নোটিফিকেশন"
+                    className="game-btn game-btn-slate relative h-9 w-9 p-0 shrink-0"
+                  >
+                    <Bell className="w-4 h-4 text-[#FBBF24]" />
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EF4444] border border-[#0E1628] text-[10px] font-extrabold text-white flex items-center justify-center font-mono-num">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {notifOpen && (
+                    <div className="game-panel fixed sm:absolute right-3 sm:right-0 top-16 sm:top-12 w-[calc(100vw-24px)] sm:w-88 z-50 overflow-hidden shadow-2xl">
+                      <div className="px-4 py-3 border-b border-[#2B3E66] bg-[#111A2E] flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Bell className="w-4 h-4 text-[#FBBF24]" />
+                          <span className="text-xs font-extrabold text-white">
+                            নোটিফিকেশন ({unreadCount} নতুন)
+                          </span>
+                        </div>
+                        {notifications.some((n) => !n.read) && (
+                          <button
+                            type="button"
+                            onClick={() => void handleMarkAllRead()}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4ADE80] hover:underline cursor-pointer"
+                          >
+                            <CheckCheck className="w-3.5 h-3.5" />
+                            সব পড়া হয়েছে
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="max-h-80 overflow-y-auto divide-y divide-[#253659]">
+                        {loadingNotif && notifications.length === 0 ? (
+                          <p className="p-4 text-center text-xs text-[#94A3B8]">লোড হচ্ছে...</p>
+                        ) : notifications.length === 0 ? (
+                          <p className="p-6 text-center text-xs text-[#94A3B8]">
+                            এখনো কোনো নোটিফিকেশন নেই।
+                          </p>
+                        ) : (
+                          notifications.map((item) => (
+                            <div
+                              key={item.id}
+                              className={`px-4 py-3 text-xs transition-colors ${
+                                item.read ? 'bg-[#162138]' : 'bg-[#1D2D4E]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="font-extrabold text-white">{item.title}</p>
+                                {!item.read && (
+                                  <span className="w-2 h-2 rounded-full bg-[#38BDF8] shrink-0" />
+                                )}
+                              </div>
+                              <p className="text-[#CBD5E1] mt-1 leading-relaxed">{item.message}</p>
+                              <p className="text-[10px] text-[#94A3B8] mt-1 font-mono-num">
+                                {new Date(item.created_at).toLocaleString()}
+                              </p>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {
                     setWalletInitialSection('withdraw');
                     setActiveTab('wallet');
                   }}
-                  className="game-btn game-btn-gold h-9 px-3 text-xs font-mono-num whitespace-nowrap shrink-0"
+                  className="game-btn game-btn-gold h-9 px-2.5 sm:px-3 text-xs font-mono-num whitespace-nowrap shrink-0"
                 >
                   <Coins className="w-3.5 h-3.5 text-[#78350F]" />
                   <span>{user.coins}</span>
@@ -355,7 +507,7 @@ function AppContent() {
                   type="button"
                   onClick={handleLogout}
                   aria-label={t('btn_logout')}
-                  className="game-btn game-btn-slate h-9 px-3 text-xs whitespace-nowrap shrink-0"
+                  className="game-btn game-btn-slate h-9 px-2.5 sm:px-3 text-xs whitespace-nowrap shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">{t('btn_logout')}</span>
@@ -365,7 +517,7 @@ function AppContent() {
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
-                className="game-btn game-btn-green h-9 px-4 text-xs whitespace-nowrap shrink-0"
+                className="game-btn game-btn-green h-9 px-3 sm:px-4 text-xs whitespace-nowrap shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>{t('btn_login_signup')}</span>
@@ -508,6 +660,8 @@ function AppContent() {
         onClose={() => setAuthModalOpen(false)}
         onSuccess={handleAuthSuccess}
       />
+
+      <OfflineIndicator />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   Pause,
   RefreshCw,
   Search,
+  Sparkles,
   Target,
   Ticket,
   Timer,
@@ -24,6 +25,7 @@ import {
 import { api } from '../api';
 import { useLanguage } from '../i18n';
 import type { AppSettings, HourlyClickStats, PublicAd, UserProfile } from '../types';
+import { SpinWheelModal } from './SpinWheelModal';
 
 interface HomeFeedProps {
   user: UserProfile | null;
@@ -196,6 +198,7 @@ export function HomeFeed({
   const [redeemLoading, setRedeemLoading] = useState(false);
   const [autoPlayActive, setAutoPlayActive] = useState(false);
   const [autoEarnedCoins, setAutoEarnedCoins] = useState(0);
+  const [spinModalOpen, setSpinModalOpen] = useState(false);
 
   const activeViewRef = useRef<ActiveViewState | null>(null);
   activeViewRef.current = activeView;
@@ -570,6 +573,14 @@ export function HomeFeed({
 
   return (
     <div className="space-y-4 pb-24 lg:pb-8">
+      {/* Live Admin Broadcast Notice Banner */}
+      {settings.site_notice_text?.trim() && (
+        <div className="rounded-2xl bg-gradient-to-r from-[#172C59] via-[#1C3263] to-[#172C59] border-2 border-[#38BDF8]/65 px-4 py-3 flex items-center gap-2.5 text-sm font-bold text-white shadow-lg">
+          <Megaphone className="w-5 h-5 text-[#38BDF8] shrink-0" />
+          <span className="leading-snug">{settings.site_notice_text.trim()}</span>
+        </div>
+      )}
+
       {/* Top Notice Banner */}
       <div className="rounded-2xl bg-[#2A1D09] border-2 border-[#D97706]/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 text-sm font-bold text-[#FEF3C7]">
@@ -639,19 +650,26 @@ export function HomeFeed({
 
             {user && (
               <div className="mt-3.5 pt-3 border-t border-[#2B3E66] flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-white font-semibold">
-                  <Award className="w-4 h-4 text-[#FBBF24] shrink-0" />
-                  <span>
-                    {t('vip_level_prefix')}{' '}
-                    <strong className="text-[#FBBF24]">{userVip.label}</strong>
-                    {userVip.bonusPercent > 0 ? (
-                      <span className="text-[#4ADE80] font-mono-num">
-                        {' '}
-                        {t('vip_bonus_per_ad', { pct: userVip.bonusPercent })}
-                      </span>
-                    ) : (
-                      <span className="text-[#CBD5E1]"> {t('vip_unlock_hint')}</span>
-                    )}
+                <div className="flex flex-wrap items-center gap-2 text-white font-semibold">
+                  {user.miner_level && (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#F59E0B]/50 bg-[#3D2B07] px-2 py-0.5 text-[11px] font-extrabold text-[#FBBF24] font-mono-num">
+                      Lv.{user.miner_level.level} · {user.miner_level.title}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1.5">
+                    <Award className="w-4 h-4 text-[#FBBF24] shrink-0" />
+                    <span>
+                      {t('vip_level_prefix')}{' '}
+                      <strong className="text-[#FBBF24]">{userVip.label}</strong>
+                      {userVip.bonusPercent > 0 ? (
+                        <span className="text-[#4ADE80] font-mono-num">
+                          {' '}
+                          {t('vip_bonus_per_ad', { pct: userVip.bonusPercent })}
+                        </span>
+                      ) : (
+                        <span className="text-[#CBD5E1]"> {t('vip_unlock_hint')}</span>
+                      )}
+                    </span>
                   </span>
                 </div>
                 <button
@@ -775,6 +793,39 @@ export function HomeFeed({
                   )}
                 </div>
               </div>
+
+              {/* Lucky Spin Wheel Card */}
+              {settings.spin_enabled !== 'false' && (
+                <div className="game-subpanel p-3.5 flex flex-wrap items-center justify-between gap-3 border border-[#F59E0B]/40 bg-gradient-to-r from-[#242017] via-[#1C2336] to-[#162138]">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#3D2B07] border-2 border-[#F59E0B] text-[#FBBF24] flex items-center justify-center shrink-0">
+                      <Sparkles className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs sm:text-sm font-extrabold text-white">
+                          লাকি স্পিন হুইল
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-[#F59E0B]/20 border border-[#F59E0B]/50 text-[#FCD34D] text-[11px] font-extrabold font-mono-num">
+                          {user.spin_tickets ?? 0} টিকিট
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
+                        পরবর্তী ফ্রি স্পিন: {user.spin_ads_progress ?? 0}/
+                        {Math.max(1, Number.parseInt(settings.spin_ads_per_ticket, 10) || 10)} এড (সর্বোচ্চ ২০০ কয়েন)
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSpinModalOpen(true)}
+                    className="game-btn game-btn-gold h-10 px-4 text-xs font-extrabold whitespace-nowrap shrink-0"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    স্পিন করুন
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -1254,6 +1305,21 @@ export function HomeFeed({
         </span>
         {autoPlayActive && <Pause className="w-3.5 h-3.5 fill-white shrink-0" />}
       </button>
+
+      {user && (
+        <SpinWheelModal
+          open={spinModalOpen}
+          onClose={() => setSpinModalOpen(false)}
+          user={user}
+          adsPerTicket={Number.parseInt(settings.spin_ads_per_ticket, 10) || 10}
+          onSpinComplete={(updatedUser, prizeCoins) => {
+            onUserUpdated(updatedUser);
+            const msg = `লাকি স্পিনে +${prizeCoins} বোনাস কয়েন জিতেছেন!`;
+            setRewardNotice(msg);
+            onNotify?.('success', msg);
+          }}
+        />
+      )}
     </div>
   );
 }

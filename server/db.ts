@@ -30,6 +30,12 @@ export interface DbUser {
   last_ip?: string;
   device_id?: string;
   referral_blocked_reason?: string | null;
+  spin_tickets?: number;
+  last_free_spin_date?: string;
+  spin_ads_progress?: number;
+  total_spins_used?: number;
+  claimed_badges?: string[];
+  xp?: number;
   created_at: number;
 }
 
@@ -107,6 +113,16 @@ export interface DbRedeemCode {
   expires_at: number;
 }
 
+export interface DbNotification {
+  id: number;
+  user_id: number;
+  title: string;
+  message: string;
+  type: 'reward' | 'payment' | 'withdrawal' | 'system' | 'referral';
+  read: boolean;
+  created_at: number;
+}
+
 export interface AppSettings {
   bkash_number: string;
   nagad_number: string;
@@ -155,6 +171,10 @@ export interface AppSettings {
   vip_gold_bonus_pct: string;
   vip_gold_fee_pct: string;
   prevent_same_ip_device_referral: string;
+  site_notice_text: string;
+  spin_enabled: string;
+  spin_daily_free: string;
+  spin_ads_per_ticket: string;
 }
 
 export interface DatabaseState {
@@ -164,6 +184,7 @@ export interface DatabaseState {
     withdrawalId: number;
     paymentId: number;
     redeemCodeId: number;
+    notificationId: number;
   };
   users: DbUser[];
   ads: DbAd[];
@@ -171,6 +192,7 @@ export interface DatabaseState {
   withdrawals: DbWithdrawal[];
   payments: DbPayment[];
   redeem_codes: DbRedeemCode[];
+  notifications: DbNotification[];
   settings: AppSettings;
 }
 
@@ -225,6 +247,10 @@ const defaultSettings: AppSettings = {
   vip_gold_bonus_pct: '20',
   vip_gold_fee_pct: '0',
   prevent_same_ip_device_referral: 'true',
+  site_notice_text: '',
+  spin_enabled: 'true',
+  spin_daily_free: '1',
+  spin_ads_per_ticket: '10',
 };
 
 function createInitialState(): DatabaseState {
@@ -236,6 +262,7 @@ function createInitialState(): DatabaseState {
       withdrawalId: 0,
       paymentId: 0,
       redeemCodeId: 0,
+      notificationId: 0,
     },
     users: [],
     ads: [
@@ -324,6 +351,7 @@ function createInitialState(): DatabaseState {
     withdrawals: [],
     payments: [],
     redeem_codes: [],
+    notifications: [],
     settings: { ...defaultSettings },
   };
 }
@@ -364,6 +392,12 @@ function loadDatabase(): DatabaseState {
       device_id: typeof u.device_id === 'string' ? u.device_id : '',
       referral_blocked_reason:
         typeof u.referral_blocked_reason === 'string' ? u.referral_blocked_reason : null,
+      spin_tickets: typeof u.spin_tickets === 'number' ? u.spin_tickets : 0,
+      last_free_spin_date: typeof u.last_free_spin_date === 'string' ? u.last_free_spin_date : '',
+      spin_ads_progress: typeof u.spin_ads_progress === 'number' ? u.spin_ads_progress : 0,
+      total_spins_used: typeof u.total_spins_used === 'number' ? u.total_spins_used : 0,
+      claimed_badges: Array.isArray(u.claimed_badges) ? u.claimed_badges : [],
+      xp: typeof u.xp === 'number' ? u.xp : 0,
     }));
     const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
     const hydratedAds: DbAd[] = rawAds.map((a) => ({
@@ -382,6 +416,7 @@ function loadDatabase(): DatabaseState {
       used_user_ids: Array.isArray(r.used_user_ids) ? r.used_user_ids : [],
       expires_at: typeof r.expires_at === 'number' ? r.expires_at : 0,
     }));
+    const rawNotifications = Array.isArray(parsed.notifications) ? parsed.notifications : [];
     return {
       counters: { ...initial.counters, ...(parsed.counters || {}) },
       users: hydratedUsers,
@@ -390,6 +425,7 @@ function loadDatabase(): DatabaseState {
       withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
       payments: Array.isArray(parsed.payments) ? parsed.payments : [],
       redeem_codes: hydratedRedeemCodes,
+      notifications: rawNotifications,
       settings: { ...defaultSettings, ...(parsed.settings || {}) },
     };
   } catch {

@@ -7,6 +7,7 @@ import type {
   RedeemCodeItem,
   ReferralMember,
   UserLink,
+  UserNotification,
   UserProfile,
   WithdrawalItem,
 } from './types';
@@ -417,4 +418,30 @@ export const api = {
       daily: LeaderboardEntry[];
       monthly: LeaderboardEntry[];
     }>('/api/leaderboard'),
+
+  spinWheel: () =>
+    request<{ segmentIndex: number; prizeCoins: number; user: UserProfile }>('/api/spin', {
+      method: 'POST',
+    }),
+
+  claimBadge: (badgeId: string) =>
+    request<{ badgeId: string; coinsAwarded: number; user: UserProfile }>('/api/badges/claim', {
+      method: 'POST',
+      body: JSON.stringify({ badgeId }),
+    }),
+
+  getNotifications: () =>
+    request<{ notifications: UserNotification[]; unreadCount: number }>('/api/notifications'),
+
+  markNotificationsRead: (id?: number) =>
+    request<{ ok: boolean }>('/api/notifications/read', {
+      method: 'POST',
+      body: JSON.stringify(id !== undefined ? { id } : {}),
+    }),
+
+  adminBroadcast: (title: string, message: string) =>
+    request<{ sentCount: number }>('/api/admin/broadcast', {
+      method: 'POST',
+      body: JSON.stringify({ title, message }),
+    }),
 };

@@ -57,7 +57,11 @@ var defaultSettings = {
   vip_gold_refs: "10",
   vip_gold_bonus_pct: "20",
   vip_gold_fee_pct: "0",
-  prevent_same_ip_device_referral: "true"
+  prevent_same_ip_device_referral: "true",
+  site_notice_text: "",
+  spin_enabled: "true",
+  spin_daily_free: "1",
+  spin_ads_per_ticket: "10"
 };
 function createInitialState() {
   const now = Date.now();
@@ -67,7 +71,8 @@ function createInitialState() {
       adId: 5,
       withdrawalId: 0,
       paymentId: 0,
-      redeemCodeId: 0
+      redeemCodeId: 0,
+      notificationId: 0
     },
     users: [],
     ads: [
@@ -156,6 +161,7 @@ function createInitialState() {
     withdrawals: [],
     payments: [],
     redeem_codes: [],
+    notifications: [],
     settings: { ...defaultSettings }
   };
 }
@@ -191,7 +197,13 @@ function loadDatabase() {
       register_ip: typeof u.register_ip === "string" ? u.register_ip : "",
       last_ip: typeof u.last_ip === "string" ? u.last_ip : "",
       device_id: typeof u.device_id === "string" ? u.device_id : "",
-      referral_blocked_reason: typeof u.referral_blocked_reason === "string" ? u.referral_blocked_reason : null
+      referral_blocked_reason: typeof u.referral_blocked_reason === "string" ? u.referral_blocked_reason : null,
+      spin_tickets: typeof u.spin_tickets === "number" ? u.spin_tickets : 0,
+      last_free_spin_date: typeof u.last_free_spin_date === "string" ? u.last_free_spin_date : "",
+      spin_ads_progress: typeof u.spin_ads_progress === "number" ? u.spin_ads_progress : 0,
+      total_spins_used: typeof u.total_spins_used === "number" ? u.total_spins_used : 0,
+      claimed_badges: Array.isArray(u.claimed_badges) ? u.claimed_badges : [],
+      xp: typeof u.xp === "number" ? u.xp : 0
     }));
     const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
     const hydratedAds = rawAds.map((a) => ({
@@ -210,6 +222,7 @@ function loadDatabase() {
       used_user_ids: Array.isArray(r.used_user_ids) ? r.used_user_ids : [],
       expires_at: typeof r.expires_at === "number" ? r.expires_at : 0
     }));
+    const rawNotifications = Array.isArray(parsed.notifications) ? parsed.notifications : [];
     return {
       counters: { ...initial.counters, ...parsed.counters || {} },
       users: hydratedUsers,
@@ -218,6 +231,7 @@ function loadDatabase() {
       withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
       payments: Array.isArray(parsed.payments) ? parsed.payments : [],
       redeem_codes: hydratedRedeemCodes,
+      notifications: rawNotifications,
       settings: { ...defaultSettings, ...parsed.settings || {} }
     };
   } catch {
@@ -405,10 +419,137 @@ function getUserVipInfo(user) {
     nextTargetRefs: silverRefs
   };
 }
+var SPIN_PRIZES = [5, 10, 15, 25, 40, 60, 100, 200];
+var SPIN_WEIGHTS = [24, 24, 20, 14, 9, 5, 3, 1];
+var ACHIEVEMENT_DEFS = [
+  {
+    id: "first_ad",
+    titleBn: "\u09AA\u09CD\u09B0\u09A5\u09AE \u09AE\u09BE\u0987\u09A8\u09BE\u09B0",
+    titleEn: "First Miner",
+    descBn: "\u09AA\u09CD\u09B0\u09A5\u09AE \u09E7\u099F\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09C1\u09A8",
+    descEn: "Watch your first ad",
+    metric: "ads",
+    target: 1,
+    rewardCoins: 10
+  },
+  {
+    id: "ads_25",
+    titleBn: "\u09AC\u09CD\u09B0\u09CB\u099E\u09CD\u099C \u09AE\u09BE\u0987\u09A8\u09BE\u09B0",
+    titleEn: "Bronze Miner",
+    descBn: "\u09AE\u09CB\u099F \u09E8\u09EB\u099F\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09C1\u09A8",
+    descEn: "Watch 25 total ads",
+    metric: "ads",
+    target: 25,
+    rewardCoins: 25
+  },
+  {
+    id: "ads_100",
+    titleBn: "\u09B8\u09BF\u09B2\u09AD\u09BE\u09B0 \u09AE\u09BE\u0987\u09A8\u09BE\u09B0",
+    titleEn: "Silver Miner",
+    descBn: "\u09AE\u09CB\u099F \u09E7\u09E6\u09E6\u099F\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09C1\u09A8",
+    descEn: "Watch 100 total ads",
+    metric: "ads",
+    target: 100,
+    rewardCoins: 75
+  },
+  {
+    id: "ads_500",
+    titleBn: "\u09AE\u09BE\u09B8\u09CD\u099F\u09BE\u09B0 \u09AE\u09BE\u0987\u09A8\u09BE\u09B0",
+    titleEn: "Master Miner",
+    descBn: "\u09AE\u09CB\u099F \u09EB\u09E6\u09E6\u099F\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09C1\u09A8",
+    descEn: "Watch 500 total ads",
+    metric: "ads",
+    target: 500,
+    rewardCoins: 250
+  },
+  {
+    id: "streak_7",
+    titleBn: "\u09ED \u09A6\u09BF\u09A8 \u09B8\u09CD\u099F\u09CD\u09B0\u09BF\u0995",
+    titleEn: "7-Day Streak",
+    descBn: "\u099F\u09BE\u09A8\u09BE \u09ED \u09A6\u09BF\u09A8 \u09A1\u09C7\u0987\u09B2\u09BF \u099A\u09C7\u0995-\u0987\u09A8 \u0995\u09B0\u09C1\u09A8",
+    descEn: "Check in 7 days in a row",
+    metric: "streak",
+    target: 7,
+    rewardCoins: 50
+  },
+  {
+    id: "ref_5",
+    titleBn: "\u099F\u09BF\u09AE \u09B2\u09BF\u09A1\u09BE\u09B0",
+    titleEn: "Team Leader",
+    descBn: "\u09EB \u099C\u09A8 \u09AC\u09A8\u09CD\u09A7\u09C1\u0995\u09C7 \u09B8\u09AB\u09B2\u09AD\u09BE\u09AC\u09C7 \u09B0\u09C7\u09AB\u09BE\u09B0 \u0995\u09B0\u09C1\u09A8",
+    descEn: "Refer 5 active friends",
+    metric: "referrals",
+    target: 5,
+    rewardCoins: 100
+  }
+];
+function getMinerLevelInfo(user) {
+  const totalXp = (user.xp ?? 0) + user.total_ads_viewed * 15 + (user.referral_count ?? 0) * 50 + (user.checkin_streak ?? 0) * 20 + (user.total_spins_used ?? 0) * 10;
+  let level = 1;
+  let currentLevelFloor = 0;
+  let nextLevelXp = 150;
+  while (totalXp >= nextLevelXp && level < 50) {
+    level += 1;
+    currentLevelFloor = nextLevelXp;
+    nextLevelXp = currentLevelFloor + level * 150;
+  }
+  const span = Math.max(1, nextLevelXp - currentLevelFloor);
+  const progressPct = Math.min(100, Math.round((totalXp - currentLevelFloor) / span * 100));
+  const title = level >= 20 ? "Diamond Bot" : level >= 12 ? "Cyber Miner" : level >= 7 ? "Gold Rig" : level >= 4 ? "Silver Digger" : level >= 2 ? "Active Miner" : "Rookie Miner";
+  return {
+    level,
+    title,
+    xp: totalXp,
+    currentLevelFloor,
+    nextLevelXp,
+    progressPct
+  };
+}
+function getAchievementStatuses(user) {
+  const claimedSet = new Set(user.claimed_badges ?? []);
+  return ACHIEVEMENT_DEFS.map((def) => {
+    const progress = def.metric === "ads" ? user.total_ads_viewed : def.metric === "streak" ? user.checkin_streak ?? 0 : user.referral_count ?? 0;
+    const unlocked = progress >= def.target;
+    const claimed = claimedSet.has(def.id);
+    return {
+      ...def,
+      progress: Math.min(progress, def.target),
+      unlocked,
+      claimed
+    };
+  });
+}
+function pushNotification(userId, title, message, type = "system") {
+  store.counters.notificationId += 1;
+  store.notifications.push({
+    id: store.counters.notificationId,
+    user_id: userId,
+    title: title.slice(0, 80),
+    message: message.slice(0, 240),
+    type,
+    read: false,
+    created_at: Date.now()
+  });
+  if (store.notifications.length > 3e3) {
+    store.notifications.splice(0, store.notifications.length - 3e3);
+  }
+}
+function ensureDailyFreeSpin(user) {
+  if (store.settings.spin_enabled === "false") return false;
+  const { today } = getDhakaDateInfo();
+  if (user.last_free_spin_date === today) return false;
+  const dailyFree = Math.max(0, Math.min(10, Number.parseInt(store.settings.spin_daily_free, 10) || 1));
+  user.last_free_spin_date = today;
+  if (dailyFree > 0) {
+    user.spin_tickets = (user.spin_tickets ?? 0) + dailyFree;
+  }
+  return true;
+}
 function sanitizeUser(user, includeAdminMeta = false) {
   const { today, month } = getDhakaDateInfo();
   const isToday = user.daily_ads_date === today;
   const isThisMonth = user.monthly_ads_month === month;
+  const unreadCount = store.notifications.filter((n) => n.user_id === user.id && !n.read).length;
   return {
     id: user.id,
     uid: user.uid,
@@ -436,6 +577,13 @@ function sanitizeUser(user, includeAdminMeta = false) {
     today_date: today,
     current_month: month,
     vip: getUserVipInfo(user),
+    spin_tickets: user.spin_tickets ?? 0,
+    spin_ads_progress: user.spin_ads_progress ?? 0,
+    total_spins_used: user.total_spins_used ?? 0,
+    claimed_badges: user.claimed_badges ?? [],
+    miner_level: getMinerLevelInfo(user),
+    achievements: getAchievementStatuses(user),
+    unread_notifications: unreadCount,
     created_at: user.created_at,
     ...includeAdminMeta ? {
       register_ip: user.register_ip || "",
@@ -679,6 +827,12 @@ async function startServer() {
       last_ip: clientIp,
       device_id: deviceId,
       referral_blocked_reason: referralBlockedReason,
+      spin_tickets: store.settings.spin_enabled === "false" ? 0 : Math.max(0, Number.parseInt(store.settings.spin_daily_free, 10) || 1),
+      last_free_spin_date: getDhakaDateInfo().today,
+      spin_ads_progress: 0,
+      total_spins_used: 0,
+      claimed_badges: [],
+      xp: 0,
       created_at: Date.now()
     };
     if (referrer) {
@@ -691,10 +845,22 @@ async function startServer() {
         referrer.coins += refSignupBonus;
         referrer.referral_coins_earned += refSignupBonus;
       }
+      pushNotification(
+        referrer.id,
+        "\u09A8\u09A4\u09C1\u09A8 \u09B0\u09C7\u09AB\u09BE\u09B0\u09C7\u09B2 \u09AC\u09CB\u09A8\u09BE\u09B8!",
+        `${cleanName} (${newUser.uid}) \u0986\u09AA\u09A8\u09BE\u09B0 \u09B0\u09C7\u09AB\u09BE\u09B0\u09C7\u09B2 \u09B2\u09BF\u0982\u0995\u09C7 \u099C\u09DF\u09C7\u09A8 \u0995\u09B0\u09C7\u099B\u09C7\u09A8${refSignupBonus > 0 ? ` \u2014 +${refSignupBonus} \u0995\u09DF\u09C7\u09A8 \u09AF\u09CB\u0997 \u09B9\u09DF\u09C7\u099B\u09C7` : ""}\u0964`,
+        "referral"
+      );
       referralStatus = "credited";
       referralMessage = `\u09B0\u09C7\u09AB\u09BE\u09B0\u09C7\u09B2 \u09B8\u09AB\u09B2! ${referrer.name} (${referrer.uid}) \u099F\u09BF\u09AE\u09C7 \u09AF\u09C1\u0995\u09CD\u09A4 \u09B9\u09DF\u09C7\u099B\u09C7\u09A8\u0964`;
     }
     store.users.push(newUser);
+    pushNotification(
+      newUser.id,
+      "\u09B8\u09CD\u09AC\u09BE\u0997\u09A4\u09AE 19-20 Ad mining-\u098F!",
+      `\u0986\u09AA\u09A8\u09BE\u09B0 \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F \u09A4\u09C8\u09B0\u09BF \u09B9\u09DF\u09C7\u099B\u09C7${welcomeBonus > 0 ? ` \u098F\u09AC\u0982 +${welcomeBonus} \u0993\u09DF\u09C7\u09B2\u0995\u09BE\u09AE \u0995\u09DF\u09C7\u09A8 \u09A6\u09C7\u0993\u09DF\u09BE \u09B9\u09DF\u09C7\u099B\u09C7` : ""}\u0964`,
+      "system"
+    );
     saveDatabase();
     const token = signToken(newUser.id);
     res.status(201).json({
@@ -724,15 +890,23 @@ async function startServer() {
     const deviceId = getDeviceId(req, bodyDeviceId);
     if (clientIp) user.last_ip = clientIp;
     if (deviceId) user.device_id = deviceId;
+    ensureDailyFreeSpin(user);
     saveDatabase();
     const token = signToken(user.id);
     res.json({ token, user: sanitizeUser(user) });
   });
   app.get("/api/auth/me", requireAuth, (req, res) => {
-    res.json({ user: sanitizeUser(req.authUser) });
+    const user = req.authUser;
+    if (ensureDailyFreeSpin(user)) {
+      saveDatabase();
+    }
+    res.json({ user: sanitizeUser(user) });
   });
   app.get("/api/ads", (req, res) => {
     const currentUser = extractBearerUser(req);
+    if (currentUser && ensureDailyFreeSpin(currentUser)) {
+      saveDatabase();
+    }
     const requireMin5 = store.settings.require_min_5_links === "true";
     const linkCounts = getActiveUserLinkCounts();
     const now = Date.now();
@@ -954,6 +1128,24 @@ async function startServer() {
     user.monthly_ads_count += 1;
     user.monthly_coins_earned += rewardCoins;
     ad.views_count += 1;
+    if (store.settings.spin_enabled !== "false") {
+      const adsPerTicket = Math.max(
+        1,
+        Number.parseInt(store.settings.spin_ads_per_ticket, 10) || 10
+      );
+      user.spin_ads_progress = (user.spin_ads_progress ?? 0) + 1;
+      if (user.spin_ads_progress >= adsPerTicket) {
+        const earnedTickets = Math.floor(user.spin_ads_progress / adsPerTicket);
+        user.spin_ads_progress = user.spin_ads_progress % adsPerTicket;
+        user.spin_tickets = (user.spin_tickets ?? 0) + earnedTickets;
+        pushNotification(
+          user.id,
+          "\u09B2\u09BE\u0995\u09BF \u09B8\u09CD\u09AA\u09BF\u09A8 \u099F\u09BF\u0995\u09BF\u099F!",
+          `${adsPerTicket}\u099F\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09BE \u09B8\u09AE\u09CD\u09AA\u09A8\u09CD\u09A8 \u09B9\u0993\u09DF\u09BE\u09DF +${earnedTickets}\u099F\u09BF \u09AB\u09CD\u09B0\u09BF \u09B8\u09CD\u09AA\u09BF\u09A8 \u099F\u09BF\u0995\u09BF\u099F \u09AA\u09C7\u09DF\u09C7\u099B\u09C7\u09A8!`,
+          "reward"
+        );
+      }
+    }
     if (user.referred_by_id !== null) {
       const commissionPct = Math.max(
         0,
@@ -983,6 +1175,119 @@ async function startServer() {
       user: sanitizeUser(user),
       hourlyStats: getUserHourlyClickStats(user.id, now)
     });
+  });
+  app.post("/api/spin", requireAuth, (req, res) => {
+    const user = req.authUser;
+    if (store.settings.spin_enabled === "false") {
+      res.status(403).json({ error: "\u09B2\u09BE\u0995\u09BF \u09B8\u09CD\u09AA\u09BF\u09A8 \u09B9\u09C1\u0987\u09B2 \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AC\u09A8\u09CD\u09A7 \u09B0\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    ensureDailyFreeSpin(user);
+    if ((user.spin_tickets ?? 0) < 1) {
+      const target = Math.max(1, Number.parseInt(store.settings.spin_ads_per_ticket, 10) || 10);
+      res.status(400).json({
+        error: `\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09CB\u09A8\u09CB \u09B8\u09CD\u09AA\u09BF\u09A8 \u099F\u09BF\u0995\u09BF\u099F \u09A8\u09C7\u0987\u0964 \u09AA\u09CD\u09B0\u09A4\u09BF\u09A6\u09BF\u09A8 \u09AB\u09CD\u09B0\u09BF \u0985\u09A5\u09AC\u09BE \u09AA\u09CD\u09B0\u09A4\u09BF ${target}\u099F\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09B2\u09C7 \u09E7\u099F\u09BF \u09B8\u09CD\u09AA\u09BF\u09A8 \u099F\u09BF\u0995\u09BF\u099F \u09AA\u09BE\u09AC\u09C7\u09A8\u0964`
+      });
+      return;
+    }
+    const totalWeight = SPIN_WEIGHTS.reduce((acc, w) => acc + w, 0);
+    let roll = crypto.randomInt(0, totalWeight);
+    let segmentIndex = 0;
+    for (let i = 0; i < SPIN_WEIGHTS.length; i++) {
+      if (roll < SPIN_WEIGHTS[i]) {
+        segmentIndex = i;
+        break;
+      }
+      roll -= SPIN_WEIGHTS[i];
+    }
+    const prizeCoins = SPIN_PRIZES[segmentIndex];
+    const { today, month } = getDhakaDateInfo();
+    user.spin_tickets = Math.max(0, (user.spin_tickets ?? 0) - 1);
+    user.total_spins_used = (user.total_spins_used ?? 0) + 1;
+    user.coins += prizeCoins;
+    if (user.daily_ads_date !== today) {
+      user.daily_ads_date = today;
+      user.daily_ads_count = 0;
+      user.daily_coins_earned = 0;
+      user.daily_mission_claimed = false;
+    }
+    if (user.monthly_ads_month !== month) {
+      user.monthly_ads_month = month;
+      user.monthly_ads_count = 0;
+      user.monthly_coins_earned = 0;
+    }
+    user.daily_coins_earned += prizeCoins;
+    user.monthly_coins_earned += prizeCoins;
+    pushNotification(
+      user.id,
+      "\u09B2\u09BE\u0995\u09BF \u09B8\u09CD\u09AA\u09BF\u09A8 \u099C\u09DF!",
+      `\u09B2\u09BE\u0995\u09BF \u09B9\u09C1\u0987\u09B2 \u0998\u09C1\u09B0\u09BF\u09DF\u09C7 +${prizeCoins} \u09AC\u09CB\u09A8\u09BE\u09B8 \u0995\u09DF\u09C7\u09A8 \u099C\u09BF\u09A4\u09C7\u099B\u09C7\u09A8!`,
+      "reward"
+    );
+    saveDatabase();
+    res.json({
+      segmentIndex,
+      prizeCoins,
+      user: sanitizeUser(user)
+    });
+  });
+  app.post("/api/badges/claim", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const { badgeId } = req.body;
+    if (typeof badgeId !== "string") {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u09AC\u09CD\u09AF\u09BE\u099C \u0986\u0987\u09A1\u09BF \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    const statuses = getAchievementStatuses(user);
+    const badge = statuses.find((b) => b.id === badgeId);
+    if (!badge) {
+      res.status(404).json({ error: "\u09AC\u09CD\u09AF\u09BE\u099C\u099F\u09BF \u0996\u09C1\u0981\u099C\u09C7 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    if (!badge.unlocked) {
+      res.status(400).json({ error: "\u098F\u0987 \u09AC\u09CD\u09AF\u09BE\u099C\u099F\u09BF\u09B0 \u09B6\u09B0\u09CD\u09A4 \u098F\u0996\u09A8\u09CB \u09AA\u09C2\u09B0\u09A3 \u09B9\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    if (badge.claimed) {
+      res.status(400).json({ error: "\u098F\u0987 \u09AC\u09CD\u09AF\u09BE\u099C\u09C7\u09B0 \u09AC\u09CB\u09A8\u09BE\u09B8 \u0987\u09A4\u09BF\u09AE\u09A7\u09CD\u09AF\u09C7 \u09A8\u09C7\u0993\u09DF\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    user.claimed_badges = [...user.claimed_badges ?? [], badge.id];
+    user.coins += badge.rewardCoins;
+    user.xp = (user.xp ?? 0) + 40;
+    pushNotification(
+      user.id,
+      "\u09AC\u09CD\u09AF\u09BE\u099C \u0986\u09A8\u09B2\u0995 \u09AC\u09CB\u09A8\u09BE\u09B8!",
+      `"${badge.titleBn}" \u09AC\u09CD\u09AF\u09BE\u099C \u0985\u09B0\u09CD\u099C\u09A8\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF +${badge.rewardCoins} \u0995\u09DF\u09C7\u09A8 \u09AF\u09CB\u0997 \u09B9\u09DF\u09C7\u099B\u09C7\u0964`,
+      "reward"
+    );
+    saveDatabase();
+    res.json({
+      badgeId: badge.id,
+      coinsAwarded: badge.rewardCoins,
+      user: sanitizeUser(user)
+    });
+  });
+  app.get("/api/notifications", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const items = store.notifications.filter((n) => n.user_id === user.id).sort((a, b) => b.created_at - a.created_at).slice(0, 30);
+    const unreadCount = items.filter((n) => !n.read).length;
+    res.json({ notifications: items, unreadCount });
+  });
+  app.post("/api/notifications/read", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const { id } = req.body;
+    let changed = false;
+    for (const n of store.notifications) {
+      if (n.user_id === user.id && !n.read) {
+        if (id === void 0 || n.id === Number(id)) {
+          n.read = true;
+          changed = true;
+        }
+      }
+    }
+    if (changed) saveDatabase();
+    res.json({ ok: true });
   });
   app.get("/api/referrals", requireAuth, (req, res) => {
     const user = req.authUser;
@@ -1670,6 +1975,19 @@ async function startServer() {
       if (user) {
         user.coins += withdrawal.coins_amount;
       }
+      pushNotification(
+        withdrawal.user_id,
+        "\u0989\u0987\u09A5\u09A1\u09CD\u09B0 \u09AC\u09BE\u09A4\u09BF\u09B2 \u09B9\u09DF\u09C7\u099B\u09C7",
+        `\u0986\u09AA\u09A8\u09BE\u09B0 \u09F3${withdrawal.bdt_amount} (${withdrawal.gateway}) \u0989\u0987\u09A5\u09A1\u09CD\u09B0 \u09AC\u09BE\u09A4\u09BF\u09B2 \u0995\u09B0\u09C7 ${withdrawal.coins_amount} \u0995\u09DF\u09C7\u09A8 \u09AB\u09C7\u09B0\u09A4 \u09A6\u09C7\u0993\u09DF\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964`,
+        "withdrawal"
+      );
+    } else {
+      pushNotification(
+        withdrawal.user_id,
+        "\u0989\u0987\u09A5\u09A1\u09CD\u09B0 \u09B8\u09AE\u09CD\u09AA\u09A8\u09CD\u09A8 \u09B9\u09DF\u09C7\u099B\u09C7!",
+        `\u0986\u09AA\u09A8\u09BE\u09B0 \u09F3${withdrawal.bdt_amount} (${withdrawal.gateway}: ${withdrawal.account_number}) \u09AA\u09C7\u09AE\u09C7\u09A8\u09CD\u099F \u0985\u09CD\u09AF\u09BE\u09AA\u09CD\u09B0\u09C1\u09AD \u0995\u09B0\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964`,
+        "withdrawal"
+      );
     }
     saveDatabase();
     res.json({ withdrawal });
@@ -1698,14 +2016,51 @@ async function startServer() {
       if (user) {
         if (payment.type === "recharge") {
           user.coins += payment.coins_amount;
+          pushNotification(
+            user.id,
+            "\u09B0\u09BF\u099A\u09BE\u09B0\u09CD\u099C \u09B8\u09AB\u09B2 \u09B9\u09DF\u09C7\u099B\u09C7!",
+            `\u0986\u09AA\u09A8\u09BE\u09B0 \u09F3${payment.bdt_amount} \u09B0\u09BF\u099A\u09BE\u09B0\u09CD\u099C \u0985\u09CD\u09AF\u09BE\u09AA\u09CD\u09B0\u09C1\u09AD \u09B9\u09DF\u09C7 +${payment.coins_amount} \u0995\u09DF\u09C7\u09A8 \u09AF\u09CB\u0997 \u09B9\u09DF\u09C7\u099B\u09C7\u0964`,
+            "payment"
+          );
         } else if (payment.type === "subscription") {
           const base = Math.max(Date.now(), user.auto_play_expires_at || 0);
           user.auto_play_expires_at = base + payment.plan_days * 24 * 60 * 60 * 1e3;
+          pushNotification(
+            user.id,
+            "\u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u099A\u09BE\u09B2\u09C1 \u09B9\u09DF\u09C7\u099B\u09C7!",
+            `\u0986\u09AA\u09A8\u09BE\u09B0 ${payment.plan_days} \u09A6\u09BF\u09A8\u09C7\u09B0 \u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u0985\u09CD\u09AF\u09BE\u09AA\u09CD\u09B0\u09C1\u09AD \u0995\u09B0\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964`,
+            "payment"
+          );
         }
       }
+    } else {
+      pushNotification(
+        payment.user_id,
+        "\u09AA\u09C7\u09AE\u09C7\u09A8\u09CD\u099F \u09B0\u09BF\u0995\u09C1\u09DF\u09C7\u09B8\u09CD\u099F \u09AC\u09BE\u09A4\u09BF\u09B2",
+        `\u0986\u09AA\u09A8\u09BE\u09B0 \u09F3${payment.bdt_amount} (${payment.trx_id}) \u09AA\u09C7\u09AE\u09C7\u09A8\u09CD\u099F \u09AF\u09BE\u099A\u09BE\u0987 \u0995\u09B0\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964`,
+        "payment"
+      );
     }
     saveDatabase();
     res.json({ payment });
+  });
+  app.post("/api/admin/broadcast", requireAdmin, (req, res) => {
+    const { title, message } = req.body;
+    if (typeof title !== "string" || title.trim().length < 2 || typeof message !== "string" || message.trim().length < 2) {
+      res.status(400).json({ error: "\u09A8\u09CB\u099F\u09BF\u09AB\u09BF\u0995\u09C7\u09B6\u09A8\u09C7\u09B0 \u09B6\u09BF\u09B0\u09CB\u09A8\u09BE\u09AE \u098F\u09AC\u0982 \u09AC\u09BE\u09B0\u09CD\u09A4\u09BE \u09B8\u09A0\u09BF\u0995\u09AD\u09BE\u09AC\u09C7 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    const cleanTitle = title.trim().slice(0, 80);
+    const cleanMsg = message.trim().slice(0, 240);
+    let sentCount = 0;
+    for (const u of store.users) {
+      if (u.status === "active") {
+        pushNotification(u.id, cleanTitle, cleanMsg, "system");
+        sentCount += 1;
+      }
+    }
+    saveDatabase();
+    res.json({ sentCount });
   });
   app.post("/api/admin/change-password", requireAdmin, (req, res) => {
     const admin = req.authUser;
@@ -1784,11 +2139,16 @@ async function startServer() {
       "vip_gold_refs",
       "vip_gold_bonus_pct",
       "vip_gold_fee_pct",
-      "prevent_same_ip_device_referral"
+      "prevent_same_ip_device_referral",
+      "site_notice_text",
+      "spin_enabled",
+      "spin_daily_free",
+      "spin_ads_per_ticket"
     ];
     for (const key of allowedKeys) {
       if (typeof incoming[key] === "string") {
-        store.settings[key] = incoming[key].trim().slice(0, 80);
+        const limit = key === "site_notice_text" ? 240 : 80;
+        store.settings[key] = incoming[key].trim().slice(0, limit);
       }
     }
     saveDatabase();

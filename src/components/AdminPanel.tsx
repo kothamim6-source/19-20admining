@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Ban,
+  Bell,
   Check,
   CheckCircle2,
   Coins,
@@ -12,9 +13,11 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Send,
   Server,
   Settings,
   ShieldCheck,
+  Sparkles,
   Ticket,
   Trash2,
   Users,
@@ -83,6 +86,11 @@ export function AdminPanel({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState(currentUser.email);
   const [changingPass, setChangingPass] = useState(false);
+
+  // Admin broadcast notification form
+  const [broadcastTitle, setBroadcastTitle] = useState('');
+  const [broadcastMessage, setBroadcastMessage] = useState('');
+  const [sendingBroadcast, setSendingBroadcast] = useState(false);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -418,6 +426,28 @@ export function AdminPanel({
       });
     } finally {
       setChangingPass(false);
+    }
+  };
+
+  const handleSendBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    setSendingBroadcast(true);
+    try {
+      const res = await api.adminBroadcast(broadcastTitle, broadcastMessage);
+      setBroadcastTitle('');
+      setBroadcastMessage('');
+      setNotice({
+        type: 'success',
+        text: `${res.sentCount} জন সক্রিয় ইউজারের কাছে নোটিফিকেশন পাঠানো হয়েছে!`,
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'নোটিফিকেশন পাঠানো যায়নি।',
+      });
+    } finally {
+      setSendingBroadcast(false);
     }
   };
 
@@ -1752,6 +1782,88 @@ export function AdminPanel({
                     </div>
                   </div>
 
+                  {/* Live Notice & Lucky Spin Wheel Settings */}
+                  <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
+                    <p className="font-bold text-[#38BDF8] flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4" />
+                      হোম পেইজ লাইভ নোটিস ও লাকি স্পিন সেটিংস
+                    </p>
+                    <div>
+                      <label className="block font-semibold text-[#E2E8F0] mb-1">
+                        হোম পেইজ লাইভ নোটিস ব্যানার (খালি রাখলে দেখাবে না)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={settingsForm.site_notice_text ?? ''}
+                        onChange={(e) =>
+                          setSettingsForm({
+                            ...settingsForm,
+                            site_notice_text: e.target.value,
+                          })
+                        }
+                        placeholder="যেমন: আজ বিকাশ পেমেন্ট ১০০% চালু আছে — সবাই দ্রুত উইথড্র দিন!"
+                        className="game-input w-full h-10 px-3 text-sm"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          লাকি স্পিন হুইল
+                        </label>
+                        <select
+                          value={settingsForm.spin_enabled ?? 'true'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              spin_enabled: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3"
+                        >
+                          <option value="true">চালু</option>
+                          <option value="false">বন্ধ</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          দৈনিক ফ্রি স্পিন টিকিট
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={10}
+                          value={settingsForm.spin_daily_free ?? '1'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              spin_daily_free: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          কত এডে ১টি ফ্রি স্পিন?
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={settingsForm.spin_ads_per_ticket ?? '10'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              spin_ads_per_ticket: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3 font-mono-num"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Ad Boost & VIP Level Settings Section */}
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
                     <p className="font-bold text-[#FBBF24]">
@@ -1967,6 +2079,57 @@ export function AdminPanel({
               </form>
 
               <div className="lg:col-span-5 space-y-5">
+                {/* Admin Broadcast Notification Card */}
+                <form
+                  onSubmit={handleSendBroadcast}
+                  className="game-panel p-5 space-y-3"
+                >
+                  <div className="flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-[#38BDF8]" />
+                    <h2 className="text-sm font-bold text-white">
+                      সকল ইউজারকে লাইভ নোটিফিকেশন পাঠান (🔔)
+                    </h2>
+                  </div>
+                  <div className="space-y-2.5 text-xs">
+                    <div>
+                      <label className="block font-semibold text-[#E2E8F0] mb-1">
+                        নোটিফিকেশন শিরোনাম
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={80}
+                        value={broadcastTitle}
+                        onChange={(e) => setBroadcastTitle(e.target.value)}
+                        placeholder="যেমন: নতুন প্রোমো কোড এসেছে!"
+                        className="game-input w-full h-10 px-3"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-[#E2E8F0] mb-1">
+                        বিস্তারিত বার্তা
+                      </label>
+                      <textarea
+                        required
+                        rows={3}
+                        maxLength={240}
+                        value={broadcastMessage}
+                        onChange={(e) => setBroadcastMessage(e.target.value)}
+                        placeholder="সকল ইউজারদের বেল আইকনে এই বার্তা পৌঁছে যাবে..."
+                        className="game-input w-full p-3 resize-none"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={sendingBroadcast}
+                    className="game-btn game-btn-blue w-full h-11 text-sm"
+                  >
+                    <Send className="w-4 h-4" />
+                    {sendingBroadcast ? 'পাঠানো হচ্ছে...' : 'সকলকে নোটিফিকেশন পাঠান'}
+                  </button>
+                </form>
+
                 {/* Admin Password & Email Change Card */}
                 <form
                   onSubmit={handleChangeAdminPassword}

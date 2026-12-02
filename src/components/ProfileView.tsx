@@ -12,7 +12,9 @@ import {
   Plus,
   Share2,
   ShieldAlert,
+  Sparkles,
   Trash2,
+  Trophy,
   Users,
   X,
   Zap,
@@ -64,6 +66,7 @@ export function ProfileView({
   const [durationSeconds, setDurationSeconds] = useState(15);
   const [submitting, setSubmitting] = useState(false);
   const [boostingId, setBoostingId] = useState<number | null>(null);
+  const [claimingBadgeId, setClaimingBadgeId] = useState<string | null>(null);
   const [newlyAddedId, setNewlyAddedId] = useState<number | null>(null);
   const [linkNotice, setLinkNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -254,6 +257,22 @@ export function ProfileView({
       onNotify?.('error', msg);
     } finally {
       setBoostingId(null);
+    }
+  };
+
+  const handleClaimBadge = async (badgeId: string) => {
+    setError(null);
+    setClaimingBadgeId(badgeId);
+    try {
+      const res = await api.claimBadge(badgeId);
+      onUserUpdated(res.user);
+      onNotify?.('success', `ব্যাজ বোনাস +${res.coinsAwarded} কয়েন যোগ হয়েছে!`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ব্যাজ ক্লেইম করা যায়নি।';
+      setError(msg);
+      onNotify?.('error', msg);
+    } finally {
+      setClaimingBadgeId(null);
     }
   };
 
@@ -464,6 +483,112 @@ export function ProfileView({
                   +{goldBonusPct}% · {goldFeePct}%
                 </p>
               </div>
+            </div>
+          </div>
+
+          {/* Miner Level & Achievement Badges Card */}
+          <div className="game-panel p-4 space-y-3.5">
+            {user.miner_level && (
+              <div className="game-subpanel p-3.5 space-y-2 border border-[#38BDF8]/35">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl border-2 border-[#38BDF8]/60 bg-[#0C2B48] text-[#38BDF8] flex items-center justify-center font-mono-num font-extrabold text-sm shrink-0">
+                      Lv.{user.miner_level.level}
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold text-[#94A3B8]">মাইনার র‍্যাংক (XP)</p>
+                      <p className="text-sm font-extrabold text-white">{user.miner_level.title}</p>
+                    </div>
+                  </div>
+                  <div className="text-right font-mono-num">
+                    <p className="text-xs font-extrabold text-[#38BDF8]">
+                      {user.miner_level.xp} XP
+                    </p>
+                    <p className="text-[11px] text-[#94A3B8]">
+                      Next: {user.miner_level.nextLevelXp} XP
+                    </p>
+                  </div>
+                </div>
+                <div className="h-2.5 rounded-full bg-[#090F1D] border border-[#2B3E66] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#38BDF8] to-[#22C55E] transition-all duration-500"
+                    style={{ width: `${user.miner_level.progressPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-white flex items-center gap-1.5">
+                <Trophy className="w-4 h-4 text-[#FBBF24]" />
+                অ্যাচিভমেন্ট ব্যাজ ও রিওয়ার্ড
+              </h3>
+              <span className="text-[11px] font-bold text-[#94A3B8] font-mono-num">
+                {(user.achievements ?? []).filter((a) => a.claimed).length}/
+                {(user.achievements ?? []).length}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {(user.achievements ?? []).map((badge) => {
+                const pct = Math.min(100, Math.round((badge.progress / Math.max(1, badge.target)) * 100));
+                return (
+                  <div
+                    key={badge.id}
+                    className={`rounded-xl border-2 p-3 flex flex-col justify-between gap-2 text-xs ${
+                      badge.claimed
+                        ? 'border-[#22C55E]/50 bg-[#0F2F23]'
+                        : badge.unlocked
+                        ? 'border-[#F59E0B] bg-[#242017]'
+                        : 'border-[#293B60] bg-[#111A2E]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold text-white flex items-center gap-1">
+                          <Sparkles className="w-3.5 h-3.5 text-[#FBBF24] shrink-0" />
+                          {badge.titleBn}
+                        </span>
+                        <span className="font-mono-num font-extrabold text-[#4ADE80]">
+                          +{badge.rewardCoins}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#CBD5E1] mt-1">{badge.descBn}</p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px] font-mono-num text-[#94A3B8]">
+                        <span>অগ্রগতি</span>
+                        <span>
+                          {badge.progress}/{badge.target}
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-[#090F1D] overflow-hidden">
+                        <div
+                          className="h-full bg-[#FBBF24]"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+
+                      {badge.claimed ? (
+                        <div className="pt-1 flex items-center gap-1 text-[11px] font-bold text-[#6EE7B7]">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          সংগৃহীত
+                        </div>
+                      ) : badge.unlocked ? (
+                        <button
+                          type="button"
+                          disabled={claimingBadgeId === badge.id}
+                          onClick={() => void handleClaimBadge(badge.id)}
+                          className="game-btn game-btn-green w-full h-8 text-xs mt-1"
+                        >
+                          {claimingBadgeId === badge.id ? '...' : `ক্লেইম +${badge.rewardCoins}`}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

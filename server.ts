@@ -8,6 +8,7 @@ import {
   store,
   type AppSettings,
   type DbAd,
+  type DbNotification,
   type DbRedeemCode,
   type DbUser,
 } from './server/db.ts';
@@ -222,10 +223,174 @@ function getUserVipInfo(user: DbUser) {
   };
 }
 
+const SPIN_PRIZES = [5, 10, 15, 25, 40, 60, 100, 200] as const;
+const SPIN_WEIGHTS = [24, 24, 20, 14, 9, 5, 3, 1] as const;
+
+const ACHIEVEMENT_DEFS = [
+  {
+    id: 'first_ad',
+    titleBn: 'প্রথম মাইনার',
+    titleEn: 'First Miner',
+    descBn: 'প্রথম ১টি এড দেখুন',
+    descEn: 'Watch your first ad',
+    metric: 'ads' as const,
+    target: 1,
+    rewardCoins: 10,
+  },
+  {
+    id: 'ads_25',
+    titleBn: 'ব্রোঞ্জ মাইনার',
+    titleEn: 'Bronze Miner',
+    descBn: 'মোট ২৫টি এড দেখুন',
+    descEn: 'Watch 25 total ads',
+    metric: 'ads' as const,
+    target: 25,
+    rewardCoins: 25,
+  },
+  {
+    id: 'ads_100',
+    titleBn: 'সিলভার মাইনার',
+    titleEn: 'Silver Miner',
+    descBn: 'মোট ১০০টি এড দেখুন',
+    descEn: 'Watch 100 total ads',
+    metric: 'ads' as const,
+    target: 100,
+    rewardCoins: 75,
+  },
+  {
+    id: 'ads_500',
+    titleBn: 'মাস্টার মাইনার',
+    titleEn: 'Master Miner',
+    descBn: 'মোট ৫০০টি এড দেখুন',
+    descEn: 'Watch 500 total ads',
+    metric: 'ads' as const,
+    target: 500,
+    rewardCoins: 250,
+  },
+  {
+    id: 'streak_7',
+    titleBn: '৭ দিন স্ট্রিক',
+    titleEn: '7-Day Streak',
+    descBn: 'টানা ৭ দিন ডেইলি চেক-ইন করুন',
+    descEn: 'Check in 7 days in a row',
+    metric: 'streak' as const,
+    target: 7,
+    rewardCoins: 50,
+  },
+  {
+    id: 'ref_5',
+    titleBn: 'টিম লিডার',
+    titleEn: 'Team Leader',
+    descBn: '৫ জন বন্ধুকে সফলভাবে রেফার করুন',
+    descEn: 'Refer 5 active friends',
+    metric: 'referrals' as const,
+    target: 5,
+    rewardCoins: 100,
+  },
+] as const;
+
+function getMinerLevelInfo(user: DbUser) {
+  const totalXp =
+    (user.xp ?? 0) +
+    user.total_ads_viewed * 15 +
+    (user.referral_count ?? 0) * 50 +
+    (user.checkin_streak ?? 0) * 20 +
+    (user.total_spins_used ?? 0) * 10;
+
+  // Progressive levels: Lv1 = 0..149, Lv2 = 150..399, Lv3 = 400..799, ...
+  let level = 1;
+  let currentLevelFloor = 0;
+  let nextLevelXp = 150;
+  while (totalXp >= nextLevelXp && level < 50) {
+    level += 1;
+    currentLevelFloor = nextLevelXp;
+    nextLevelXp = currentLevelFloor + level * 150;
+  }
+  const span = Math.max(1, nextLevelXp - currentLevelFloor);
+  const progressPct = Math.min(100, Math.round(((totalXp - currentLevelFloor) / span) * 100));
+
+  const title =
+    level >= 20
+      ? 'Diamond Bot'
+      : level >= 12
+      ? 'Cyber Miner'
+      : level >= 7
+      ? 'Gold Rig'
+      : level >= 4
+      ? 'Silver Digger'
+      : level >= 2
+      ? 'Active Miner'
+      : 'Rookie Miner';
+
+  return {
+    level,
+    title,
+    xp: totalXp,
+    currentLevelFloor,
+    nextLevelXp,
+    progressPct,
+  };
+}
+
+function getAchievementStatuses(user: DbUser) {
+  const claimedSet = new Set(user.claimed_badges ?? []);
+  return ACHIEVEMENT_DEFS.map((def) => {
+    const progress =
+      def.metric === 'ads'
+        ? user.total_ads_viewed
+        : def.metric === 'streak'
+        ? user.checkin_streak ?? 0
+        : user.referral_count ?? 0;
+    const unlocked = progress >= def.target;
+    const claimed = claimedSet.has(def.id);
+    return {
+      ...def,
+      progress: Math.min(progress, def.target),
+      unlocked,
+      claimed,
+    };
+  });
+}
+
+function pushNotification(
+  userId: number,
+  title: string,
+  message: string,
+  type: DbNotification['type'] = 'system'
+): void {
+  store.counters.notificationId += 1;
+  store.notifications.push({
+    id: store.counters.notificationId,
+    user_id: userId,
+    title: title.slice(0, 80),
+    message: message.slice(0, 240),
+    type,
+    read: false,
+    created_at: Date.now(),
+  });
+  // Keep global notifications array compact
+  if (store.notifications.length > 3000) {
+    store.notifications.splice(0, store.notifications.length - 3000);
+  }
+}
+
+function ensureDailyFreeSpin(user: DbUser): boolean {
+  if (store.settings.spin_enabled === 'false') return false;
+  const { today } = getDhakaDateInfo();
+  if (user.last_free_spin_date === today) return false;
+  const dailyFree = Math.max(0, Math.min(10, Number.parseInt(store.settings.spin_daily_free, 10) || 1));
+  user.last_free_spin_date = today;
+  if (dailyFree > 0) {
+    user.spin_tickets = (user.spin_tickets ?? 0) + dailyFree;
+  }
+  return true;
+}
+
 function sanitizeUser(user: DbUser, includeAdminMeta = false) {
   const { today, month } = getDhakaDateInfo();
   const isToday = user.daily_ads_date === today;
   const isThisMonth = user.monthly_ads_month === month;
+  const unreadCount = store.notifications.filter((n) => n.user_id === user.id && !n.read).length;
 
   return {
     id: user.id,
@@ -254,6 +419,13 @@ function sanitizeUser(user: DbUser, includeAdminMeta = false) {
     today_date: today,
     current_month: month,
     vip: getUserVipInfo(user),
+    spin_tickets: user.spin_tickets ?? 0,
+    spin_ads_progress: user.spin_ads_progress ?? 0,
+    total_spins_used: user.total_spins_used ?? 0,
+    claimed_badges: user.claimed_badges ?? [],
+    miner_level: getMinerLevelInfo(user),
+    achievements: getAchievementStatuses(user),
+    unread_notifications: unreadCount,
     created_at: user.created_at,
     ...(includeAdminMeta
       ? {
@@ -552,6 +724,12 @@ async function startServer() {
       last_ip: clientIp,
       device_id: deviceId,
       referral_blocked_reason: referralBlockedReason,
+      spin_tickets: store.settings.spin_enabled === 'false' ? 0 : Math.max(0, Number.parseInt(store.settings.spin_daily_free, 10) || 1),
+      last_free_spin_date: getDhakaDateInfo().today,
+      spin_ads_progress: 0,
+      total_spins_used: 0,
+      claimed_badges: [],
+      xp: 0,
       created_at: Date.now(),
     };
 
@@ -565,11 +743,23 @@ async function startServer() {
         referrer.coins += refSignupBonus;
         referrer.referral_coins_earned += refSignupBonus;
       }
+      pushNotification(
+        referrer.id,
+        'নতুন রেফারেল বোনাস!',
+        `${cleanName} (${newUser.uid}) আপনার রেফারেল লিংকে জয়েন করেছেন${refSignupBonus > 0 ? ` — +${refSignupBonus} কয়েন যোগ হয়েছে` : ''}।`,
+        'referral'
+      );
       referralStatus = 'credited';
       referralMessage = `রেফারেল সফল! ${referrer.name} (${referrer.uid}) টিমে যুক্ত হয়েছেন।`;
     }
 
     store.users.push(newUser);
+    pushNotification(
+      newUser.id,
+      'স্বাগতম 19-20 Ad mining-এ!',
+      `আপনার একাউন্ট তৈরি হয়েছে${welcomeBonus > 0 ? ` এবং +${welcomeBonus} ওয়েলকাম কয়েন দেওয়া হয়েছে` : ''}।`,
+      'system'
+    );
     saveDatabase();
 
     const token = signToken(newUser.id);
@@ -606,6 +796,7 @@ async function startServer() {
     const deviceId = getDeviceId(req, bodyDeviceId);
     if (clientIp) user.last_ip = clientIp;
     if (deviceId) user.device_id = deviceId;
+    ensureDailyFreeSpin(user);
     saveDatabase();
 
     const token = signToken(user.id);
@@ -613,12 +804,19 @@ async function startServer() {
   });
 
   app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
-    res.json({ user: sanitizeUser(req.authUser!) });
+    const user = req.authUser!;
+    if (ensureDailyFreeSpin(user)) {
+      saveDatabase();
+    }
+    res.json({ user: sanitizeUser(user) });
   });
 
   // Home Ad Feed (configurable per-ad cooldown & hourly click stats)
   app.get('/api/ads', (req: AuthenticatedRequest, res) => {
     const currentUser = extractBearerUser(req);
+    if (currentUser && ensureDailyFreeSpin(currentUser)) {
+      saveDatabase();
+    }
     const requireMin5 = store.settings.require_min_5_links === 'true';
     const linkCounts = getActiveUserLinkCounts();
     const now = Date.now();
@@ -887,6 +1085,25 @@ async function startServer() {
     user.monthly_coins_earned += rewardCoins;
     ad.views_count += 1;
 
+    if (store.settings.spin_enabled !== 'false') {
+      const adsPerTicket = Math.max(
+        1,
+        Number.parseInt(store.settings.spin_ads_per_ticket, 10) || 10
+      );
+      user.spin_ads_progress = (user.spin_ads_progress ?? 0) + 1;
+      if (user.spin_ads_progress >= adsPerTicket) {
+        const earnedTickets = Math.floor(user.spin_ads_progress / adsPerTicket);
+        user.spin_ads_progress = user.spin_ads_progress % adsPerTicket;
+        user.spin_tickets = (user.spin_tickets ?? 0) + earnedTickets;
+        pushNotification(
+          user.id,
+          'লাকি স্পিন টিকিট!',
+          `${adsPerTicket}টি এড দেখা সম্পন্ন হওয়ায় +${earnedTickets}টি ফ্রি স্পিন টিকিট পেয়েছেন!`,
+          'reward'
+        );
+      }
+    }
+
     // Award referral commission % to referrer if applicable
     if (user.referred_by_id !== null) {
       const commissionPct = Math.max(
@@ -919,6 +1136,138 @@ async function startServer() {
       user: sanitizeUser(user),
       hourlyStats: getUserHourlyClickStats(user.id, now),
     });
+  });
+
+  // Spin Wheel, Achievement Badges & Live Notifications APIs
+  app.post('/api/spin', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.authUser!;
+    if (store.settings.spin_enabled === 'false') {
+      res.status(403).json({ error: 'লাকি স্পিন হুইল বর্তমানে বন্ধ রয়েছে।' });
+      return;
+    }
+
+    ensureDailyFreeSpin(user);
+    if ((user.spin_tickets ?? 0) < 1) {
+      const target = Math.max(1, Number.parseInt(store.settings.spin_ads_per_ticket, 10) || 10);
+      res.status(400).json({
+        error: `আপনার কোনো স্পিন টিকিট নেই। প্রতিদিন ফ্রি অথবা প্রতি ${target}টি এড দেখলে ১টি স্পিন টিকিট পাবেন।`,
+      });
+      return;
+    }
+
+    const totalWeight = SPIN_WEIGHTS.reduce((acc, w) => acc + w, 0);
+    let roll = crypto.randomInt(0, totalWeight);
+    let segmentIndex = 0;
+    for (let i = 0; i < SPIN_WEIGHTS.length; i++) {
+      if (roll < SPIN_WEIGHTS[i]) {
+        segmentIndex = i;
+        break;
+      }
+      roll -= SPIN_WEIGHTS[i];
+    }
+
+    const prizeCoins = SPIN_PRIZES[segmentIndex];
+    const { today, month } = getDhakaDateInfo();
+
+    user.spin_tickets = Math.max(0, (user.spin_tickets ?? 0) - 1);
+    user.total_spins_used = (user.total_spins_used ?? 0) + 1;
+    user.coins += prizeCoins;
+
+    if (user.daily_ads_date !== today) {
+      user.daily_ads_date = today;
+      user.daily_ads_count = 0;
+      user.daily_coins_earned = 0;
+      user.daily_mission_claimed = false;
+    }
+    if (user.monthly_ads_month !== month) {
+      user.monthly_ads_month = month;
+      user.monthly_ads_count = 0;
+      user.monthly_coins_earned = 0;
+    }
+    user.daily_coins_earned += prizeCoins;
+    user.monthly_coins_earned += prizeCoins;
+
+    pushNotification(
+      user.id,
+      'লাকি স্পিন জয়!',
+      `লাকি হুইল ঘুরিয়ে +${prizeCoins} বোনাস কয়েন জিতেছেন!`,
+      'reward'
+    );
+    saveDatabase();
+
+    res.json({
+      segmentIndex,
+      prizeCoins,
+      user: sanitizeUser(user),
+    });
+  });
+
+  app.post('/api/badges/claim', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.authUser!;
+    const { badgeId } = req.body as { badgeId?: unknown };
+    if (typeof badgeId !== 'string') {
+      res.status(400).json({ error: 'সঠিক ব্যাজ আইডি দিন।' });
+      return;
+    }
+
+    const statuses = getAchievementStatuses(user);
+    const badge = statuses.find((b) => b.id === badgeId);
+    if (!badge) {
+      res.status(404).json({ error: 'ব্যাজটি খুঁজে পাওয়া যায়নি।' });
+      return;
+    }
+    if (!badge.unlocked) {
+      res.status(400).json({ error: 'এই ব্যাজটির শর্ত এখনো পূরণ হয়নি।' });
+      return;
+    }
+    if (badge.claimed) {
+      res.status(400).json({ error: 'এই ব্যাজের বোনাস ইতিমধ্যে নেওয়া হয়েছে।' });
+      return;
+    }
+
+    user.claimed_badges = [...(user.claimed_badges ?? []), badge.id];
+    user.coins += badge.rewardCoins;
+    user.xp = (user.xp ?? 0) + 40;
+
+    pushNotification(
+      user.id,
+      'ব্যাজ আনলক বোনাস!',
+      `"${badge.titleBn}" ব্যাজ অর্জনের জন্য +${badge.rewardCoins} কয়েন যোগ হয়েছে।`,
+      'reward'
+    );
+    saveDatabase();
+
+    res.json({
+      badgeId: badge.id,
+      coinsAwarded: badge.rewardCoins,
+      user: sanitizeUser(user),
+    });
+  });
+
+  app.get('/api/notifications', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.authUser!;
+    const items = store.notifications
+      .filter((n) => n.user_id === user.id)
+      .sort((a, b) => b.created_at - a.created_at)
+      .slice(0, 30);
+    const unreadCount = items.filter((n) => !n.read).length;
+    res.json({ notifications: items, unreadCount });
+  });
+
+  app.post('/api/notifications/read', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.authUser!;
+    const { id } = req.body as { id?: unknown };
+    let changed = false;
+    for (const n of store.notifications) {
+      if (n.user_id === user.id && !n.read) {
+        if (id === undefined || n.id === Number(id)) {
+          n.read = true;
+          changed = true;
+        }
+      }
+    }
+    if (changed) saveDatabase();
+    res.json({ ok: true });
   });
 
   // Referrals, Daily Check-in, Daily Mission & Leaderboard APIs
@@ -1800,6 +2149,19 @@ async function startServer() {
       if (user) {
         user.coins += withdrawal.coins_amount;
       }
+      pushNotification(
+        withdrawal.user_id,
+        'উইথড্র বাতিল হয়েছে',
+        `আপনার ৳${withdrawal.bdt_amount} (${withdrawal.gateway}) উইথড্র বাতিল করে ${withdrawal.coins_amount} কয়েন ফেরত দেওয়া হয়েছে।`,
+        'withdrawal'
+      );
+    } else {
+      pushNotification(
+        withdrawal.user_id,
+        'উইথড্র সম্পন্ন হয়েছে!',
+        `আপনার ৳${withdrawal.bdt_amount} (${withdrawal.gateway}: ${withdrawal.account_number}) পেমেন্ট অ্যাপ্রুভ করা হয়েছে।`,
+        'withdrawal'
+      );
     }
 
     saveDatabase();
@@ -1834,15 +2196,58 @@ async function startServer() {
       if (user) {
         if (payment.type === 'recharge') {
           user.coins += payment.coins_amount;
+          pushNotification(
+            user.id,
+            'রিচার্জ সফল হয়েছে!',
+            `আপনার ৳${payment.bdt_amount} রিচার্জ অ্যাপ্রুভ হয়ে +${payment.coins_amount} কয়েন যোগ হয়েছে।`,
+            'payment'
+          );
         } else if (payment.type === 'subscription') {
           const base = Math.max(Date.now(), user.auto_play_expires_at || 0);
           user.auto_play_expires_at = base + payment.plan_days * 24 * 60 * 60 * 1000;
+          pushNotification(
+            user.id,
+            'অটো-প্লে চালু হয়েছে!',
+            `আপনার ${payment.plan_days} দিনের অটো-প্লে সাবস্ক্রিপশন অ্যাপ্রুভ করা হয়েছে।`,
+            'payment'
+          );
         }
       }
+    } else {
+      pushNotification(
+        payment.user_id,
+        'পেমেন্ট রিকুয়েস্ট বাতিল',
+        `আপনার ৳${payment.bdt_amount} (${payment.trx_id}) পেমেন্ট যাচাই করা যায়নি।`,
+        'payment'
+      );
     }
 
     saveDatabase();
     res.json({ payment });
+  });
+
+  app.post('/api/admin/broadcast', requireAdmin, (req, res) => {
+    const { title, message } = req.body as { title?: unknown; message?: unknown };
+    if (
+      typeof title !== 'string' ||
+      title.trim().length < 2 ||
+      typeof message !== 'string' ||
+      message.trim().length < 2
+    ) {
+      res.status(400).json({ error: 'নোটিফিকেশনের শিরোনাম এবং বার্তা সঠিকভাবে দিন।' });
+      return;
+    }
+    const cleanTitle = title.trim().slice(0, 80);
+    const cleanMsg = message.trim().slice(0, 240);
+    let sentCount = 0;
+    for (const u of store.users) {
+      if (u.status === 'active') {
+        pushNotification(u.id, cleanTitle, cleanMsg, 'system');
+        sentCount += 1;
+      }
+    }
+    saveDatabase();
+    res.json({ sentCount });
   });
 
   app.post('/api/admin/change-password', requireAdmin, (req: AuthenticatedRequest, res) => {
@@ -1932,11 +2337,16 @@ async function startServer() {
       'vip_gold_bonus_pct',
       'vip_gold_fee_pct',
       'prevent_same_ip_device_referral',
+      'site_notice_text',
+      'spin_enabled',
+      'spin_daily_free',
+      'spin_ads_per_ticket',
     ];
 
     for (const key of allowedKeys) {
       if (typeof incoming[key] === 'string') {
-        store.settings[key] = incoming[key].trim().slice(0, 80);
+        const limit = key === 'site_notice_text' ? 240 : 80;
+        store.settings[key] = incoming[key].trim().slice(0, limit);
       }
     }
 
