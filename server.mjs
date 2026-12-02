@@ -1714,7 +1714,9 @@ async function startServer() {
     saveDatabase();
     res.json({ settings: store.settings });
   });
-  const distPath = path2.resolve(process.cwd(), "dist");
+  const rawDistPath = path2.resolve(process.cwd(), "dist");
+  const cpanelDistPath = path2.resolve(process.cwd(), "cpanel_dist");
+  const distPath = fs2.existsSync(rawDistPath) ? rawDistPath : cpanelDistPath;
   const isProd = process.env.NODE_ENV === "production" || fs2.existsSync(distPath) && process.env.VITE_DEV !== "true" && process.argv[1]?.endsWith("server.ts") === false;
   if (!isProd && process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

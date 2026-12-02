@@ -1837,8 +1837,10 @@ async function startServer() {
     res.json({ settings: store.settings });
   });
 
-  // Serve Vite middleware in development, or static dist/ in production (including cPanel)
-  const distPath = path.resolve(process.cwd(), 'dist');
+  // Serve Vite middleware in development, or static dist/ (or cpanel_dist/) in production (including cPanel)
+  const rawDistPath = path.resolve(process.cwd(), 'dist');
+  const cpanelDistPath = path.resolve(process.cwd(), 'cpanel_dist');
+  const distPath = fs.existsSync(rawDistPath) ? rawDistPath : cpanelDistPath;
   const isProd = process.env.NODE_ENV === 'production' || (fs.existsSync(distPath) && process.env.VITE_DEV !== 'true' && process.argv[1]?.endsWith('server.ts') === false);
 
   if (!isProd && process.env.NODE_ENV !== 'production') {
