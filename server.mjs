@@ -1,0 +1,1727 @@
+// server.ts
+import "dotenv/config";
+import crypto from "node:crypto";
+import fs2 from "node:fs";
+import path2 from "node:path";
+import express from "express";
+import { createServer as createViteServer } from "vite";
+
+// server/db.ts
+import fs from "node:fs";
+import path from "node:path";
+var dataDir = path.resolve(process.cwd(), "data");
+var dbFile = path.join(dataDir, "admint-db.json");
+var defaultSettings = {
+  bkash_number: "01700000000",
+  nagad_number: "01800000000",
+  coins_per_10_bdt: "100",
+  min_withdraw_coins: "500",
+  owner_view_cost_coins: "5",
+  welcome_bonus_coins: "50",
+  require_min_5_links: "false",
+  auto_play_enabled: "true",
+  plan_1_days: "7",
+  plan_2_days: "15",
+  plan_3_days: "30",
+  plan_7d_bdt: "150",
+  plan_15d_bdt: "280",
+  plan_30d_bdt: "500",
+  allow_coin_subscription: "true",
+  referral_signup_bonus_coins: "25",
+  referral_commission_percent: "10",
+  daily_checkin_coins: "20",
+  daily_mission_target_ads: "20",
+  daily_mission_reward_coins: "100",
+  hourly_max_clicks: "15",
+  ad_cooldown_minutes: "60",
+  require_ad_click: "true",
+  reward_10s_coins: "10",
+  reward_15s_coins: "15",
+  reward_20s_coins: "20",
+  reward_30s_coins: "30",
+  reward_45s_coins: "45",
+  reward_60s_coins: "60",
+  cost_10s_coins: "5",
+  cost_15s_coins: "8",
+  cost_20s_coins: "12",
+  cost_30s_coins: "18",
+  cost_45s_coins: "25",
+  cost_60s_coins: "35",
+  boost_cost_coins: "50",
+  boost_duration_hours: "6",
+  vip_bronze_fee_pct: "5",
+  vip_silver_ads: "50",
+  vip_silver_refs: "3",
+  vip_silver_bonus_pct: "10",
+  vip_silver_fee_pct: "2",
+  vip_gold_ads: "200",
+  vip_gold_refs: "10",
+  vip_gold_bonus_pct: "20",
+  vip_gold_fee_pct: "0"
+};
+function createInitialState() {
+  const now = Date.now();
+  return {
+    counters: {
+      userId: 0,
+      adId: 5,
+      withdrawalId: 0,
+      paymentId: 0,
+      redeemCodeId: 0
+    },
+    users: [],
+    ads: [
+      {
+        id: 1,
+        owner_id: null,
+        owner_uid: "ADMN",
+        code: "EFEG",
+        title: "Featured Partner Offer",
+        url: "https://example.com/?ad=efeg",
+        domain: "wwp.giriucat.com",
+        duration_seconds: 10,
+        reward_coins: 10,
+        is_admin_ad: true,
+        status: "active",
+        views_count: 0,
+        boost_expires_at: 0,
+        created_at: now
+      },
+      {
+        id: 2,
+        owner_id: null,
+        owner_uid: "ADMN",
+        code: "G8XQ",
+        title: "Auction Marketplace Spotlight",
+        url: "https://example.com/?ad=g8xq",
+        domain: "auctionr.org",
+        duration_seconds: 15,
+        reward_coins: 15,
+        is_admin_ad: true,
+        status: "active",
+        views_count: 0,
+        boost_expires_at: 0,
+        created_at: now - 1e3
+      },
+      {
+        id: 3,
+        owner_id: null,
+        owner_uid: "ADMN",
+        code: "XL7L",
+        title: "Asia Film Streaming Hub",
+        url: "https://example.com/?ad=xl7l",
+        domain: "asiafilm.org",
+        duration_seconds: 20,
+        reward_coins: 20,
+        is_admin_ad: true,
+        status: "active",
+        views_count: 0,
+        boost_expires_at: 0,
+        created_at: now - 2e3
+      },
+      {
+        id: 4,
+        owner_id: null,
+        owner_uid: "ADMN",
+        code: "8UP9",
+        title: "Daily Bonus Deals",
+        url: "https://example.com/?ad=8up9",
+        domain: "auctionr.org",
+        duration_seconds: 30,
+        reward_coins: 30,
+        is_admin_ad: true,
+        status: "active",
+        views_count: 0,
+        boost_expires_at: 0,
+        created_at: now - 3e3
+      },
+      {
+        id: 5,
+        owner_id: null,
+        owner_uid: "ADMN",
+        code: "MSPS",
+        title: "Sponsored Tech Showcase",
+        url: "https://example.com/?ad=msps",
+        domain: "wwp.giriucat.com",
+        duration_seconds: 15,
+        reward_coins: 15,
+        is_admin_ad: true,
+        status: "active",
+        views_count: 0,
+        boost_expires_at: 0,
+        created_at: now - 4e3
+      }
+    ],
+    view_sessions: [],
+    withdrawals: [],
+    payments: [],
+    redeem_codes: [],
+    settings: { ...defaultSettings }
+  };
+}
+function loadDatabase() {
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+  if (!fs.existsSync(dbFile)) {
+    const initial = createInitialState();
+    saveDatabase(initial);
+    return initial;
+  }
+  try {
+    const raw = fs.readFileSync(dbFile, "utf-8");
+    const parsed = JSON.parse(raw);
+    const initial = createInitialState();
+    const rawUsers = Array.isArray(parsed.users) ? parsed.users : [];
+    const hydratedUsers = rawUsers.map((u) => ({
+      ...u,
+      referred_by_id: u.referred_by_id ?? null,
+      referred_by_uid: u.referred_by_uid ?? null,
+      referral_count: typeof u.referral_count === "number" ? u.referral_count : 0,
+      referral_coins_earned: typeof u.referral_coins_earned === "number" ? u.referral_coins_earned : 0,
+      last_checkin_date: typeof u.last_checkin_date === "string" ? u.last_checkin_date : "",
+      checkin_streak: typeof u.checkin_streak === "number" ? u.checkin_streak : 0,
+      daily_ads_date: typeof u.daily_ads_date === "string" ? u.daily_ads_date : "",
+      daily_ads_count: typeof u.daily_ads_count === "number" ? u.daily_ads_count : 0,
+      daily_coins_earned: typeof u.daily_coins_earned === "number" ? u.daily_coins_earned : 0,
+      daily_mission_claimed: Boolean(u.daily_mission_claimed),
+      monthly_ads_month: typeof u.monthly_ads_month === "string" ? u.monthly_ads_month : "",
+      monthly_ads_count: typeof u.monthly_ads_count === "number" ? u.monthly_ads_count : 0,
+      monthly_coins_earned: typeof u.monthly_coins_earned === "number" ? u.monthly_coins_earned : 0
+    }));
+    const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
+    const hydratedAds = rawAds.map((a) => ({
+      ...a,
+      boost_expires_at: typeof a.boost_expires_at === "number" ? a.boost_expires_at : 0
+    }));
+    const rawSessions = Array.isArray(parsed.view_sessions) ? parsed.view_sessions : [];
+    const hydratedSessions = rawSessions.map((s) => ({
+      ...s,
+      ad_clicked: Boolean(s.ad_clicked)
+    }));
+    const rawRedeemCodes = Array.isArray(parsed.redeem_codes) ? parsed.redeem_codes : [];
+    const hydratedRedeemCodes = rawRedeemCodes.map((r) => ({
+      ...r,
+      used_user_ids: Array.isArray(r.used_user_ids) ? r.used_user_ids : [],
+      expires_at: typeof r.expires_at === "number" ? r.expires_at : 0
+    }));
+    return {
+      counters: { ...initial.counters, ...parsed.counters || {} },
+      users: hydratedUsers,
+      ads: hydratedAds,
+      view_sessions: hydratedSessions,
+      withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
+      payments: Array.isArray(parsed.payments) ? parsed.payments : [],
+      redeem_codes: hydratedRedeemCodes,
+      settings: { ...defaultSettings, ...parsed.settings || {} }
+    };
+  } catch {
+    const fallback = createInitialState();
+    saveDatabase(fallback);
+    return fallback;
+  }
+}
+var store = loadDatabase();
+function saveDatabase(state = store) {
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+  const tmpFile = path.join(dataDir, `admint-db.${process.pid}.tmp`);
+  fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), "utf-8");
+  fs.renameSync(tmpFile, dbFile);
+}
+
+// server.ts
+var PORT = Number(process.env.PORT) || 3e3;
+var SESSION_SECRET = process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16 ? process.env.SESSION_SECRET.trim() : crypto.randomBytes(32).toString("hex");
+var VALID_DURATIONS = [10, 15, 20, 30, 45, 60];
+var BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+function verifyPassword(password, storedHash) {
+  const parts = storedHash.split(":");
+  if (parts.length !== 2) return false;
+  const [salt, originalHex] = parts;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const original = Buffer.from(originalHex, "hex");
+  if (derived.length !== original.length) return false;
+  return crypto.timingSafeEqual(derived, original);
+}
+function signToken(userId) {
+  const payloadObj = {
+    uid: userId,
+    exp: Date.now() + 7 * 24 * 60 * 60 * 1e3,
+    jti: crypto.randomBytes(8).toString("hex")
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payloadObj)).toString("base64url");
+  const sig = crypto.createHmac("sha256", SESSION_SECRET).update(payloadB64).digest("base64url");
+  return `${payloadB64}.${sig}`;
+}
+function verifyToken(token) {
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payloadB64, sig] = parts;
+  const expectedSig = crypto.createHmac("sha256", SESSION_SECRET).update(payloadB64).digest("base64url");
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf-8"));
+    if (typeof parsed.uid !== "number" || typeof parsed.exp !== "number") return null;
+    if (Date.now() > parsed.exp) return null;
+    return parsed.uid;
+  } catch {
+    return null;
+  }
+}
+function generateShortCode(length = 4) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < length; i++) {
+    out += chars[crypto.randomInt(0, chars.length)];
+  }
+  return out;
+}
+function generateUniqueUid() {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const candidate = generateShortCode(4);
+    if (!store.users.some((u) => u.uid === candidate)) {
+      return candidate;
+    }
+  }
+  return generateShortCode(6);
+}
+function sanitizeHttpUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return { valid: false, url: "", domain: "" };
+    }
+    return {
+      valid: true,
+      url: parsed.toString(),
+      domain: parsed.hostname.replace(/^www\./, "")
+    };
+  } catch {
+    return { valid: false, url: "", domain: "" };
+  }
+}
+function getDhakaDateInfo(ts = Date.now()) {
+  const dhakaMs = ts + 6 * 60 * 60 * 1e3;
+  const d = new Date(dhakaMs);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  const today = `${y}-${m}-${day}`;
+  const month = `${y}-${m}`;
+  const yd = new Date(dhakaMs - 24 * 60 * 60 * 1e3);
+  const yesterday = `${yd.getUTCFullYear()}-${String(yd.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    yd.getUTCDate()
+  ).padStart(2, "0")}`;
+  return { today, yesterday, month };
+}
+function getUserVipInfo(user) {
+  const s = store.settings;
+  const silverAds = Math.max(1, Number.parseInt(s.vip_silver_ads, 10) || 50);
+  const silverRefs = Math.max(1, Number.parseInt(s.vip_silver_refs, 10) || 3);
+  const silverBonusPct = Math.max(0, Math.min(100, Number.parseInt(s.vip_silver_bonus_pct, 10) || 10));
+  const silverFeePct = Math.max(0, Math.min(50, Number.parseFloat(s.vip_silver_fee_pct) || 0));
+  const goldAds = Math.max(silverAds, Number.parseInt(s.vip_gold_ads, 10) || 200);
+  const goldRefs = Math.max(silverRefs, Number.parseInt(s.vip_gold_refs, 10) || 10);
+  const goldBonusPct = Math.max(0, Math.min(100, Number.parseInt(s.vip_gold_bonus_pct, 10) || 20));
+  const goldFeePct = Math.max(0, Math.min(50, Number.parseFloat(s.vip_gold_fee_pct) || 0));
+  const bronzeFeePct = Math.max(0, Math.min(50, Number.parseFloat(s.vip_bronze_fee_pct) || 0));
+  const isGold = user.total_ads_viewed >= goldAds || user.referral_count >= goldRefs;
+  const isSilver = !isGold && (user.total_ads_viewed >= silverAds || user.referral_count >= silverRefs);
+  if (isGold) {
+    return {
+      tier: "gold",
+      label: "Gold",
+      bonusPercent: goldBonusPct,
+      withdrawFeePercent: goldFeePct,
+      nextTierLabel: null,
+      nextTargetAds: goldAds,
+      nextTargetRefs: goldRefs
+    };
+  }
+  if (isSilver) {
+    return {
+      tier: "silver",
+      label: "Silver",
+      bonusPercent: silverBonusPct,
+      withdrawFeePercent: silverFeePct,
+      nextTierLabel: "Gold",
+      nextTargetAds: goldAds,
+      nextTargetRefs: goldRefs
+    };
+  }
+  return {
+    tier: "bronze",
+    label: "Bronze",
+    bonusPercent: 0,
+    withdrawFeePercent: bronzeFeePct,
+    nextTierLabel: "Silver",
+    nextTargetAds: silverAds,
+    nextTargetRefs: silverRefs
+  };
+}
+function sanitizeUser(user) {
+  const { today, month } = getDhakaDateInfo();
+  const isToday = user.daily_ads_date === today;
+  const isThisMonth = user.monthly_ads_month === month;
+  return {
+    id: user.id,
+    uid: user.uid,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    status: user.status,
+    coins: user.coins,
+    total_ads_viewed: user.total_ads_viewed,
+    total_views_received: user.total_views_received,
+    auto_play_expires_at: user.auto_play_expires_at,
+    referred_by_uid: user.referred_by_uid ?? null,
+    referral_count: user.referral_count ?? 0,
+    referral_coins_earned: user.referral_coins_earned ?? 0,
+    last_checkin_date: user.last_checkin_date || "",
+    checkin_streak: user.checkin_streak ?? 0,
+    daily_ads_date: today,
+    daily_ads_count: isToday ? user.daily_ads_count : 0,
+    daily_coins_earned: isToday ? user.daily_coins_earned : 0,
+    daily_mission_claimed: isToday ? Boolean(user.daily_mission_claimed) : false,
+    monthly_ads_month: month,
+    monthly_ads_count: isThisMonth ? user.monthly_ads_count : 0,
+    monthly_coins_earned: isThisMonth ? user.monthly_coins_earned : 0,
+    today_date: today,
+    current_month: month,
+    vip: getUserVipInfo(user),
+    created_at: user.created_at
+  };
+}
+function extractBearerUser(req) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) return null;
+  const token = header.slice(7).trim();
+  const userId = verifyToken(token);
+  if (!userId) return null;
+  const user = store.users.find((u) => u.id === userId) || null;
+  if (!user || user.status === "banned") return null;
+  return user;
+}
+function requireAuth(req, res, next) {
+  const user = extractBearerUser(req);
+  if (!user) {
+    res.status(401).json({ error: "\u0985\u09A8\u09C1\u0997\u09CD\u09B0\u09B9 \u0995\u09B0\u09C7 \u0986\u0997\u09C7 \u09B2\u0997\u0987\u09A8 \u0995\u09B0\u09C1\u09A8\u0964" });
+    return;
+  }
+  req.authUser = user;
+  next();
+}
+function requireAdmin(req, res, next) {
+  const user = extractBearerUser(req);
+  if (!user) {
+    res.status(401).json({ error: "\u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8 \u0985\u09CD\u09AF\u09BE\u0995\u09CD\u09B8\u09C7\u09B8\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u09B2\u0997\u0987\u09A8 \u0995\u09B0\u09C1\u09A8\u0964" });
+    return;
+  }
+  if (user.role !== "admin") {
+    res.status(403).json({ error: "\u09B6\u09C1\u09A7\u09C1\u09AE\u09BE\u09A4\u09CD\u09B0 \u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u0985\u09A8\u09C1\u09AE\u09CB\u09A6\u09BF\u09A4\u0964" });
+    return;
+  }
+  req.authUser = user;
+  next();
+}
+function getActiveUserLinkCounts() {
+  const counts = /* @__PURE__ */ new Map();
+  for (const ad of store.ads) {
+    if (!ad.is_admin_ad && ad.owner_id !== null && ad.status === "active") {
+      counts.set(ad.owner_id, (counts.get(ad.owner_id) || 0) + 1);
+    }
+  }
+  return counts;
+}
+function getDurationPricing(seconds) {
+  const s = store.settings;
+  const fallbackCost = Math.max(1, Number.parseInt(s.owner_view_cost_coins, 10) || 5);
+  const map = {
+    10: { reward: s.reward_10s_coins, cost: s.cost_10s_coins },
+    15: { reward: s.reward_15s_coins, cost: s.cost_15s_coins },
+    20: { reward: s.reward_20s_coins, cost: s.cost_20s_coins },
+    30: { reward: s.reward_30s_coins, cost: s.cost_30s_coins },
+    45: { reward: s.reward_45s_coins, cost: s.cost_45s_coins },
+    60: { reward: s.reward_60s_coins, cost: s.cost_60s_coins }
+  };
+  const entry = map[seconds];
+  if (entry) {
+    return {
+      rewardCoins: Math.max(1, Number.parseInt(entry.reward, 10) || Math.max(5, seconds)),
+      ownerCostCoins: Math.max(1, Number.parseInt(entry.cost, 10) || fallbackCost)
+    };
+  }
+  return {
+    rewardCoins: Math.max(5, seconds),
+    ownerCostCoins: fallbackCost
+  };
+}
+function calculateRewardForDuration(seconds) {
+  return getDurationPricing(seconds).rewardCoins;
+}
+function getUserHourlyClickStats(userId, now) {
+  const hourMs = 60 * 60 * 1e3;
+  const maxClicks = Math.max(0, Number.parseInt(store.settings.hourly_max_clicks, 10) || 0);
+  const recentCompleted = store.view_sessions.filter((s) => s.user_id === userId && s.completed_at !== null && now - s.completed_at < hourMs).sort((a, b) => (a.completed_at ?? 0) - (b.completed_at ?? 0));
+  const clicksCount = recentCompleted.length;
+  let nextSlotSeconds = 0;
+  if (maxClicks > 0 && clicksCount >= maxClicks && recentCompleted[0]?.completed_at) {
+    nextSlotSeconds = Math.max(1, Math.ceil((hourMs - (now - recentCompleted[0].completed_at)) / 1e3));
+  }
+  return {
+    clicksCount,
+    maxClicks,
+    nextSlotSeconds
+  };
+}
+function getConfiguredPlans() {
+  return [
+    {
+      days: Math.max(1, Number.parseInt(store.settings.plan_1_days, 10) || 7),
+      bdt: Math.max(1, Number.parseFloat(store.settings.plan_7d_bdt) || 150)
+    },
+    {
+      days: Math.max(1, Number.parseInt(store.settings.plan_2_days, 10) || 15),
+      bdt: Math.max(1, Number.parseFloat(store.settings.plan_15d_bdt) || 280)
+    },
+    {
+      days: Math.max(1, Number.parseInt(store.settings.plan_3_days, 10) || 30),
+      bdt: Math.max(1, Number.parseFloat(store.settings.plan_30d_bdt) || 500)
+    }
+  ];
+}
+function ensureDefaultAdminSeeded() {
+  const hasAdmin = store.users.some((u) => u.role === "admin");
+  if (hasAdmin) return;
+  const adminEmail = (process.env.INITIAL_ADMIN_EMAIL || "lol@gmail.com").trim().toLowerCase();
+  const adminPassword = process.env.INITIAL_ADMIN_PASSWORD || "123lol";
+  const existing = store.users.find((u) => u.email === adminEmail);
+  if (existing) {
+    existing.role = "admin";
+    saveDatabase();
+    return;
+  }
+  store.counters.userId += 1;
+  store.users.push({
+    id: store.counters.userId,
+    uid: "ADMN",
+    name: "Admin",
+    email: adminEmail,
+    password_hash: hashPassword(adminPassword),
+    role: "admin",
+    status: "active",
+    coins: 1e3,
+    total_ads_viewed: 0,
+    total_views_received: 0,
+    auto_play_expires_at: Date.now() + 30 * 24 * 60 * 60 * 1e3,
+    referred_by_id: null,
+    referred_by_uid: null,
+    referral_count: 0,
+    referral_coins_earned: 0,
+    last_checkin_date: "",
+    checkin_streak: 0,
+    daily_ads_date: "",
+    daily_ads_count: 0,
+    daily_coins_earned: 0,
+    daily_mission_claimed: false,
+    monthly_ads_month: "",
+    monthly_ads_count: 0,
+    monthly_coins_earned: 0,
+    created_at: Date.now()
+  });
+  saveDatabase();
+}
+async function startServer() {
+  ensureDefaultAdminSeeded();
+  const app = express();
+  app.use(express.json({ limit: "1mb" }));
+  app.get("/api/health", (_req, res) => {
+    res.json({ ok: true, timestamp: Date.now() });
+  });
+  app.get("/api/public/settings", (_req, res) => {
+    res.json({ settings: store.settings });
+  });
+  app.post("/api/auth/register", (req, res) => {
+    const { name, email, password, referralCode } = req.body;
+    if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
+      res.status(400).json({ error: "\u09B8\u09AC \u09A4\u09A5\u09CD\u09AF \u09B8\u09A0\u09BF\u0995\u09AD\u09BE\u09AC\u09C7 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    if (cleanName.length < 2 || cleanName.length > 60) {
+      res.status(400).json({ error: "\u09A8\u09BE\u09AE \u09E8 \u09A5\u09C7\u0995\u09C7 \u09EC\u09E6 \u0985\u0995\u09CD\u09B7\u09B0\u09C7\u09B0 \u09AE\u09A7\u09CD\u09AF\u09C7 \u09B9\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964" });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 120) {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u0987\u09AE\u09C7\u0987\u09B2 \u0985\u09CD\u09AF\u09BE\u09A1\u09CD\u09B0\u09C7\u09B8 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    if (password.length < 6 || password.length > 100) {
+      res.status(400).json({ error: "\u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u0995\u09AE\u09AA\u0995\u09CD\u09B7\u09C7 \u09EC \u0985\u0995\u09CD\u09B7\u09B0\u09C7\u09B0 \u09B9\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964" });
+      return;
+    }
+    if (store.users.some((u) => u.email === cleanEmail)) {
+      res.status(409).json({ error: "\u098F\u0987 \u0987\u09AE\u09C7\u0987\u09B2 \u09A6\u09BF\u09DF\u09C7 \u0986\u0997\u09C7\u0987 \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F \u0996\u09CB\u09B2\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    const welcomeBonus = Math.max(
+      0,
+      Number.parseInt(store.settings.welcome_bonus_coins, 10) || 0
+    );
+    let referrer = null;
+    if (typeof referralCode === "string" && referralCode.trim().length > 0) {
+      const cleanRef = referralCode.trim().toUpperCase();
+      referrer = store.users.find((u) => u.uid === cleanRef && u.status === "active") || null;
+    }
+    store.counters.userId += 1;
+    const newUser = {
+      id: store.counters.userId,
+      uid: generateUniqueUid(),
+      name: cleanName,
+      email: cleanEmail,
+      password_hash: hashPassword(password),
+      role: "user",
+      status: "active",
+      coins: welcomeBonus,
+      total_ads_viewed: 0,
+      total_views_received: 0,
+      auto_play_expires_at: 0,
+      referred_by_id: referrer ? referrer.id : null,
+      referred_by_uid: referrer ? referrer.uid : null,
+      referral_count: 0,
+      referral_coins_earned: 0,
+      last_checkin_date: "",
+      checkin_streak: 0,
+      daily_ads_date: "",
+      daily_ads_count: 0,
+      daily_coins_earned: 0,
+      daily_mission_claimed: false,
+      monthly_ads_month: "",
+      monthly_ads_count: 0,
+      monthly_coins_earned: 0,
+      created_at: Date.now()
+    };
+    if (referrer) {
+      const refSignupBonus = Math.max(
+        0,
+        Number.parseInt(store.settings.referral_signup_bonus_coins, 10) || 0
+      );
+      referrer.referral_count += 1;
+      if (refSignupBonus > 0) {
+        referrer.coins += refSignupBonus;
+        referrer.referral_coins_earned += refSignupBonus;
+      }
+    }
+    store.users.push(newUser);
+    saveDatabase();
+    const token = signToken(newUser.id);
+    res.status(201).json({ token, user: sanitizeUser(newUser) });
+  });
+  app.post("/api/auth/login", (req, res) => {
+    const { email, password } = req.body;
+    if (typeof email !== "string" || typeof password !== "string") {
+      res.status(400).json({ error: "\u0987\u09AE\u09C7\u0987\u09B2 \u098F\u09AC\u0982 \u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    const user = store.users.find((u) => u.email === cleanEmail);
+    if (!user || !verifyPassword(password, user.password_hash)) {
+      res.status(401).json({ error: "\u0987\u09AE\u09C7\u0987\u09B2 \u0985\u09A5\u09AC\u09BE \u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u09AD\u09C1\u09B2 \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    if (user.status === "banned") {
+      res.status(403).json({ error: "\u0986\u09AA\u09A8\u09BE\u09B0 \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F \u09B8\u09BE\u09AE\u09DF\u09BF\u0995\u09AD\u09BE\u09AC\u09C7 \u09B8\u09CD\u09A5\u0997\u09BF\u09A4 \u0995\u09B0\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    const token = signToken(user.id);
+    res.json({ token, user: sanitizeUser(user) });
+  });
+  app.get("/api/auth/me", requireAuth, (req, res) => {
+    res.json({ user: sanitizeUser(req.authUser) });
+  });
+  app.get("/api/ads", (req, res) => {
+    const currentUser = extractBearerUser(req);
+    const requireMin5 = store.settings.require_min_5_links === "true";
+    const linkCounts = getActiveUserLinkCounts();
+    const now = Date.now();
+    const cooldownMin = Math.max(1, Number.parseInt(store.settings.ad_cooldown_minutes, 10) || 60);
+    const cooldownMs = cooldownMin * 60 * 1e3;
+    const latestCompletedByAd = /* @__PURE__ */ new Map();
+    if (currentUser) {
+      for (const s of store.view_sessions) {
+        if (s.user_id === currentUser.id && s.completed_at !== null && now - s.completed_at < cooldownMs) {
+          const prev = latestCompletedByAd.get(s.ad_id) || 0;
+          if (s.completed_at > prev) {
+            latestCompletedByAd.set(s.ad_id, s.completed_at);
+          }
+        }
+      }
+    }
+    const currentVip = currentUser ? getUserVipInfo(currentUser) : null;
+    const visibleAds = store.ads.filter((ad) => {
+      if (ad.status !== "active") return false;
+      if (ad.is_admin_ad) return true;
+      if (ad.owner_id === null) return false;
+      const owner = store.users.find((u) => u.id === ad.owner_id);
+      if (!owner || owner.status === "banned") return false;
+      const { ownerCostCoins } = getDurationPricing(ad.duration_seconds);
+      if (owner.coins < ownerCostCoins) return false;
+      if (requireMin5 && (linkCounts.get(owner.id) || 0) < 5) return false;
+      return true;
+    }).sort((a, b) => {
+      const aBoosted = (a.boost_expires_at || 0) > now ? 1 : 0;
+      const bBoosted = (b.boost_expires_at || 0) > now ? 1 : 0;
+      if (bBoosted !== aBoosted) return bBoosted - aBoosted;
+      if (bBoosted === 1 && b.boost_expires_at !== a.boost_expires_at) {
+        return (b.boost_expires_at || 0) - (a.boost_expires_at || 0);
+      }
+      return b.created_at - a.created_at;
+    }).map((ad) => {
+      const lastCompleted = latestCompletedByAd.get(ad.id) || 0;
+      const remainingMs = lastCompleted > 0 ? Math.max(0, cooldownMs - (now - lastCompleted)) : 0;
+      const pricing = getDurationPricing(ad.duration_seconds);
+      const baseReward = ad.is_admin_ad ? ad.reward_coins : pricing.rewardCoins;
+      const vipBonus = currentVip ? Math.floor(baseReward * currentVip.bonusPercent / 100) : 0;
+      const isBoosted = (ad.boost_expires_at || 0) > now;
+      return {
+        id: ad.id,
+        owner_uid: ad.owner_uid,
+        code: ad.code,
+        title: ad.title,
+        url: ad.url,
+        domain: ad.domain,
+        duration_seconds: ad.duration_seconds,
+        base_reward_coins: baseReward,
+        vip_bonus_coins: vipBonus,
+        reward_coins: baseReward + vipBonus,
+        owner_cost_coins: pricing.ownerCostCoins,
+        is_admin_ad: ad.is_admin_ad,
+        is_boosted: isBoosted,
+        boost_expires_at: ad.boost_expires_at || 0,
+        views_count: ad.views_count,
+        is_own: currentUser ? ad.owner_id === currentUser.id : false,
+        cooldown_active: remainingMs > 0,
+        cooldown_remaining_seconds: Math.ceil(remainingMs / 1e3)
+      };
+    });
+    const hourlyStats = currentUser ? getUserHourlyClickStats(currentUser.id, now) : {
+      clicksCount: 0,
+      maxClicks: Math.max(0, Number.parseInt(store.settings.hourly_max_clicks, 10) || 0),
+      nextSlotSeconds: 0
+    };
+    res.json({ ads: visibleAds, hourlyStats });
+  });
+  app.post("/api/ads/:id/start-view", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const adId = Number.parseInt(String(req.params.id), 10);
+    const ad = store.ads.find((a) => a.id === adId);
+    if (!ad || ad.status !== "active") {
+      res.status(404).json({ error: "\u098F\u0987 \u098F\u09A1\u099F\u09BF \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u099A\u09CD\u099B\u09C7 \u09A8\u09BE\u0964" });
+      return;
+    }
+    if (ad.owner_id === user.id) {
+      res.status(400).json({ error: "\u09A8\u09BF\u099C\u09C7\u09B0 \u098F\u09A1\u09C7 \u0995\u09CD\u09B2\u09BF\u0995 \u0995\u09B0\u09C7 \u0995\u09DF\u09C7\u09A8 \u09A8\u09C7\u0993\u09DF\u09BE \u09AF\u09BE\u09AC\u09C7 \u09A8\u09BE\u0964" });
+      return;
+    }
+    const pricing = getDurationPricing(ad.duration_seconds);
+    if (!ad.is_admin_ad && ad.owner_id !== null) {
+      const owner = store.users.find((u) => u.id === ad.owner_id);
+      if (!owner || owner.status === "banned" || owner.coins < pricing.ownerCostCoins) {
+        res.status(400).json({ error: "\u098F\u0987 \u098F\u09A1\u09C7\u09B0 \u09AE\u09BE\u09B2\u09BF\u0995\u09C7\u09B0 \u0995\u09DF\u09C7\u09A8 \u09B6\u09C7\u09B7 \u09B9\u09DF\u09C7 \u0997\u09C7\u099B\u09C7\u0964" });
+        return;
+      }
+    }
+    const now = Date.now();
+    const hourlyStats = getUserHourlyClickStats(user.id, now);
+    if (hourlyStats.maxClicks > 0 && hourlyStats.clicksCount >= hourlyStats.maxClicks) {
+      const waitMin = Math.max(1, Math.ceil(hourlyStats.nextSlotSeconds / 60));
+      res.status(429).json({
+        error: `\u09E7 \u0998\u09A8\u09CD\u099F\u09BE\u09DF \u09B8\u09B0\u09CD\u09AC\u09CB\u099A\u09CD\u099A ${hourlyStats.maxClicks}\u099F\u09BF \u098F\u09A1 \u0995\u09CD\u09B2\u09BF\u0995 \u09B2\u09BF\u09AE\u09BF\u099F \u09AA\u09C2\u09B0\u09CD\u09A3 \u09B9\u09DF\u09C7\u099B\u09C7\u0964 ${waitMin} \u09AE\u09BF\u09A8\u09BF\u099F \u09AA\u09B0 \u0986\u09AC\u09BE\u09B0 \u09A6\u09C7\u0996\u09A4\u09C7 \u09AA\u09BE\u09B0\u09AC\u09C7\u09A8\u0964`
+      });
+      return;
+    }
+    const cooldownMin = Math.max(1, Number.parseInt(store.settings.ad_cooldown_minutes, 10) || 60);
+    const cooldownMs = cooldownMin * 60 * 1e3;
+    const recentSession = store.view_sessions.find(
+      (s) => s.user_id === user.id && s.ad_id === adId && s.completed_at !== null && now - s.completed_at < cooldownMs
+    );
+    if (recentSession && recentSession.completed_at !== null) {
+      const remainingMin = Math.ceil((cooldownMs - (now - recentSession.completed_at)) / 6e4);
+      res.status(429).json({
+        error: `\u098F\u0987 \u098F\u09A1\u099F\u09BF \u09A6\u09C7\u0996\u09C7\u099B\u09C7\u09A8\u0964 ${remainingMin} \u09AE\u09BF\u09A8\u09BF\u099F \u09AA\u09B0 \u0986\u09AC\u09BE\u09B0 \u098F\u0987 \u098F\u09A1\u099F\u09BF \u09A6\u09C7\u0996\u09A4\u09C7 \u09AA\u09BE\u09B0\u09AC\u09C7\u09A8 (\u09AC\u09BE\u0995\u09BF \u098F\u09A1\u0997\u09C1\u09B2\u09CB \u09A6\u09C7\u0996\u09BE \u09AF\u09BE\u09AC\u09C7)\u0964`
+      });
+      return;
+    }
+    const sessionId = crypto.randomUUID();
+    store.view_sessions.push({
+      id: sessionId,
+      user_id: user.id,
+      ad_id: adId,
+      started_at: now,
+      ad_clicked: false,
+      completed_at: null,
+      coins_awarded: 0
+    });
+    if (store.view_sessions.length > 5e3) {
+      store.view_sessions.splice(0, store.view_sessions.length - 5e3);
+    }
+    saveDatabase();
+    const baseReward = ad.is_admin_ad ? ad.reward_coins : pricing.rewardCoins;
+    const vipInfo = getUserVipInfo(user);
+    const vipBonus = Math.floor(baseReward * vipInfo.bonusPercent / 100);
+    const rewardCoins = baseReward + vipBonus;
+    res.json({
+      sessionId,
+      durationSeconds: ad.duration_seconds,
+      rewardCoins,
+      url: ad.url,
+      requireAdClick: store.settings.require_ad_click !== "false"
+    });
+  });
+  app.post("/api/ads/:id/mark-clicked", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const adId = Number.parseInt(String(req.params.id), 10);
+    const { sessionId } = req.body;
+    if (typeof sessionId !== "string" || !sessionId) {
+      res.status(400).json({ error: "\u0985\u09AC\u09C8\u09A7 \u09AD\u09BF\u0989 \u09B8\u09C7\u09B6\u09A8\u0964" });
+      return;
+    }
+    const session = store.view_sessions.find(
+      (s) => s.id === sessionId && s.user_id === user.id && s.ad_id === adId
+    );
+    if (!session) {
+      res.status(404).json({ error: "\u09AD\u09BF\u0989 \u09B8\u09C7\u09B6\u09A8 \u0996\u09C1\u0981\u099C\u09C7 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    session.ad_clicked = true;
+    saveDatabase();
+    res.json({ ok: true });
+  });
+  app.post("/api/ads/:id/complete-view", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const adId = Number.parseInt(String(req.params.id), 10);
+    const { sessionId, adClicked, isAutoPlay } = req.body;
+    if (typeof sessionId !== "string" || !sessionId) {
+      res.status(400).json({ error: "\u0985\u09AC\u09C8\u09A7 \u09AD\u09BF\u0989 \u09B8\u09C7\u09B6\u09A8\u0964" });
+      return;
+    }
+    const ad = store.ads.find((a) => a.id === adId);
+    const session = store.view_sessions.find(
+      (s) => s.id === sessionId && s.user_id === user.id && s.ad_id === adId
+    );
+    if (!ad || !session) {
+      res.status(404).json({ error: "\u09AD\u09BF\u0989 \u09B8\u09C7\u09B6\u09A8 \u0996\u09C1\u0981\u099C\u09C7 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    if (session.completed_at !== null) {
+      res.status(400).json({ error: "\u098F\u0987 \u09AD\u09BF\u0989\u09DF\u09C7\u09B0 \u0995\u09DF\u09C7\u09A8 \u0987\u09A4\u09BF\u09AE\u09A7\u09CD\u09AF\u09C7 \u09AF\u09CB\u0997 \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    const now = Date.now();
+    const elapsedMs = now - session.started_at;
+    if (elapsedMs < (ad.duration_seconds - 1) * 1e3) {
+      res.status(400).json({ error: "\u09A8\u09BF\u09B0\u09CD\u09A7\u09BE\u09B0\u09BF\u09A4 \u09B8\u09AE\u09DF \u09B6\u09C7\u09B7 \u09B9\u0993\u09DF\u09BE\u09B0 \u0986\u0997\u09C7 \u0995\u09DF\u09C7\u09A8 \u09A6\u09BE\u09AC\u09BF \u0995\u09B0\u09BE \u09AF\u09BE\u09AC\u09C7 \u09A8\u09BE\u0964" });
+      return;
+    }
+    const isSubscribedAutoPlay = Boolean(
+      isAutoPlay === true && user.auto_play_expires_at > now && store.settings.auto_play_enabled === "true"
+    );
+    if (adClicked === true) {
+      session.ad_clicked = true;
+    }
+    if (store.settings.require_ad_click !== "false" && !isSubscribedAutoPlay && !session.ad_clicked) {
+      res.status(400).json({ error: "\u0995\u09DF\u09C7\u09A8 \u09AA\u09C7\u09A4\u09C7 \u09B9\u09B2\u09C7 \u0986\u0997\u09C7 \u098F\u09A1 \u09B2\u09BF\u0982\u0995\u09C7 \u0995\u09CD\u09B2\u09BF\u0995 \u0995\u09B0\u09A4\u09C7 \u09B9\u09AC\u09C7!" });
+      return;
+    }
+    const pricing = getDurationPricing(ad.duration_seconds);
+    const baseReward = ad.is_admin_ad ? ad.reward_coins : pricing.rewardCoins;
+    const vipInfo = getUserVipInfo(user);
+    const vipBonus = Math.floor(baseReward * vipInfo.bonusPercent / 100);
+    const rewardCoins = baseReward + vipBonus;
+    session.completed_at = now;
+    session.coins_awarded = rewardCoins;
+    const { today, month } = getDhakaDateInfo();
+    if (user.daily_ads_date !== today) {
+      user.daily_ads_date = today;
+      user.daily_ads_count = 0;
+      user.daily_coins_earned = 0;
+      user.daily_mission_claimed = false;
+    }
+    if (user.monthly_ads_month !== month) {
+      user.monthly_ads_month = month;
+      user.monthly_ads_count = 0;
+      user.monthly_coins_earned = 0;
+    }
+    user.coins += rewardCoins;
+    user.total_ads_viewed += 1;
+    user.daily_ads_count += 1;
+    user.daily_coins_earned += rewardCoins;
+    user.monthly_ads_count += 1;
+    user.monthly_coins_earned += rewardCoins;
+    ad.views_count += 1;
+    if (user.referred_by_id !== null) {
+      const commissionPct = Math.max(
+        0,
+        Math.min(50, Number.parseFloat(store.settings.referral_commission_percent) || 0)
+      );
+      const commissionCoins = Math.floor(rewardCoins * commissionPct / 100);
+      if (commissionCoins > 0) {
+        const referrer = store.users.find(
+          (u) => u.id === user.referred_by_id && u.status === "active"
+        );
+        if (referrer) {
+          referrer.coins += commissionCoins;
+          referrer.referral_coins_earned += commissionCoins;
+        }
+      }
+    }
+    if (!ad.is_admin_ad && ad.owner_id !== null) {
+      const owner = store.users.find((u) => u.id === ad.owner_id);
+      if (owner) {
+        owner.total_views_received += 1;
+        owner.coins = Math.max(0, owner.coins - pricing.ownerCostCoins);
+      }
+    }
+    saveDatabase();
+    res.json({
+      coinsEarned: rewardCoins,
+      user: sanitizeUser(user),
+      hourlyStats: getUserHourlyClickStats(user.id, now)
+    });
+  });
+  app.get("/api/referrals", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const referrals = store.users.filter((u) => u.referred_by_id === user.id).sort((a, b) => b.created_at - a.created_at).map((u) => ({
+      uid: u.uid,
+      name: u.name,
+      total_ads_viewed: u.total_ads_viewed,
+      created_at: u.created_at
+    }));
+    res.json({
+      referralCount: user.referral_count,
+      referralCoinsEarned: user.referral_coins_earned,
+      referrals
+    });
+  });
+  app.post("/api/rewards/checkin", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const { today, yesterday } = getDhakaDateInfo();
+    if (user.last_checkin_date === today) {
+      res.status(400).json({ error: "\u0986\u099C\u0995\u09C7\u09B0 \u09A1\u09C7\u0987\u09B2\u09BF \u099A\u09C7\u0995-\u0987\u09A8 \u09AC\u09CB\u09A8\u09BE\u09B8 \u0987\u09A4\u09BF\u09AE\u09A7\u09CD\u09AF\u09C7 \u09A8\u09BF\u09DF\u09C7\u099B\u09C7\u09A8!" });
+      return;
+    }
+    const nextStreak = user.last_checkin_date === yesterday ? user.checkin_streak + 1 : 1;
+    const baseCheckin = Math.max(
+      1,
+      Number.parseInt(store.settings.daily_checkin_coins, 10) || 20
+    );
+    const streakBonus = Math.min(30, (nextStreak - 1) * 5);
+    const totalAwarded = baseCheckin + streakBonus;
+    user.last_checkin_date = today;
+    user.checkin_streak = nextStreak;
+    user.coins += totalAwarded;
+    const { month } = getDhakaDateInfo();
+    if (user.daily_ads_date !== today) {
+      user.daily_ads_date = today;
+      user.daily_ads_count = 0;
+      user.daily_coins_earned = 0;
+      user.daily_mission_claimed = false;
+    }
+    if (user.monthly_ads_month !== month) {
+      user.monthly_ads_month = month;
+      user.monthly_ads_count = 0;
+      user.monthly_coins_earned = 0;
+    }
+    user.daily_coins_earned += totalAwarded;
+    user.monthly_coins_earned += totalAwarded;
+    saveDatabase();
+    res.json({
+      coinsAwarded: totalAwarded,
+      streak: nextStreak,
+      user: sanitizeUser(user)
+    });
+  });
+  app.post("/api/rewards/claim-mission", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const { today, month } = getDhakaDateInfo();
+    const targetAds = Math.max(
+      1,
+      Number.parseInt(store.settings.daily_mission_target_ads, 10) || 20
+    );
+    const missionReward = Math.max(
+      1,
+      Number.parseInt(store.settings.daily_mission_reward_coins, 10) || 100
+    );
+    if (user.daily_ads_date !== today) {
+      res.status(400).json({ error: `\u09AE\u09BF\u09B6\u09A8 \u09AA\u09C2\u09B0\u09A3 \u0995\u09B0\u09A4\u09C7 \u0986\u099C \u0995\u09AE\u09AA\u0995\u09CD\u09B7\u09C7 ${targetAds}\u099F\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09C1\u09A8\u0964` });
+      return;
+    }
+    if (user.daily_mission_claimed) {
+      res.status(400).json({ error: "\u0986\u099C\u0995\u09C7\u09B0 \u09AE\u09BF\u09B6\u09A8 \u09B0\u09BF\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u0987\u09A4\u09BF\u09AE\u09A7\u09CD\u09AF\u09C7 \u09A6\u09BE\u09AC\u09BF \u0995\u09B0\u09C7\u099B\u09C7\u09A8!" });
+      return;
+    }
+    if (user.daily_ads_count < targetAds) {
+      res.status(400).json({
+        error: `\u0986\u09B0\u0993 ${targetAds - user.daily_ads_count}\u099F\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09B2\u09C7 \u09AE\u09BF\u09B6\u09A8 \u09B0\u09BF\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u09AA\u09BE\u09AC\u09C7\u09A8\u0964`
+      });
+      return;
+    }
+    user.daily_mission_claimed = true;
+    user.coins += missionReward;
+    user.daily_coins_earned += missionReward;
+    if (user.monthly_ads_month !== month) {
+      user.monthly_ads_month = month;
+      user.monthly_ads_count = 0;
+      user.monthly_coins_earned = 0;
+    }
+    user.monthly_coins_earned += missionReward;
+    saveDatabase();
+    res.json({
+      coinsAwarded: missionReward,
+      user: sanitizeUser(user)
+    });
+  });
+  app.get("/api/leaderboard", (_req, res) => {
+    const { today, month } = getDhakaDateInfo();
+    const daily = store.users.filter((u) => u.status === "active" && u.daily_ads_date === today && u.daily_coins_earned > 0).sort((a, b) => b.daily_coins_earned - a.daily_coins_earned || b.daily_ads_count - a.daily_ads_count).slice(0, 10).map((u, idx) => ({
+      rank: idx + 1,
+      uid: u.uid,
+      name: u.name,
+      ads_viewed: u.daily_ads_count,
+      coins_earned: u.daily_coins_earned
+    }));
+    const monthly = store.users.filter((u) => u.status === "active" && u.monthly_ads_month === month && u.monthly_coins_earned > 0).sort(
+      (a, b) => b.monthly_coins_earned - a.monthly_coins_earned || b.monthly_ads_count - a.monthly_ads_count
+    ).slice(0, 10).map((u, idx) => ({
+      rank: idx + 1,
+      uid: u.uid,
+      name: u.name,
+      ads_viewed: u.monthly_ads_count,
+      coins_earned: u.monthly_coins_earned
+    }));
+    res.json({ today, month, daily, monthly });
+  });
+  app.get("/api/my-links", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const links = store.ads.filter((ad) => ad.owner_id === user.id && !ad.is_admin_ad).sort((a, b) => b.created_at - a.created_at);
+    res.json({ links });
+  });
+  app.post("/api/my-links", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const userLinks = store.ads.filter((ad) => ad.owner_id === user.id && !ad.is_admin_ad);
+    if (userLinks.length >= 10) {
+      res.status(400).json({ error: "\u0986\u09AA\u09A8\u09BF \u09B8\u09B0\u09CD\u09AC\u09CB\u099A\u09CD\u099A \u09E7\u09E6\u099F\u09BF \u098F\u09A1\u09B8\u09CD\u099F\u09C7\u09B0\u09BE \u09B2\u09BF\u0982\u0995 \u0985\u09CD\u09AF\u09BE\u09A1 \u0995\u09B0\u09A4\u09C7 \u09AA\u09BE\u09B0\u09AC\u09C7\u09A8\u0964" });
+      return;
+    }
+    const { url, title, durationSeconds } = req.body;
+    if (typeof url !== "string") {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u098F\u09A1\u09B8\u09CD\u099F\u09C7\u09B0\u09BE \u09B2\u09BF\u0982\u0995 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    const parsedUrl = sanitizeHttpUrl(url);
+    if (!parsedUrl.valid) {
+      res.status(400).json({ error: "\u09B2\u09BF\u0982\u0995\u099F\u09BF \u0985\u09AC\u09B6\u09CD\u09AF\u0987 https:// \u0985\u09A5\u09AC\u09BE http:// \u09A6\u09BF\u09DF\u09C7 \u09B6\u09C1\u09B0\u09C1 \u09B9\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964" });
+      return;
+    }
+    const duration = Number(durationSeconds);
+    if (!VALID_DURATIONS.includes(duration)) {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u09B8\u09C7\u0995\u09C7\u09A8\u09CD\u09A1 \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09B0\u09C1\u09A8 (10, 15, 20, 30, 45, 60)\u0964" });
+      return;
+    }
+    const cleanTitle = typeof title === "string" && title.trim().length > 0 ? title.trim().slice(0, 80) : parsedUrl.domain;
+    store.counters.adId += 1;
+    const newAd = {
+      id: store.counters.adId,
+      owner_id: user.id,
+      owner_uid: user.uid,
+      code: user.uid,
+      title: cleanTitle,
+      url: parsedUrl.url,
+      domain: parsedUrl.domain,
+      duration_seconds: duration,
+      reward_coins: calculateRewardForDuration(duration),
+      is_admin_ad: false,
+      status: "active",
+      views_count: 0,
+      boost_expires_at: 0,
+      created_at: Date.now()
+    };
+    store.ads.push(newAd);
+    saveDatabase();
+    res.status(201).json({ link: newAd });
+  });
+  app.post("/api/my-links/:id/boost", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const adId = Number.parseInt(String(req.params.id), 10);
+    const ad = store.ads.find((a) => a.id === adId && a.owner_id === user.id && !a.is_admin_ad);
+    if (!ad) {
+      res.status(404).json({ error: "\u09B2\u09BF\u0982\u0995\u099F\u09BF \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    if (ad.status !== "active") {
+      res.status(400).json({ error: "\u09AC\u09C1\u09B8\u09CD\u099F \u0995\u09B0\u09A4\u09C7 \u09B9\u09B2\u09C7 \u09B2\u09BF\u0982\u0995\u099F\u09BF \u0986\u0997\u09C7 Active \u09A5\u09BE\u0995\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964" });
+      return;
+    }
+    const boostCost = Math.max(1, Number.parseInt(store.settings.boost_cost_coins, 10) || 50);
+    const boostHours = Math.max(1, Number.parseInt(store.settings.boost_duration_hours, 10) || 6);
+    if (user.coins < boostCost) {
+      res.status(400).json({
+        error: `\u098F\u09A1 \u09AC\u09C1\u09B8\u09CD\u099F \u0995\u09B0\u09A4\u09C7 ${boostCost} \u0995\u09DF\u09C7\u09A8 \u09AA\u09CD\u09B0\u09DF\u09CB\u099C\u09A8\u0964 \u0986\u09AA\u09A8\u09BE\u09B0 \u0986\u099B\u09C7 ${user.coins} \u0995\u09DF\u09C7\u09A8\u0964`
+      });
+      return;
+    }
+    user.coins -= boostCost;
+    const baseTime = Math.max(Date.now(), ad.boost_expires_at || 0);
+    ad.boost_expires_at = baseTime + boostHours * 60 * 60 * 1e3;
+    saveDatabase();
+    res.json({
+      link: ad,
+      user: sanitizeUser(user),
+      boostHours,
+      boostCost
+    });
+  });
+  app.patch("/api/my-links/:id", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const adId = Number.parseInt(String(req.params.id), 10);
+    const ad = store.ads.find((a) => a.id === adId && a.owner_id === user.id && !a.is_admin_ad);
+    if (!ad) {
+      res.status(404).json({ error: "\u09B2\u09BF\u0982\u0995\u099F\u09BF \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    const { status, durationSeconds, title } = req.body;
+    if (status === "active" || status === "paused") {
+      ad.status = status;
+    }
+    if (durationSeconds !== void 0) {
+      const dur = Number(durationSeconds);
+      if (VALID_DURATIONS.includes(dur)) {
+        ad.duration_seconds = dur;
+        ad.reward_coins = calculateRewardForDuration(dur);
+      }
+    }
+    if (typeof title === "string" && title.trim().length > 0) {
+      ad.title = title.trim().slice(0, 80);
+    }
+    saveDatabase();
+    res.json({ link: ad });
+  });
+  app.delete("/api/my-links/:id", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const adId = Number.parseInt(String(req.params.id), 10);
+    const idx = store.ads.findIndex((a) => a.id === adId && a.owner_id === user.id && !a.is_admin_ad);
+    if (idx === -1) {
+      res.status(404).json({ error: "\u09B2\u09BF\u0982\u0995\u099F\u09BF \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    store.ads.splice(idx, 1);
+    saveDatabase();
+    res.json({ ok: true });
+  });
+  app.get("/api/wallet", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const withdrawals = store.withdrawals.filter((w) => w.user_id === user.id).sort((a, b) => b.created_at - a.created_at);
+    const payments = store.payments.filter((p) => p.user_id === user.id).sort((a, b) => b.created_at - a.created_at);
+    res.json({ withdrawals, payments });
+  });
+  app.post("/api/wallet/withdraw", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const { gateway, accountNumber, coinsAmount } = req.body;
+    if (gateway !== "bkash" && gateway !== "nagad") {
+      res.status(400).json({ error: "\u09AA\u09C7\u09AE\u09C7\u09A8\u09CD\u099F \u0997\u09C7\u099F\u0993\u09DF\u09C7 \u09B9\u09BF\u09B8\u09C7\u09AC\u09C7 \u09AC\u09BF\u0995\u09BE\u09B6 \u09AC\u09BE \u09A8\u0997\u09A6 \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09B0\u09C1\u09A8\u0964" });
+      return;
+    }
+    if (typeof accountNumber !== "string" || !BD_PHONE_REGEX.test(accountNumber.trim())) {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u09E7\u09E7 \u09A1\u09BF\u099C\u09BF\u099F\u09C7\u09B0 \u09AC\u09BF\u0995\u09BE\u09B6/\u09A8\u0997\u09A6 \u09AE\u09CB\u09AC\u09BE\u0987\u09B2 \u09A8\u09AE\u09CD\u09AC\u09B0 \u09A6\u09BF\u09A8 (01XXXXXXXXX)\u0964" });
+      return;
+    }
+    const coins = Math.floor(Number(coinsAmount));
+    const minWithdraw = Math.max(
+      10,
+      Number.parseInt(store.settings.min_withdraw_coins, 10) || 500
+    );
+    const coinsPer10Bdt = Math.max(
+      1,
+      Number.parseInt(store.settings.coins_per_10_bdt, 10) || 100
+    );
+    if (!Number.isFinite(coins) || coins < minWithdraw) {
+      res.status(400).json({ error: `\u09B8\u09B0\u09CD\u09AC\u09A8\u09BF\u09AE\u09CD\u09A8 ${minWithdraw} \u0995\u09DF\u09C7\u09A8 \u0989\u0987\u09A5\u09A1\u09CD\u09B0 \u0995\u09B0\u09BE \u09AF\u09BE\u09AC\u09C7\u0964` });
+      return;
+    }
+    if (coins > user.coins) {
+      res.status(400).json({ error: "\u0986\u09AA\u09A8\u09BE\u09B0 \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F\u09C7 \u09AA\u09B0\u09CD\u09AF\u09BE\u09AA\u09CD\u09A4 \u0995\u09DF\u09C7\u09A8 \u09A8\u09C7\u0987\u0964" });
+      return;
+    }
+    const vipInfo = getUserVipInfo(user);
+    const grossBdt = Number((coins / coinsPer10Bdt * 10).toFixed(2));
+    const feePct = vipInfo.withdrawFeePercent;
+    const feeBdt = grossBdt * feePct / 100;
+    const bdtAmount = Number(Math.max(0, grossBdt - feeBdt).toFixed(2));
+    user.coins -= coins;
+    store.counters.withdrawalId += 1;
+    const validGateway = gateway;
+    const withdrawal = {
+      id: store.counters.withdrawalId,
+      user_id: user.id,
+      user_uid: user.uid,
+      user_name: user.name,
+      gateway: validGateway,
+      account_number: accountNumber.trim(),
+      coins_amount: coins,
+      gross_bdt_amount: grossBdt,
+      fee_percent: feePct,
+      bdt_amount: bdtAmount,
+      status: "pending",
+      admin_note: "",
+      created_at: Date.now(),
+      processed_at: null
+    };
+    store.withdrawals.push(withdrawal);
+    saveDatabase();
+    res.status(201).json({ withdrawal, user: sanitizeUser(user) });
+  });
+  app.post("/api/wallet/payment", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const { type, planDays, bdtAmount, gateway, senderNumber, trxId } = req.body;
+    if (type !== "recharge" && type !== "subscription") {
+      res.status(400).json({ error: "\u09AA\u09C7\u09AE\u09C7\u09A8\u09CD\u099F\u09C7\u09B0 \u09A7\u09B0\u09A8 \u09B8\u09A0\u09BF\u0995 \u09A8\u09DF\u0964" });
+      return;
+    }
+    if (gateway !== "bkash" && gateway !== "nagad") {
+      res.status(400).json({ error: "\u09AC\u09BF\u0995\u09BE\u09B6 \u09AC\u09BE \u09A8\u0997\u09A6 \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09B0\u09C1\u09A8\u0964" });
+      return;
+    }
+    if (typeof senderNumber !== "string" || !BD_PHONE_REGEX.test(senderNumber.trim())) {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u09AA\u09CD\u09B0\u09C7\u09B0\u0995 \u09AE\u09CB\u09AC\u09BE\u0987\u09B2 \u09A8\u09AE\u09CD\u09AC\u09B0 \u09A6\u09BF\u09A8 (01XXXXXXXXX)\u0964" });
+      return;
+    }
+    if (typeof trxId !== "string" || trxId.trim().length < 4 || trxId.trim().length > 40) {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 Transaction ID (TrxID) \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    const cleanTrx = trxId.trim().toUpperCase();
+    if (store.payments.some((p) => p.trx_id === cleanTrx && p.status !== "rejected")) {
+      res.status(409).json({ error: "\u098F\u0987 Transaction ID \u0987\u09A4\u09BF\u09AE\u09A7\u09CD\u09AF\u09C7 \u09AC\u09CD\u09AF\u09AC\u09B9\u09BE\u09B0 \u0995\u09B0\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    let finalBdt = Number(bdtAmount);
+    let finalPlanDays = 0;
+    let finalCoins = 0;
+    if (type === "subscription") {
+      if (store.settings.auto_play_enabled !== "true") {
+        res.status(403).json({ error: "\u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AC\u09A8\u09CD\u09A7 \u0986\u099B\u09C7\u0964" });
+        return;
+      }
+      const days = Number(planDays);
+      const matchedPlan = getConfiguredPlans().find((p) => p.days === days);
+      if (!matchedPlan) {
+        res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u09AA\u09CD\u09B2\u09CD\u09AF\u09BE\u09A8 \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09B0\u09C1\u09A8\u0964" });
+        return;
+      }
+      finalBdt = matchedPlan.bdt;
+      finalPlanDays = matchedPlan.days;
+    } else {
+      if (!Number.isFinite(finalBdt) || finalBdt < 10 || finalBdt > 5e4) {
+        res.status(400).json({ error: "\u09B8\u09B0\u09CD\u09AC\u09A8\u09BF\u09AE\u09CD\u09A8 \u09E7\u09E6 \u099F\u09BE\u0995\u09BE \u09A5\u09C7\u0995\u09C7 \u09B0\u09BF\u099A\u09BE\u09B0\u09CD\u099C \u0995\u09B0\u09BE \u09AF\u09BE\u09AC\u09C7\u0964" });
+        return;
+      }
+      const coinsPer10Bdt = Math.max(
+        1,
+        Number.parseInt(store.settings.coins_per_10_bdt, 10) || 100
+      );
+      finalCoins = Math.round(finalBdt / 10 * coinsPer10Bdt);
+    }
+    store.counters.paymentId += 1;
+    const validType = type;
+    const validGateway = gateway;
+    const payment = {
+      id: store.counters.paymentId,
+      user_id: user.id,
+      user_uid: user.uid,
+      user_name: user.name,
+      type: validType,
+      plan_days: finalPlanDays,
+      coins_amount: finalCoins,
+      bdt_amount: finalBdt,
+      gateway: validGateway,
+      sender_number: senderNumber.trim(),
+      trx_id: cleanTrx,
+      status: "pending",
+      admin_note: "",
+      created_at: Date.now(),
+      processed_at: null
+    };
+    store.payments.push(payment);
+    saveDatabase();
+    res.status(201).json({ payment });
+  });
+  app.post("/api/wallet/subscribe-with-coins", requireAuth, (req, res) => {
+    const user = req.authUser;
+    if (store.settings.auto_play_enabled !== "true") {
+      res.status(403).json({ error: "\u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AC\u09A8\u09CD\u09A7 \u0986\u099B\u09C7\u0964" });
+      return;
+    }
+    if (store.settings.allow_coin_subscription !== "true") {
+      res.status(403).json({ error: "\u0995\u09DF\u09C7\u09A8 \u09A6\u09BF\u09DF\u09C7 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AC\u09A8\u09CD\u09A7 \u0986\u099B\u09C7\u0964" });
+      return;
+    }
+    const { planDays } = req.body;
+    const days = Number(planDays);
+    const matchedPlan = getConfiguredPlans().find((p) => p.days === days);
+    if (!matchedPlan) {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u09AA\u09CD\u09B2\u09CD\u09AF\u09BE\u09A8 \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09B0\u09C1\u09A8\u0964" });
+      return;
+    }
+    const planBdt = matchedPlan.bdt;
+    const coinsPer10Bdt = Math.max(
+      1,
+      Number.parseInt(store.settings.coins_per_10_bdt, 10) || 100
+    );
+    const requiredCoins = Math.round(planBdt / 10 * coinsPer10Bdt);
+    if (user.coins < requiredCoins) {
+      res.status(400).json({ error: `\u098F\u0987 \u09AA\u09CD\u09B2\u09CD\u09AF\u09BE\u09A8\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF ${requiredCoins} \u0995\u09DF\u09C7\u09A8 \u09AA\u09CD\u09B0\u09DF\u09CB\u099C\u09A8\u0964` });
+      return;
+    }
+    user.coins -= requiredCoins;
+    const baseTime = Math.max(Date.now(), user.auto_play_expires_at || 0);
+    user.auto_play_expires_at = baseTime + days * 24 * 60 * 60 * 1e3;
+    saveDatabase();
+    res.json({ user: sanitizeUser(user) });
+  });
+  app.post("/api/redeem", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const { code } = req.body;
+    if (typeof code !== "string") {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u09B0\u09BF\u09A1\u09BF\u09AE \u0995\u09CB\u09A1 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    const cleanCode = code.trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{2,24}$/.test(cleanCode)) {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u09B0\u09BF\u09A1\u09BF\u09AE \u0995\u09CB\u09A1 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    const redeem = store.redeem_codes.find((r) => r.code === cleanCode);
+    if (!redeem || redeem.status !== "active") {
+      res.status(404).json({ error: "\u09B0\u09BF\u09A1\u09BF\u09AE \u0995\u09CB\u09A1\u099F\u09BF \u09B8\u09A0\u09BF\u0995 \u09A8\u09DF \u0985\u09A5\u09AC\u09BE \u09AC\u09A8\u09CD\u09A7 \u09B0\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    const now = Date.now();
+    if (redeem.expires_at > 0 && now > redeem.expires_at) {
+      res.status(400).json({ error: "\u098F\u0987 \u09B0\u09BF\u09A1\u09BF\u09AE \u0995\u09CB\u09A1\u09C7\u09B0 \u09AE\u09C7\u09DF\u09BE\u09A6 \u09B6\u09C7\u09B7 \u09B9\u09DF\u09C7 \u0997\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    if (redeem.used_user_ids.includes(user.id)) {
+      res.status(400).json({ error: "\u0986\u09AA\u09A8\u09BF \u0987\u09A4\u09BF\u09AE\u09A7\u09CD\u09AF\u09C7 \u098F\u0987 \u09B0\u09BF\u09A1\u09BF\u09AE \u0995\u09CB\u09A1\u099F\u09BF \u09AC\u09CD\u09AF\u09AC\u09B9\u09BE\u09B0 \u0995\u09B0\u09C7\u099B\u09C7\u09A8\u0964" });
+      return;
+    }
+    if (redeem.used_user_ids.length >= redeem.max_uses) {
+      res.status(400).json({ error: "\u098F\u0987 \u09B0\u09BF\u09A1\u09BF\u09AE \u0995\u09CB\u09A1\u099F\u09BF\u09B0 \u09AC\u09CD\u09AF\u09AC\u09B9\u09BE\u09B0 \u09B2\u09BF\u09AE\u09BF\u099F \u09B6\u09C7\u09B7 \u09B9\u09DF\u09C7 \u0997\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    redeem.used_user_ids.push(user.id);
+    user.coins += redeem.coins_reward;
+    saveDatabase();
+    res.json({
+      code: redeem.code,
+      coinsAwarded: redeem.coins_reward,
+      user: sanitizeUser(user)
+    });
+  });
+  app.get("/api/admin/overview", requireAdmin, (_req, res) => {
+    const users = store.users.map((u) => ({
+      ...sanitizeUser(u),
+      links_count: store.ads.filter((a) => a.owner_id === u.id && !a.is_admin_ad).length
+    })).sort((a, b) => b.created_at - a.created_at);
+    const ads = [...store.ads].sort((a, b) => b.created_at - a.created_at);
+    const withdrawals = [...store.withdrawals].sort((a, b) => b.created_at - a.created_at);
+    const payments = [...store.payments].sort((a, b) => b.created_at - a.created_at);
+    const redeemCodes = [...store.redeem_codes].sort((a, b) => b.created_at - a.created_at);
+    res.json({
+      users,
+      ads,
+      withdrawals,
+      payments,
+      redeemCodes,
+      settings: store.settings
+    });
+  });
+  app.post("/api/admin/redeem-codes", requireAdmin, (req, res) => {
+    const { code, coinsReward, maxUses, expireDays } = req.body;
+    let finalCode = "";
+    if (typeof code === "string" && code.trim().length > 0) {
+      const normalized = code.trim().toUpperCase();
+      if (!/^[A-Z0-9_-]{2,24}$/.test(normalized)) {
+        res.status(400).json({
+          error: "\u0995\u09CB\u09A1 \u09E8 \u09A5\u09C7\u0995\u09C7 \u09E8\u09EA \u0985\u0995\u09CD\u09B7\u09B0\u09C7\u09B0 (\u0987\u0982\u09B0\u09C7\u099C\u09BF \u0985\u0995\u09CD\u09B7\u09B0, \u09B8\u0982\u0996\u09CD\u09AF\u09BE, - \u09AC\u09BE _) \u09B9\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964"
+        });
+        return;
+      }
+      finalCode = normalized;
+    } else {
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const candidate = `GIFT${generateShortCode(4)}`;
+        if (!store.redeem_codes.some((r) => r.code === candidate)) {
+          finalCode = candidate;
+          break;
+        }
+      }
+    }
+    if (!finalCode || store.redeem_codes.some((r) => r.code === finalCode)) {
+      res.status(409).json({ error: "\u098F\u0987 \u09B0\u09BF\u09A1\u09BF\u09AE \u0995\u09CB\u09A1\u099F\u09BF \u0987\u09A4\u09BF\u09AE\u09A7\u09CD\u09AF\u09C7 \u0986\u099B\u09C7\u0964 \u0985\u09A8\u09CD\u09AF \u0995\u09CB\u09A1 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    const coins = Math.floor(Number(coinsReward));
+    if (!Number.isFinite(coins) || coins < 1 || coins > 1e5) {
+      res.status(400).json({ error: "\u0995\u09DF\u09C7\u09A8 \u09E7 \u09A5\u09C7\u0995\u09C7 \u09E7,\u09E6\u09E6,\u09E6\u09E6\u09E6 \u098F\u09B0 \u09AE\u09A7\u09CD\u09AF\u09C7 \u09B9\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964" });
+      return;
+    }
+    const max = Math.floor(Number(maxUses));
+    if (!Number.isFinite(max) || max < 1 || max > 1e5) {
+      res.status(400).json({ error: "\u09B8\u09B0\u09CD\u09AC\u09CB\u099A\u09CD\u099A \u09AC\u09CD\u09AF\u09AC\u09B9\u09BE\u09B0\u0995\u09BE\u09B0\u09C0 \u09B8\u0982\u0996\u09CD\u09AF\u09BE \u0995\u09AE\u09AA\u0995\u09CD\u09B7\u09C7 \u09E7 \u09B9\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964" });
+      return;
+    }
+    const days = Number(expireDays);
+    const expiresAt = Number.isFinite(days) && days > 0 ? Date.now() + Math.min(3650, days) * 24 * 60 * 60 * 1e3 : 0;
+    store.counters.redeemCodeId += 1;
+    const item = {
+      id: store.counters.redeemCodeId,
+      code: finalCode,
+      coins_reward: coins,
+      max_uses: max,
+      used_user_ids: [],
+      status: "active",
+      created_at: Date.now(),
+      expires_at: expiresAt
+    };
+    store.redeem_codes.push(item);
+    saveDatabase();
+    res.status(201).json({ redeemCode: item });
+  });
+  app.patch("/api/admin/redeem-codes/:id", requireAdmin, (req, res) => {
+    const id = Number.parseInt(String(req.params.id), 10);
+    const item = store.redeem_codes.find((r) => r.id === id);
+    if (!item) {
+      res.status(404).json({ error: "\u09B0\u09BF\u09A1\u09BF\u09AE \u0995\u09CB\u09A1 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    const { status, maxUses, coinsReward } = req.body;
+    if (status === "active" || status === "paused") {
+      item.status = status;
+    }
+    if (typeof maxUses === "number" && Number.isFinite(maxUses) && maxUses >= 1) {
+      item.max_uses = Math.min(1e5, Math.floor(maxUses));
+    }
+    if (typeof coinsReward === "number" && Number.isFinite(coinsReward) && coinsReward >= 1) {
+      item.coins_reward = Math.min(1e5, Math.floor(coinsReward));
+    }
+    saveDatabase();
+    res.json({ redeemCode: item });
+  });
+  app.delete("/api/admin/redeem-codes/:id", requireAdmin, (req, res) => {
+    const id = Number.parseInt(String(req.params.id), 10);
+    const idx = store.redeem_codes.findIndex((r) => r.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: "\u09B0\u09BF\u09A1\u09BF\u09AE \u0995\u09CB\u09A1 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    store.redeem_codes.splice(idx, 1);
+    saveDatabase();
+    res.json({ ok: true });
+  });
+  app.post("/api/admin/ads", requireAdmin, (req, res) => {
+    const admin = req.authUser;
+    const { title, url, durationSeconds, rewardCoins, code } = req.body;
+    if (typeof url !== "string") {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u098F\u09A1 \u09B2\u09BF\u0982\u0995 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    const parsed = sanitizeHttpUrl(url);
+    if (!parsed.valid) {
+      res.status(400).json({ error: "\u09B2\u09BF\u0982\u0995 \u0985\u09AC\u09B6\u09CD\u09AF\u0987 http:// \u09AC\u09BE https:// \u09B9\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964" });
+      return;
+    }
+    const duration = Math.max(5, Math.min(300, Math.floor(Number(durationSeconds) || 15)));
+    const reward = Math.max(1, Math.min(1e4, Math.floor(Number(rewardCoins) || duration)));
+    const cleanTitle = typeof title === "string" && title.trim().length > 0 ? title.trim().slice(0, 80) : parsed.domain;
+    const cleanCode = typeof code === "string" && /^[A-Za-z0-9]{2,8}$/.test(code.trim()) ? code.trim().toUpperCase() : generateShortCode(4);
+    store.counters.adId += 1;
+    const newAd = {
+      id: store.counters.adId,
+      owner_id: admin.id,
+      owner_uid: "ADMN",
+      code: cleanCode,
+      title: cleanTitle,
+      url: parsed.url,
+      domain: parsed.domain,
+      duration_seconds: duration,
+      reward_coins: reward,
+      is_admin_ad: true,
+      status: "active",
+      views_count: 0,
+      boost_expires_at: 0,
+      created_at: Date.now()
+    };
+    store.ads.push(newAd);
+    saveDatabase();
+    res.status(201).json({ ad: newAd });
+  });
+  app.patch("/api/admin/ads/:id", requireAdmin, (req, res) => {
+    const adId = Number.parseInt(String(req.params.id), 10);
+    const ad = store.ads.find((a) => a.id === adId);
+    if (!ad) {
+      res.status(404).json({ error: "\u098F\u09A1 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    const { status, durationSeconds, rewardCoins, title, boostHours, clearBoost } = req.body;
+    if (status === "active" || status === "paused") {
+      ad.status = status;
+    }
+    if (durationSeconds !== void 0) {
+      const dur = Math.max(5, Math.min(300, Math.floor(Number(durationSeconds) || ad.duration_seconds)));
+      ad.duration_seconds = dur;
+    }
+    if (rewardCoins !== void 0) {
+      ad.reward_coins = Math.max(1, Math.min(1e4, Math.floor(Number(rewardCoins) || ad.reward_coins)));
+    }
+    if (typeof title === "string" && title.trim().length > 0) {
+      ad.title = title.trim().slice(0, 80);
+    }
+    if (clearBoost === true) {
+      ad.boost_expires_at = 0;
+    } else if (typeof boostHours === "number" && Number.isFinite(boostHours) && boostHours > 0) {
+      const base = Math.max(Date.now(), ad.boost_expires_at || 0);
+      ad.boost_expires_at = base + Math.min(720, boostHours) * 60 * 60 * 1e3;
+    }
+    saveDatabase();
+    res.json({ ad });
+  });
+  app.delete("/api/admin/ads/:id", requireAdmin, (req, res) => {
+    const adId = Number.parseInt(String(req.params.id), 10);
+    const idx = store.ads.findIndex((a) => a.id === adId);
+    if (idx === -1) {
+      res.status(404).json({ error: "\u098F\u09A1 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    store.ads.splice(idx, 1);
+    saveDatabase();
+    res.json({ ok: true });
+  });
+  app.patch("/api/admin/users/:id", requireAdmin, (req, res) => {
+    const targetId = Number.parseInt(String(req.params.id), 10);
+    const target = store.users.find((u) => u.id === targetId);
+    if (!target) {
+      res.status(404).json({ error: "\u0987\u0989\u099C\u09BE\u09B0 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    const { coinsDelta, setCoins, addAutoPlayDays, clearAutoPlay, status, role } = req.body;
+    if (typeof coinsDelta === "number" && Number.isFinite(coinsDelta)) {
+      target.coins = Math.max(0, Math.round(target.coins + coinsDelta));
+    }
+    if (typeof setCoins === "number" && Number.isFinite(setCoins)) {
+      target.coins = Math.max(0, Math.round(setCoins));
+    }
+    if (typeof addAutoPlayDays === "number" && Number.isFinite(addAutoPlayDays) && addAutoPlayDays > 0) {
+      const base = Math.max(Date.now(), target.auto_play_expires_at || 0);
+      target.auto_play_expires_at = base + Math.round(addAutoPlayDays) * 24 * 60 * 60 * 1e3;
+    }
+    if (clearAutoPlay === true) {
+      target.auto_play_expires_at = 0;
+    }
+    if (status === "active" || status === "banned") {
+      if (target.id === req.authUser.id && status === "banned") {
+        res.status(400).json({ error: "\u09A8\u09BF\u099C\u09C7\u09B0 \u098F\u09A1\u09AE\u09BF\u09A8 \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F \u09AC\u09CD\u09AF\u09BE\u09A8 \u0995\u09B0\u09BE \u09AF\u09BE\u09AC\u09C7 \u09A8\u09BE\u0964" });
+        return;
+      }
+      target.status = status;
+    }
+    if (role === "user" || role === "admin") {
+      if (target.id === req.authUser.id && role === "user") {
+        res.status(400).json({ error: "\u09A8\u09BF\u099C\u09C7\u09B0 \u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8 \u09B0\u09CB\u09B2 \u09B0\u09BF\u09AE\u09C1\u09AD \u0995\u09B0\u09BE \u09AF\u09BE\u09AC\u09C7 \u09A8\u09BE\u0964" });
+        return;
+      }
+      target.role = role;
+    }
+    saveDatabase();
+    res.json({ user: sanitizeUser(target) });
+  });
+  app.post("/api/admin/withdrawals/:id/process", requireAdmin, (req, res) => {
+    const id = Number.parseInt(String(req.params.id), 10);
+    const withdrawal = store.withdrawals.find((w) => w.id === id);
+    if (!withdrawal) {
+      res.status(404).json({ error: "\u0989\u0987\u09A5\u09A1\u09CD\u09B0 \u09B0\u09BF\u0995\u09C1\u09DF\u09C7\u09B8\u09CD\u099F \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    if (withdrawal.status !== "pending") {
+      res.status(400).json({ error: "\u098F\u0987 \u09B0\u09BF\u0995\u09C1\u09DF\u09C7\u09B8\u09CD\u099F \u0987\u09A4\u09BF\u09AE\u09A7\u09CD\u09AF\u09C7 \u09AA\u09CD\u09B0\u09B8\u09C7\u09B8 \u0995\u09B0\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    const { action, adminNote } = req.body;
+    if (action !== "approve" && action !== "reject") {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u0985\u09CD\u09AF\u09BE\u0995\u09B6\u09A8 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    withdrawal.status = action === "approve" ? "approved" : "rejected";
+    withdrawal.admin_note = typeof adminNote === "string" ? adminNote.trim().slice(0, 160) : "";
+    withdrawal.processed_at = Date.now();
+    if (action === "reject") {
+      const user = store.users.find((u) => u.id === withdrawal.user_id);
+      if (user) {
+        user.coins += withdrawal.coins_amount;
+      }
+    }
+    saveDatabase();
+    res.json({ withdrawal });
+  });
+  app.post("/api/admin/payments/:id/process", requireAdmin, (req, res) => {
+    const id = Number.parseInt(String(req.params.id), 10);
+    const payment = store.payments.find((p) => p.id === id);
+    if (!payment) {
+      res.status(404).json({ error: "\u09AA\u09C7\u09AE\u09C7\u09A8\u09CD\u099F \u09B0\u09BF\u0995\u09C1\u09DF\u09C7\u09B8\u09CD\u099F \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
+      return;
+    }
+    if (payment.status !== "pending") {
+      res.status(400).json({ error: "\u098F\u0987 \u09AA\u09C7\u09AE\u09C7\u09A8\u09CD\u099F \u0987\u09A4\u09BF\u09AE\u09A7\u09CD\u09AF\u09C7 \u09AA\u09CD\u09B0\u09B8\u09C7\u09B8 \u0995\u09B0\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    const { action, adminNote } = req.body;
+    if (action !== "approve" && action !== "reject") {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u0985\u09CD\u09AF\u09BE\u0995\u09B6\u09A8 \u09A6\u09BF\u09A8\u0964" });
+      return;
+    }
+    payment.status = action === "approve" ? "approved" : "rejected";
+    payment.admin_note = typeof adminNote === "string" ? adminNote.trim().slice(0, 160) : "";
+    payment.processed_at = Date.now();
+    if (action === "approve") {
+      const user = store.users.find((u) => u.id === payment.user_id);
+      if (user) {
+        if (payment.type === "recharge") {
+          user.coins += payment.coins_amount;
+        } else if (payment.type === "subscription") {
+          const base = Math.max(Date.now(), user.auto_play_expires_at || 0);
+          user.auto_play_expires_at = base + payment.plan_days * 24 * 60 * 60 * 1e3;
+        }
+      }
+    }
+    saveDatabase();
+    res.json({ payment });
+  });
+  app.post("/api/admin/change-password", requireAdmin, (req, res) => {
+    const admin = req.authUser;
+    const { currentPassword, newPassword, newEmail } = req.body;
+    if (typeof currentPassword !== "string" || !verifyPassword(currentPassword, admin.password_hash)) {
+      res.status(401).json({ error: "\u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8 \u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u09B8\u09A0\u09BF\u0995 \u09A8\u09DF\u0964" });
+      return;
+    }
+    if (typeof newPassword !== "string" || newPassword.length < 6 || newPassword.length > 100) {
+      res.status(400).json({ error: "\u09A8\u09A4\u09C1\u09A8 \u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u0995\u09AE\u09AA\u0995\u09CD\u09B7\u09C7 \u09EC \u0985\u0995\u09CD\u09B7\u09B0\u09C7\u09B0 \u09B9\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964" });
+      return;
+    }
+    if (typeof newEmail === "string" && newEmail.trim().length > 0) {
+      const cleanEmail = newEmail.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 120) {
+        res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u0987\u09AE\u09C7\u0987\u09B2 \u0985\u09CD\u09AF\u09BE\u09A1\u09CD\u09B0\u09C7\u09B8 \u09A6\u09BF\u09A8\u0964" });
+        return;
+      }
+      const conflict = store.users.find((u) => u.email === cleanEmail && u.id !== admin.id);
+      if (conflict) {
+        res.status(409).json({ error: "\u098F\u0987 \u0987\u09AE\u09C7\u0987\u09B2 \u0985\u09A8\u09CD\u09AF \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F\u09C7 \u09AC\u09CD\u09AF\u09AC\u09B9\u09C3\u09A4 \u09B9\u099A\u09CD\u099B\u09C7\u0964" });
+        return;
+      }
+      admin.email = cleanEmail;
+    }
+    admin.password_hash = hashPassword(newPassword);
+    saveDatabase();
+    res.json({ user: sanitizeUser(admin) });
+  });
+  app.put("/api/admin/settings", requireAdmin, (req, res) => {
+    const incoming = req.body;
+    const allowedKeys = [
+      "bkash_number",
+      "nagad_number",
+      "coins_per_10_bdt",
+      "min_withdraw_coins",
+      "owner_view_cost_coins",
+      "welcome_bonus_coins",
+      "require_min_5_links",
+      "auto_play_enabled",
+      "plan_1_days",
+      "plan_2_days",
+      "plan_3_days",
+      "plan_7d_bdt",
+      "plan_15d_bdt",
+      "plan_30d_bdt",
+      "allow_coin_subscription",
+      "referral_signup_bonus_coins",
+      "referral_commission_percent",
+      "daily_checkin_coins",
+      "daily_mission_target_ads",
+      "daily_mission_reward_coins",
+      "hourly_max_clicks",
+      "ad_cooldown_minutes",
+      "require_ad_click",
+      "reward_10s_coins",
+      "reward_15s_coins",
+      "reward_20s_coins",
+      "reward_30s_coins",
+      "reward_45s_coins",
+      "reward_60s_coins",
+      "cost_10s_coins",
+      "cost_15s_coins",
+      "cost_20s_coins",
+      "cost_30s_coins",
+      "cost_45s_coins",
+      "cost_60s_coins",
+      "boost_cost_coins",
+      "boost_duration_hours",
+      "vip_bronze_fee_pct",
+      "vip_silver_ads",
+      "vip_silver_refs",
+      "vip_silver_bonus_pct",
+      "vip_silver_fee_pct",
+      "vip_gold_ads",
+      "vip_gold_refs",
+      "vip_gold_bonus_pct",
+      "vip_gold_fee_pct"
+    ];
+    for (const key of allowedKeys) {
+      if (typeof incoming[key] === "string") {
+        store.settings[key] = incoming[key].trim().slice(0, 80);
+      }
+    }
+    saveDatabase();
+    res.json({ settings: store.settings });
+  });
+  const distPath = path2.resolve(process.cwd(), "dist");
+  const isProd = process.env.NODE_ENV === "production" || fs2.existsSync(distPath) && process.env.VITE_DEV !== "true" && process.argv[1]?.endsWith("server.ts") === false;
+  if (!isProd && process.env.NODE_ENV !== "production") {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: "spa"
+    });
+    app.use(vite.middlewares);
+  } else {
+    app.use(express.static(distPath));
+    app.get("*", (_req, res) => {
+      res.sendFile(path2.join(distPath, "index.html"));
+    });
+  }
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`AdMint server running on http://0.0.0.0:${PORT}`);
+  });
+}
+startServer().catch((err) => {
+  console.error("Failed to start server:", err);
+  process.exit(1);
+});

@@ -1,0 +1,293 @@
+import type {
+  AppSettings,
+  HourlyClickStats,
+  LeaderboardEntry,
+  PaymentItem,
+  PublicAd,
+  RedeemCodeItem,
+  ReferralMember,
+  UserLink,
+  UserProfile,
+  WithdrawalItem,
+} from './types';
+
+let memoryAuthToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  memoryAuthToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return memoryAuthToken;
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((options.headers as Record<string, string>) || {}),
+  };
+
+  if (memoryAuthToken) {
+    headers['Authorization'] = `Bearer ${memoryAuthToken}`;
+  }
+
+  const res = await fetch(path, {
+    ...options,
+    headers,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+export const api = {
+  getPublicSettings: () => request<{ settings: AppSettings }>('/api/public/settings'),
+
+  register: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    referralCode?: string;
+  }) =>
+    request<{ token: string; user: UserProfile }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  login: (payload: { email: string; password: string }) =>
+    request<{ token: string; user: UserProfile }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getMe: () => request<{ user: UserProfile }>('/api/auth/me'),
+
+  getAds: () => request<{ ads: PublicAd[]; hourlyStats: HourlyClickStats }>('/api/ads'),
+
+  startAdView: (adId: number) =>
+    request<{
+      sessionId: string;
+      durationSeconds: number;
+      rewardCoins: number;
+      url: string;
+      requireAdClick: boolean;
+    }>(`/api/ads/${adId}/start-view`, { method: 'POST' }),
+
+  markAdClicked: (adId: number, sessionId: string) =>
+    request<{ ok: boolean }>(`/api/ads/${adId}/mark-clicked`, {
+      method: 'POST',
+      body: JSON.stringify({ sessionId }),
+    }),
+
+  completeAdView: (
+    adId: number,
+    payload: { sessionId: string; adClicked?: boolean; isAutoPlay?: boolean }
+  ) =>
+    request<{ coinsEarned: number; user: UserProfile; hourlyStats: HourlyClickStats }>(
+      `/api/ads/${adId}/complete-view`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  getMyLinks: () => request<{ links: UserLink[] }>('/api/my-links'),
+
+  addMyLink: (payload: { url: string; title: string; durationSeconds: number }) =>
+    request<{ link: UserLink }>('/api/my-links', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateMyLink: (
+    id: number,
+    payload: { status?: 'active' | 'paused'; durationSeconds?: number; title?: string }
+  ) =>
+    request<{ link: UserLink }>(`/api/my-links/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  boostMyLink: (id: number) =>
+    request<{ link: UserLink; user: UserProfile; boostHours: number; boostCost: number }>(
+      `/api/my-links/${id}/boost`,
+      { method: 'POST' }
+    ),
+
+  deleteMyLink: (id: number) =>
+    request<{ ok: boolean }>(`/api/my-links/${id}`, { method: 'DELETE' }),
+
+  getWallet: () =>
+    request<{ withdrawals: WithdrawalItem[]; payments: PaymentItem[] }>('/api/wallet'),
+
+  requestWithdraw: (payload: {
+    gateway: 'bkash' | 'nagad';
+    accountNumber: string;
+    coinsAmount: number;
+  }) =>
+    request<{ withdrawal: WithdrawalItem; user: UserProfile }>('/api/wallet/withdraw', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  submitPayment: (payload: {
+    type: 'recharge' | 'subscription';
+    planDays?: number;
+    bdtAmount: number;
+    gateway: 'bkash' | 'nagad';
+    senderNumber: string;
+    trxId: string;
+  }) =>
+    request<{ payment: PaymentItem }>('/api/wallet/payment', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  subscribeWithCoins: (planDays: number) =>
+    request<{ user: UserProfile }>('/api/wallet/subscribe-with-coins', {
+      method: 'POST',
+      body: JSON.stringify({ planDays }),
+    }),
+
+  getAdminOverview: () =>
+    request<{
+      users: UserProfile[];
+      ads: UserLink[];
+      withdrawals: WithdrawalItem[];
+      payments: PaymentItem[];
+      redeemCodes: RedeemCodeItem[];
+      settings: AppSettings;
+    }>('/api/admin/overview'),
+
+  redeemCode: (code: string) =>
+    request<{ code: string; coinsAwarded: number; user: UserProfile }>('/api/redeem', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+
+  createAdminRedeemCode: (payload: {
+    code?: string;
+    coinsReward: number;
+    maxUses: number;
+    expireDays?: number;
+  }) =>
+    request<{ redeemCode: RedeemCodeItem }>('/api/admin/redeem-codes', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateAdminRedeemCode: (
+    id: number,
+    payload: { status?: 'active' | 'paused'; maxUses?: number; coinsReward?: number }
+  ) =>
+    request<{ redeemCode: RedeemCodeItem }>(`/api/admin/redeem-codes/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteAdminRedeemCode: (id: number) =>
+    request<{ ok: boolean }>(`/api/admin/redeem-codes/${id}`, { method: 'DELETE' }),
+
+  createAdminAd: (payload: {
+    title: string;
+    url: string;
+    durationSeconds: number;
+    rewardCoins: number;
+    code?: string;
+  }) =>
+    request<{ ad: UserLink }>('/api/admin/ads', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateAdminAd: (
+    id: number,
+    payload: {
+      status?: 'active' | 'paused';
+      durationSeconds?: number;
+      rewardCoins?: number;
+      title?: string;
+      boostHours?: number;
+      clearBoost?: boolean;
+    }
+  ) =>
+    request<{ ad: UserLink }>(`/api/admin/ads/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteAdminAd: (id: number) =>
+    request<{ ok: boolean }>(`/api/admin/ads/${id}`, { method: 'DELETE' }),
+
+  updateAdminUser: (
+    id: number,
+    payload: {
+      coinsDelta?: number;
+      setCoins?: number;
+      addAutoPlayDays?: number;
+      clearAutoPlay?: boolean;
+      status?: 'active' | 'banned';
+      role?: 'user' | 'admin';
+    }
+  ) =>
+    request<{ user: UserProfile }>(`/api/admin/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  processWithdrawal: (id: number, action: 'approve' | 'reject', adminNote = '') =>
+    request<{ withdrawal: WithdrawalItem }>(`/api/admin/withdrawals/${id}/process`, {
+      method: 'POST',
+      body: JSON.stringify({ action, adminNote }),
+    }),
+
+  processPayment: (id: number, action: 'approve' | 'reject', adminNote = '') =>
+    request<{ payment: PaymentItem }>(`/api/admin/payments/${id}/process`, {
+      method: 'POST',
+      body: JSON.stringify({ action, adminNote }),
+    }),
+
+  updateSettings: (settings: Partial<AppSettings>) =>
+    request<{ settings: AppSettings }>('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    }),
+
+  changeAdminPassword: (payload: {
+    currentPassword: string;
+    newPassword: string;
+    newEmail?: string;
+  }) =>
+    request<{ user: UserProfile }>('/api/admin/change-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getReferrals: () =>
+    request<{
+      referralCount: number;
+      referralCoinsEarned: number;
+      referrals: ReferralMember[];
+    }>('/api/referrals'),
+
+  dailyCheckin: () =>
+    request<{ coinsAwarded: number; streak: number; user: UserProfile }>('/api/rewards/checkin', {
+      method: 'POST',
+    }),
+
+  claimDailyMission: () =>
+    request<{ coinsAwarded: number; user: UserProfile }>('/api/rewards/claim-mission', {
+      method: 'POST',
+    }),
+
+  getLeaderboard: () =>
+    request<{
+      today: string;
+      month: string;
+      daily: LeaderboardEntry[];
+      monthly: LeaderboardEntry[];
+    }>('/api/leaderboard'),
+};

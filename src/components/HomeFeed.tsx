@@ -1,0 +1,1136 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Award,
+  CalendarCheck2,
+  CheckCircle2,
+  Clock,
+  Coins,
+  ExternalLink,
+  Flame,
+  Link2,
+  Megaphone,
+  MousePointerClick,
+  Pause,
+  Play,
+  RefreshCw,
+  Search,
+  Target,
+  ThumbsUp,
+  Ticket,
+  X,
+  Zap,
+} from 'lucide-react';
+import { api } from '../api';
+import { useLanguage } from '../i18n';
+import type { AppSettings, HourlyClickStats, PublicAd, UserProfile } from '../types';
+
+interface HomeFeedProps {
+  user: UserProfile | null;
+  myLinksCount: number;
+  settings: AppSettings;
+  onRequireAuth: () => void;
+  onUserUpdated: (user: UserProfile) => void;
+  onNavigate: (tab: 'home' | 'leaderboard' | 'profile' | 'wallet' | 'admin') => void;
+  onOpenSubscribe: () => void;
+}
+
+interface ActiveViewState {
+  ad: PublicAd;
+  sessionId: string;
+  secondsLeft: number;
+  totalSeconds: number;
+  endTimeMs: number;
+  requireAdClick: boolean;
+  adClicked: boolean;
+  status: 'viewing' | 'awaiting_click' | 'claiming' | 'completed' | 'error';
+  message?: string;
+}
+
+function playCompletionChime(): void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, ctx.currentTime);
+    osc.frequency.setValueAtTime(880, ctx.currentTime + 0.09);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.26);
+  } catch {
+    // Ignore audio context restrictions
+  }
+}
+
+export function HomeFeed({
+  user,
+  myLinksCount,
+  settings,
+  onRequireAuth,
+  onUserUpdated,
+  onNavigate,
+  onOpenSubscribe,
+}: HomeFeedProps) {
+  const { t } = useLanguage();
+  const [ads, setAds] = useState<PublicAd[]>([]);
+  const [hourlyStats, setHourlyStats] = useState<HourlyClickStats>({
+    clicksCount: 0,
+    maxClicks: Number.parseInt(settings.hourly_max_clicks, 10) || 15,
+    nextSlotSeconds: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [durationFilter, setDurationFilter] = useState<'all' | 'short' | 'medium' | 'long'>('all');
+  const [activeView, setActiveView] = useState<ActiveViewState | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [rewardNotice, setRewardNotice] = useState<string | null>(null);
+  const [checkinLoading, setCheckinLoading] = useState(false);
+  const [missionLoading, setMissionLoading] = useState(false);
+  const [redeemInput, setRedeemInput] = useState('');
+  const [redeemLoading, setRedeemLoading] = useState(false);
+  const [autoPlayActive, setAutoPlayActive] = useState(false);
+  const [autoEarnedCoins, setAutoEarnedCoins] = useState(0);
+
+  const activeViewRef = useRef<ActiveViewState | null>(null);
+  activeViewRef.current = activeView;
+  const autoPlayRef = useRef(false);
+  autoPlayRef.current = autoPlayActive;
+  const claimingSessionRef = useRef<string | null>(null);
+
+  const minOwnerCost = Math.min(
+    Number.parseInt(settings.cost_10s_coins, 10) || 5,
+    Number.parseInt(settings.cost_15s_coins, 10) || 8,
+    Number.parseInt(settings.cost_20s_coins, 10) || 12,
+    Number.parseInt(settings.cost_30s_coins, 10) || 18,
+    Number.parseInt(settings.cost_45s_coins, 10) || 25,
+    Number.parseInt(settings.cost_60s_coins, 10) || 35
+  );
+  const coinsPer10Bdt = Number.parseInt(settings.coins_per_10_bdt, 10) || 100;
+  const dailyCheckinCoins = Number.parseInt(settings.daily_checkin_coins, 10) || 20;
+  const missionTargetAds = Number.parseInt(settings.daily_mission_target_ads, 10) || 20;
+  const missionRewardCoins = Number.parseInt(settings.daily_mission_reward_coins, 10) || 100;
+  const cooldownMinutes = Number.parseInt(settings.ad_cooldown_minutes, 10) || 60;
+  const isAutoSubscribed = Boolean(user && user.auto_play_expires_at > Date.now());
+  const bronzeFeeFallback = Number.parseFloat(settings.vip_bronze_fee_pct) || 5;
+  const userVip = user?.vip ?? {
+    tier: 'bronze' as const,
+    label: 'Bronze',
+    bonusPercent: 0,
+    withdrawFeePercent: bronzeFeeFallback,
+    nextTierLabel: 'Silver',
+    nextTargetAds: Number.parseInt(settings.vip_silver_ads, 10) || 50,
+    nextTargetRefs: Number.parseInt(settings.vip_silver_refs, 10) || 3,
+  };
+
+  const loadAds = useCallback(async () => {
+    try {
+      const res = await api.getAds();
+      setAds(res.ads);
+      setHourlyStats(res.hourlyStats);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'এড লোড করা যায়নি।');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAds();
+  }, [loadAds, user?.id]);
+
+  const startViewingAd = useCallback(
+    async (ad: PublicAd) => {
+      if (!user) {
+        onRequireAuth();
+        return;
+      }
+      if (ad.is_own) {
+        setActionError('নিজের লিংকে ক্লিক করে কয়েন নেওয়া যাবে না।');
+        return;
+      }
+      setActionError(null);
+      try {
+        const session = await api.startAdView(ad.id);
+        claimingSessionRef.current = null;
+        setActiveView({
+          ad,
+          sessionId: session.sessionId,
+          secondsLeft: session.durationSeconds,
+          totalSeconds: session.durationSeconds,
+          endTimeMs: Date.now() + session.durationSeconds * 1000,
+          requireAdClick: session.requireAdClick,
+          adClicked: false,
+          status: 'viewing',
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'এড চালু করা যায়নি।';
+        setActionError(msg);
+        if (autoPlayRef.current) {
+          setAutoPlayActive(false);
+        }
+      }
+    },
+    [user, onRequireAuth]
+  );
+
+  const pickNextPlayableAd = useCallback(
+    (excludeAdId?: number): PublicAd | null => {
+      const candidates = ads.filter(
+        (a) => !a.is_own && !a.cooldown_active && a.id !== excludeAdId
+      );
+      return candidates.length > 0 ? candidates[0] : null;
+    },
+    [ads]
+  );
+
+  const completeCurrentAd = useCallback(
+    async (view: ActiveViewState, clickedOverride?: boolean) => {
+      if (claimingSessionRef.current === view.sessionId) return;
+      claimingSessionRef.current = view.sessionId;
+      setActiveView((prev) =>
+        prev && prev.sessionId === view.sessionId
+          ? { ...prev, secondsLeft: 0, status: 'claiming' }
+          : prev
+      );
+
+      try {
+        const res = await api.completeAdView(view.ad.id, {
+          sessionId: view.sessionId,
+          adClicked: clickedOverride ?? view.adClicked,
+          isAutoPlay: autoPlayRef.current,
+        });
+        const prevTier = user?.vip?.tier;
+        onUserUpdated(res.user);
+        if (res.user.vip?.tier && prevTier && res.user.vip.tier !== prevTier) {
+          void loadAds();
+        }
+        if (res.hourlyStats) {
+          setHourlyStats(res.hourlyStats);
+        }
+        setAds((prev) =>
+          prev.map((item) =>
+            item.id === view.ad.id
+              ? {
+                  ...item,
+                  views_count: item.views_count + 1,
+                  cooldown_active: true,
+                  cooldown_remaining_seconds: cooldownMinutes * 60,
+                }
+              : item
+          )
+        );
+        setActiveView((prev) =>
+          prev && prev.sessionId === view.sessionId
+            ? {
+                ...prev,
+                secondsLeft: 0,
+                adClicked: clickedOverride ?? prev.adClicked,
+                status: 'completed',
+                message: `+${res.coinsEarned} কয়েন আপনার একাউন্টে যোগ হয়েছে!`,
+              }
+            : prev
+        );
+
+        // Gently notify & bring focus back when ad time ends (especially helpful if user clicked into ad tab)
+        playCompletionChime();
+        try {
+          window.focus();
+        } catch {
+          // Ignore focus restrictions
+        }
+
+        if (autoPlayRef.current) {
+          setAutoEarnedCoins((prev) => prev + res.coinsEarned);
+          window.setTimeout(() => {
+            if (!autoPlayRef.current) return;
+            const nextAd = pickNextPlayableAd(view.ad.id);
+            if (nextAd) {
+              void startViewingAd(nextAd);
+            } else {
+              setAutoPlayActive(false);
+              setActionError('সব available এড দেখা শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+            }
+          }, 1200);
+        }
+      } catch (err) {
+        claimingSessionRef.current = null;
+        setActiveView((prev) =>
+          prev && prev.sessionId === view.sessionId
+            ? {
+                ...prev,
+                status: 'error',
+                message: err instanceof Error ? err.message : 'কয়েন যোগ করা যায়নি।',
+              }
+            : prev
+        );
+        setAutoPlayActive(false);
+      }
+    },
+    [cooldownMinutes, loadAds, onUserUpdated, pickNextPlayableAd, startViewingAd, user?.vip?.tier]
+  );
+
+  const handleAdClicked = useCallback(() => {
+    const current = activeViewRef.current;
+    if (!current) return;
+    if (!current.adClicked) {
+      void api.markAdClicked(current.ad.id, current.sessionId).catch(() => {});
+    }
+    const updated: ActiveViewState = { ...current, adClicked: true };
+    setActiveView(updated);
+
+    if (current.status === 'awaiting_click') {
+      void completeCurrentAd(updated, true);
+    }
+  }, [completeCurrentAd]);
+
+  // Update browser tab title with live countdown so user can track time even from another tab
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (activeView && activeView.status === 'viewing') {
+      document.title = `⏱ ${activeView.secondsLeft}s | 19-20 Ad mining`;
+    } else if (activeView && activeView.status === 'awaiting_click') {
+      document.title = '👆 এডে ক্লিক করুন | 19-20 Ad mining';
+    } else {
+      document.title = '19-20 Ad mining — Adsterra Ad Exchange & Coin Rewards';
+    }
+  }, [activeView?.status, activeView?.secondsLeft]);
+
+  // Wall-clock countdown effect (works accurately even when user visits another tab)
+  useEffect(() => {
+    if (!activeView || activeView.status !== 'viewing') return;
+
+    const syncRemaining = () => {
+      const current = activeViewRef.current;
+      if (!current || current.status !== 'viewing') return;
+      const remaining = Math.max(0, Math.ceil((current.endTimeMs - Date.now()) / 1000));
+
+      if (remaining <= 0) {
+        if (current.requireAdClick && !autoPlayRef.current && !current.adClicked) {
+          setActiveView((prev) =>
+            prev && prev.sessionId === current.sessionId
+              ? {
+                  ...prev,
+                  secondsLeft: 0,
+                  status: 'awaiting_click',
+                  message: 'সময় শেষ! কয়েন নিতে নিচের এড লিংকে একবার ক্লিক করুন।',
+                }
+              : prev
+          );
+          playCompletionChime();
+          try {
+            window.focus();
+          } catch {
+            // Ignore focus restrictions
+          }
+        } else {
+          void completeCurrentAd(current);
+        }
+      } else if (remaining !== current.secondsLeft) {
+        setActiveView((prev) =>
+          prev && prev.sessionId === current.sessionId ? { ...prev, secondsLeft: remaining } : prev
+        );
+      }
+    };
+
+    const timer = window.setInterval(syncRemaining, 350);
+    document.addEventListener('visibilitychange', syncRemaining);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncRemaining);
+    };
+  }, [activeView?.sessionId, activeView?.status, completeCurrentAd]);
+
+  const handleToggleAutoPlay = () => {
+    if (!user) {
+      onRequireAuth();
+      return;
+    }
+    if (settings.auto_play_enabled !== 'true') {
+      setActionError('অটো-প্লে সাবস্ক্রিপশন সিস্টেম বর্তমানে অ্যাডমিন কর্তৃক বন্ধ রয়েছে।');
+      return;
+    }
+    if (!isAutoSubscribed) {
+      onOpenSubscribe();
+      return;
+    }
+    if (autoPlayActive) {
+      setAutoPlayActive(false);
+      return;
+    }
+
+    const firstAd = pickNextPlayableAd();
+    if (!firstAd) {
+      setActionError('এই মুহূর্তে অটো-প্লে করার মতো কোনো নতুন এড নেই।');
+      return;
+    }
+    setAutoEarnedCoins(0);
+    setAutoPlayActive(true);
+    void startViewingAd(firstAd);
+  };
+
+  const handleDailyCheckin = async () => {
+    if (!user) {
+      onRequireAuth();
+      return;
+    }
+    setActionError(null);
+    setRewardNotice(null);
+    setCheckinLoading(true);
+    try {
+      const res = await api.dailyCheckin();
+      onUserUpdated(res.user);
+      setRewardNotice(
+        `ডেইলি চেক-ইন সফল! +${res.coinsAwarded} কয়েন যোগ হয়েছে (স্ট্রিক: ${res.streak} দিন)।`
+      );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'চেক-ইন সম্পন্ন করা যায়নি।');
+    } finally {
+      setCheckinLoading(false);
+    }
+  };
+
+  const handleClaimMission = async () => {
+    if (!user) {
+      onRequireAuth();
+      return;
+    }
+    setActionError(null);
+    setRewardNotice(null);
+    setMissionLoading(true);
+    try {
+      const res = await api.claimDailyMission();
+      onUserUpdated(res.user);
+      setRewardNotice(`ডেইলি মিশন সম্পন্ন! +${res.coinsAwarded} বোনাস কয়েন যোগ হয়েছে।`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'মিশন বোনাস ক্লেইম করা যায়নি।');
+    } finally {
+      setMissionLoading(false);
+    }
+  };
+
+  const handleRedeemCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) {
+      onRequireAuth();
+      return;
+    }
+    const clean = redeemInput.trim().toUpperCase();
+    if (!clean) return;
+    setActionError(null);
+    setRewardNotice(null);
+    setRedeemLoading(true);
+    try {
+      const res = await api.redeemCode(clean);
+      onUserUpdated(res.user);
+      setRedeemInput('');
+      setRewardNotice(t('redeem_success', { code: res.code, coins: res.coinsAwarded }));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Redeem failed');
+    } finally {
+      setRedeemLoading(false);
+    }
+  };
+
+  const filteredAds = useMemo(() => {
+    return ads.filter((ad) => {
+      const q = searchQuery.trim().toLowerCase();
+      if (q) {
+        const matches =
+          ad.code.toLowerCase().includes(q) ||
+          ad.domain.toLowerCase().includes(q) ||
+          ad.title.toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      if (durationFilter === 'short') return ad.duration_seconds <= 15;
+      if (durationFilter === 'medium') return ad.duration_seconds > 15 && ad.duration_seconds <= 30;
+      if (durationFilter === 'long') return ad.duration_seconds > 30;
+      return true;
+    });
+  }, [ads, searchQuery, durationFilter]);
+
+  const bdtEstimate = user ? ((user.coins / coinsPer10Bdt) * 10).toFixed(1) : '0.0';
+
+  return (
+    <div className="space-y-4 pb-24 lg:pb-8">
+      {/* Top Notice Banner matching screenshot */}
+      <div className="rounded-2xl bg-[#FAF2DE] border border-[#E5D2A4] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 text-sm font-medium text-[#5D4312]">
+          <Megaphone className="w-4 h-4 text-[#C67D1A] shrink-0" />
+          <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0" />
+          <span>
+            {user && myLinksCount < 5
+              ? t('home_notice_need_links', { count: myLinksCount })
+              : t('home_notice_default')}
+          </span>
+        </div>
+        {user && myLinksCount < 5 && (
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            className="text-xs font-semibold text-[#1D5B47] hover:underline whitespace-nowrap cursor-pointer"
+          >
+            {t('home_add_link_arrow')}
+          </button>
+        )}
+      </div>
+
+      {/* Zero-Coin Warning when user's coins run out */}
+      {user && user.coins < minOwnerCost && (
+        <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-sm text-red-800">
+            <span className="font-semibold">{t('home_zero_coin_title')}</span>{' '}
+            {t('home_zero_coin_desc', { min: minOwnerCost })}
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('wallet')}
+            className="px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+          >
+            {t('home_recharge_btn')}
+          </button>
+        </div>
+      )}
+
+      {/* Main Desktop 2-Column Split / Mobile Stacked */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left/Main Column: Hero Stats + Ad Feed */}
+        <div className="lg:col-span-8 space-y-4">
+          {/* Emerald Hero Banner matching screenshot */}
+          <div className="rounded-2xl bg-[#1D5B47] text-white p-5 sm:p-6 shadow-sm">
+            <div className="grid grid-cols-3 divide-x divide-white/15 text-center">
+              <div className="px-2">
+                <p className="text-xs sm:text-sm text-white/80 font-medium">{t('hero_viewed')}</p>
+                <p className="mt-1 text-2xl sm:text-3xl font-bold text-[#F5B74F] font-mono-num">
+                  {user ? user.total_ads_viewed : 0}
+                </p>
+              </div>
+              <div className="px-2">
+                <p className="text-xs sm:text-sm text-white/80 font-medium">{t('hero_earned_views')}</p>
+                <p className="mt-1 text-2xl sm:text-3xl font-bold text-white font-mono-num">
+                  {user ? user.total_views_received : 0}
+                </p>
+              </div>
+              <div className="px-2">
+                <p className="text-xs sm:text-sm text-white/80 font-medium">{t('hero_available_coins')}</p>
+                <p className="mt-1 text-2xl sm:text-3xl font-bold text-[#A6E8CE] font-mono-num">
+                  {user ? user.coins : 0}
+                </p>
+                <p className="text-[11px] text-white/70 font-mono-num">≈ ৳{bdtEstimate} BDT</p>
+              </div>
+            </div>
+
+            {user && (
+              <div className="mt-4 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-white/95 font-medium">
+                  <Award className="w-4 h-4 text-[#F5B74F] shrink-0" />
+                  <span>
+                    {t('vip_level_prefix')}{' '}
+                    <strong className="text-[#F5B74F]">{userVip.label}</strong>
+                    {userVip.bonusPercent > 0 ? (
+                      <span className="text-[#A6E8CE] font-mono-num">
+                        {' '}
+                        {t('vip_bonus_per_ad', { pct: userVip.bonusPercent })}
+                      </span>
+                    ) : (
+                      <span className="text-white/75"> {t('vip_unlock_hint')}</span>
+                    )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('profile')}
+                  className="text-[11px] font-semibold text-[#A6E8CE] hover:underline font-mono-num cursor-pointer"
+                >
+                  {t('vip_withdraw_fee_detail', { pct: userVip.withdrawFeePercent })}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Hourly Click Quota + Daily Check-in & Mission Strip */}
+          {user && (
+            <div className="rounded-2xl bg-white border border-[#E6E2D6] p-4 space-y-3">
+              {hourlyStats.maxClicks > 0 && (
+                <div className="rounded-xl bg-[#EDF5F1] border border-[#C6E1D7] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 font-semibold text-[#154636]">
+                    <MousePointerClick className="w-4 h-4 text-[#1D5B47]" />
+                    <span>
+                      {t('hourly_click_label')}{' '}
+                      <strong className="font-mono-num">
+                        {hourlyStats.clicksCount} / {hourlyStats.maxClicks}
+                      </strong>
+                    </span>
+                  </div>
+                  {hourlyStats.clicksCount >= hourlyStats.maxClicks && hourlyStats.nextSlotSeconds > 0 ? (
+                    <span className="text-[11px] font-bold text-[#B4690E] font-mono-num">
+                      {t('hourly_click_limit_wait', {
+                        min: Math.max(1, Math.ceil(hourlyStats.nextSlotSeconds / 60)),
+                      })}
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#1D5B47] font-mono-num">
+                      {t('hourly_click_remaining', {
+                        count: Math.max(0, hourlyStats.maxClicks - hourlyStats.clicksCount),
+                      })}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {/* Daily Check-in */}
+                <div className="rounded-xl bg-[#FAF8F2] border border-[#EAE6D8] p-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#1E2420]">
+                      <CalendarCheck2 className="w-4 h-4 text-[#1D5B47] shrink-0" />
+                      <span>{t('checkin_title')}</span>
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#C67D1A] font-mono-num">
+                        <Flame className="w-3.5 h-3.5" />
+                        {t('checkin_streak', { days: user.checkin_streak })}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#646B66] mt-0.5 font-mono-num">
+                      {t('checkin_daily_free', { coins: dailyCheckinCoins })}
+                    </p>
+                  </div>
+                  {user.today_date && user.last_checkin_date === user.today_date ? (
+                    <span className="px-3 py-2 rounded-xl bg-[#EDF5F1] text-[#1D5B47] text-xs font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {t('checkin_claimed')}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={checkinLoading}
+                      onClick={() => void handleDailyCheckin()}
+                      className="h-9 px-3.5 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-xs font-bold shrink-0 whitespace-nowrap cursor-pointer disabled:opacity-60"
+                    >
+                      {checkinLoading ? '...' : t('checkin_claim_btn', { coins: dailyCheckinCoins })}
+                    </button>
+                  )}
+                </div>
+
+                {/* Daily Mission */}
+                <div className="rounded-xl bg-[#FAF8F2] border border-[#EAE6D8] p-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#1E2420]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Target className="w-4 h-4 text-[#C67D1A] shrink-0" />
+                        {t('mission_title')}
+                      </span>
+                      <span className="font-mono-num text-[#1D5B47]">
+                        {t('mission_progress', {
+                          done: Math.min(user.daily_ads_count, missionTargetAds),
+                          target: missionTargetAds,
+                        })}
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 w-full rounded-full bg-[#E6E2D6] overflow-hidden">
+                      <div
+                        className="h-full bg-[#1D5B47] transition-all duration-500"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round((user.daily_ads_count / Math.max(1, missionTargetAds)) * 100)
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                  {user.daily_mission_claimed ? (
+                    <span className="px-3 py-2 rounded-xl bg-[#EDF5F1] text-[#1D5B47] text-xs font-semibold shrink-0 whitespace-nowrap">
+                      {t('mission_done')}
+                    </span>
+                  ) : user.daily_ads_count >= missionTargetAds ? (
+                    <button
+                      type="button"
+                      disabled={missionLoading}
+                      onClick={() => void handleClaimMission()}
+                      className="h-9 px-3 rounded-xl bg-[#C67D1A] hover:bg-[#A66712] text-white text-xs font-bold shrink-0 whitespace-nowrap cursor-pointer disabled:opacity-60"
+                    >
+                      {missionLoading ? '...' : t('checkin_claim_btn', { coins: missionRewardCoins })}
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-bold text-[#C67D1A] font-mono-num shrink-0 whitespace-nowrap">
+                      +{missionRewardCoins} {t('coins_unit')}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Search & Duration Filter Bar */}
+          <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-[#646B66] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t('search_ads_placeholder')}
+                className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-white border border-[#E6E2D6] text-sm text-[#1E2420] focus:outline-none focus:ring-2 focus:ring-[#1D5B47]/20 focus:border-[#1D5B47]"
+              />
+            </div>
+            <div className="flex items-center gap-1 p-1 bg-[#EAE6D8] rounded-xl overflow-x-auto">
+              {(
+                [
+                  { id: 'all', label: t('filter_all') },
+                  { id: 'short', label: t('filter_short') },
+                  { id: 'medium', label: t('filter_medium') },
+                  { id: 'long', label: t('filter_long') },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setDurationFilter(tab.id)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    durationFilter === tab.id
+                      ? 'bg-white text-[#1D5B47] shadow-xs'
+                      : 'text-[#5C645E] hover:text-[#1E2420]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => void loadAds()}
+                aria-label={t('btn_refresh')}
+                className="p-1.5 rounded-lg text-[#5C645E] hover:text-[#1D5B47] hover:bg-white/70 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {rewardNotice && (
+            <div className="rounded-xl bg-[#EDF5F1] border border-[#B6D9CA] px-4 py-2.5 text-xs font-semibold text-[#154636] flex items-center justify-between gap-2">
+              <span>{rewardNotice}</span>
+              <button
+                type="button"
+                onClick={() => setRewardNotice(null)}
+                className="text-[#1D5B47] hover:text-[#154636]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {actionError && (
+            <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-xs font-medium text-red-700 flex items-center justify-between gap-2">
+              <span>{actionError}</span>
+              <button
+                type="button"
+                onClick={() => setActionError(null)}
+                className="text-red-500 hover:text-red-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {autoPlayActive && (
+            <div className="rounded-xl bg-[#1D5B47] text-white px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-sm font-medium">
+                <Play className="w-4 h-4 text-[#F5B74F] fill-[#F5B74F]" />
+                <span>
+                  {t('autoplay_running_bar')}{' '}
+                  <strong className="font-mono-num text-[#A6E8CE]">
+                    +{autoEarnedCoins} {t('coins_unit')}
+                  </strong>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAutoPlayActive(false)}
+                className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold whitespace-nowrap cursor-pointer"
+              >
+                {t('autoplay_stop')}
+              </button>
+            </div>
+          )}
+
+          {/* Ad Feed Rows */}
+          {loading ? (
+            <div className="space-y-3">
+              {[1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="h-[74px] rounded-2xl bg-white border border-[#E6E2D6] animate-pulse"
+                />
+              ))}
+            </div>
+          ) : filteredAds.length === 0 ? (
+            <div className="rounded-2xl bg-white border border-[#E6E2D6] p-8 text-center">
+              <p className="text-sm font-semibold text-[#1E2420]">{t('no_ads_title')}</p>
+              <p className="text-xs text-[#646B66] mt-1">{t('no_ads_desc')}</p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredAds.map((ad) => {
+                const isActive = activeView?.ad.id === ad.id;
+                const progressPct = isActive
+                  ? Math.min(
+                      100,
+                      Math.round(
+                        ((activeView.totalSeconds - activeView.secondsLeft) /
+                          activeView.totalSeconds) *
+                          100
+                      )
+                    )
+                  : 0;
+
+                return (
+                  <div
+                    key={ad.id}
+                    className={`rounded-2xl border transition-colors ${
+                      isActive
+                        ? 'bg-white border-[#1D5B47] shadow-sm'
+                        : ad.is_boosted
+                        ? 'bg-[#FFFDF6] border-[#E0BE68]'
+                        : 'bg-white border-[#E6E2D6]'
+                    }`}
+                  >
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                            ad.is_boosted
+                              ? 'bg-[#FAF0D1] text-[#9C610C]'
+                              : 'bg-[#EDF5F1] text-[#1D5B47]'
+                          }`}
+                        >
+                          {ad.is_boosted ? (
+                            <Zap className="w-5 h-5 fill-[#F5B74F] text-[#C67D1A]" />
+                          ) : (
+                            <Link2 className="w-5 h-5" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-sm text-[#1E2420] font-mono-num">
+                              {ad.code}
+                            </span>
+                            {ad.is_boosted && (
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#9C610C]">
+                                {t('ad_boosted')}
+                              </span>
+                            )}
+                            <span className="text-xs text-[#646B66] truncate">
+                              {ad.is_admin_ad ? t('ad_featured') : t('ad_user_ad')}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#59615C] truncate">{ad.domain}</p>
+                          <div className="flex items-center gap-2 text-[11px] text-[#646B66] mt-0.5 tabular-nums flex-wrap">
+                            <span>
+                              {ad.duration_seconds} {t('sec_unit')}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-semibold text-[#1D5B47]">
+                              +{ad.reward_coins} {t('coins_unit')}
+                              {(ad.vip_bonus_coins ?? 0) > 0 && (
+                                <span className="text-[#9C610C]">
+                                  {' '}
+                                  (+{ad.vip_bonus_coins} VIP)
+                                </span>
+                              )}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {ad.views_count} {t('views_word')}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        {ad.is_own ? (
+                          <span className="inline-flex items-center px-3 py-2 text-xs font-medium text-[#646B66] bg-[#F2EFE4] rounded-xl whitespace-nowrap">
+                            {t('ad_your_link')}
+                          </span>
+                        ) : ad.cooldown_active && !isActive ? (
+                          <span className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-[#1D5B47] bg-[#EDF5F1] rounded-xl whitespace-nowrap font-mono-num">
+                            <Clock className="w-3.5 h-3.5" />
+                            {t('ad_cooldown_btn', {
+                              min: Math.max(1, Math.ceil((ad.cooldown_remaining_seconds ?? 3600) / 60)),
+                            })}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void startViewingAd(ad)}
+                            disabled={isActive && activeView.status === 'viewing'}
+                            aria-label={`${ad.code} ${t('ad_view_btn')}`}
+                            className={`min-h-[44px] min-w-[56px] px-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-[#1D5B47] text-white'
+                                : 'bg-[#E3EFEA] hover:bg-[#D1E7DF] text-[#1D5B47]'
+                            }`}
+                          >
+                            <ThumbsUp className="w-4 h-4" />
+                            <span className="hidden sm:inline">
+                              {isActive ? t('ad_running_btn') : t('ad_view_btn')}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Inline Ad Display directly below the clicked Like button */}
+                    {isActive && activeView && (
+                      <div className="border-t border-[#E6E2D6] bg-[#FAF8F2] p-4 rounded-b-2xl space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-xs font-semibold text-[#1E2420]">
+                            <Clock className="w-4 h-4 text-[#1D5B47]" />
+                            {activeView.status === 'viewing' && (
+                              <span className="font-mono-num">
+                                {t('ad_viewing_status', {
+                                  sec: activeView.secondsLeft,
+                                  coins: activeView.ad.reward_coins,
+                                })}
+                              </span>
+                            )}
+                            {activeView.status === 'awaiting_click' && (
+                              <span className="text-[#B4690E]">
+                                {activeView.message || t('ad_awaiting_click')}
+                              </span>
+                            )}
+                            {activeView.status === 'claiming' && (
+                              <span>{t('ad_claiming')}</span>
+                            )}
+                            {activeView.status === 'completed' && (
+                              <span className="text-[#1D5B47]">{activeView.message}</span>
+                            )}
+                            {activeView.status === 'error' && (
+                              <span className="text-red-700">{activeView.message}</span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <a
+                              href={activeView.ad.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={handleAdClicked}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+                                activeView.adClicked
+                                  ? 'bg-[#EDF5F1] text-[#1D5B47] border border-[#B6D9CA]'
+                                  : 'bg-[#1D5B47] hover:bg-[#164737] text-white'
+                              }`}
+                            >
+                              <MousePointerClick className="w-3.5 h-3.5" />
+                              {activeView.adClicked ? t('ad_clicked_done') : t('ad_click_btn')}
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveView(null);
+                                setAutoPlayActive(false);
+                              }}
+                              aria-label={t('btn_close')}
+                              className="p-1.5 rounded-lg text-[#646B66] hover:bg-[#EAE6D8]"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Mandatory Ad-Click Reminder Banner in Manual Mode */}
+                        {activeView.requireAdClick &&
+                          !autoPlayActive &&
+                          !activeView.adClicked &&
+                          (activeView.status === 'viewing' ||
+                            activeView.status === 'awaiting_click') && (
+                            <a
+                              href={activeView.ad.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={handleAdClicked}
+                              className="flex items-center justify-between gap-3 rounded-xl bg-[#FAF2DE] border border-[#E5D2A4] px-3.5 py-2.5 text-xs font-semibold text-[#5D4312] hover:bg-[#F5E8C7] transition-colors"
+                            >
+                              <span className="flex items-center gap-2">
+                                <MousePointerClick className="w-4 h-4 text-[#C67D1A] shrink-0" />
+                                {t('ad_click_banner')}
+                              </span>
+                              <span className="px-2.5 py-1 rounded-lg bg-[#1D5B47] text-white text-[11px] font-bold shrink-0">
+                                {t('ad_visit_btn')}
+                              </span>
+                            </a>
+                          )}
+
+                        {/* Countdown Progress Bar */}
+                        <div className="h-2 w-full rounded-full bg-[#E6E2D6] overflow-hidden">
+                          <div
+                            className="h-full bg-[#1D5B47] transition-all duration-300"
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
+
+                        {/* Embedded Adsterra Frame */}
+                        <div className="rounded-xl overflow-hidden border border-[#DFDBD0] bg-white">
+                          <a
+                            href={activeView.ad.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={handleAdClicked}
+                            className="px-3 py-1.5 bg-[#F2EFE4] border-b border-[#DFDBD0] flex items-center justify-between text-[11px] text-[#59615C] hover:text-[#1D5B47]"
+                          >
+                            <span className="truncate font-mono-num">{activeView.ad.url}</span>
+                            <span className="shrink-0 ml-2 font-semibold">{activeView.ad.title}</span>
+                          </a>
+                          <iframe
+                            title={activeView.ad.title}
+                            src={activeView.ad.url}
+                            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                            className="w-full h-56 sm:h-64 bg-white"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right Sidebar (Desktop) / Summary Cards */}
+        <aside className="lg:col-span-4 space-y-4">
+          {/* Auto-Play Subscription Card */}
+          <div className="rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-[#1E2420]">{t('autoplay_card_title')}</h3>
+                <p className="text-xs text-[#646B66] mt-1">{t('autoplay_card_desc')}</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-[#EDF5F1] text-[#1D5B47] flex items-center justify-center shrink-0">
+                {autoPlayActive ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
+              </div>
+            </div>
+
+            <div className="text-xs text-[#3C443E] bg-[#FAF8F2] border border-[#EAE6D8] rounded-xl p-3">
+              {isAutoSubscribed ? (
+                <span>
+                  {t('autoplay_status_label')}{' '}
+                  <strong className="text-[#1D5B47]">{t('autoplay_active_desc')}</strong>
+                </span>
+              ) : (
+                <span>
+                  {t('autoplay_status_label')}{' '}
+                  <strong className="text-[#B4690E]">{t('autoplay_inactive_desc')}</strong>
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleToggleAutoPlay}
+              className="w-full h-11 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              {autoPlayActive ? (
+                <>
+                  <Pause className="w-4 h-4" />
+                  {t('autoplay_btn_stop')}
+                </>
+              ) : isAutoSubscribed ? (
+                <>
+                  <Play className="w-4 h-4" />
+                  {t('autoplay_btn_start')}
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4" />
+                  {t('autoplay_btn_subscribe')}
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Redeem Promo Code Card */}
+          <form
+            onSubmit={handleRedeemCode}
+            className="rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-3"
+          >
+            <div className="flex items-center gap-2">
+              <Ticket className="w-4 h-4 text-[#C67D1A]" />
+              <h3 className="text-sm font-bold text-[#1E2420]">{t('redeem_title')}</h3>
+            </div>
+            <p className="text-xs text-[#646B66]">{t('redeem_desc')}</p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                maxLength={24}
+                value={redeemInput}
+                onChange={(e) => setRedeemInput(e.target.value.toUpperCase())}
+                placeholder={t('redeem_placeholder')}
+                className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[#DFDBD0] bg-[#FAF8F2] text-xs font-mono-num uppercase text-[#1E2420] focus:outline-none focus:ring-2 focus:ring-[#1D5B47]/20 focus:border-[#1D5B47]"
+              />
+              <button
+                type="submit"
+                disabled={redeemLoading || redeemInput.trim().length === 0}
+                className="h-10 px-4 rounded-xl bg-[#1D5B47] hover:bg-[#164737] text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                {redeemLoading ? '...' : t('redeem_btn')}
+              </button>
+            </div>
+          </form>
+
+          {/* Quick Wallet & Link Guide Card */}
+          <div className="rounded-2xl bg-white border border-[#E6E2D6] p-5 space-y-3">
+            <h3 className="text-sm font-bold text-[#1E2420]">{t('guide_title')}</h3>
+            <ol className="space-y-2 text-xs text-[#4C544F] list-decimal pl-4">
+              <li>{t('guide_step_1')}</li>
+              <li>{t('guide_step_2')}</li>
+              <li>{t('guide_step_3')}</li>
+              <li>{t('guide_step_4')}</li>
+            </ol>
+            <div className="pt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigate('profile')}
+                className="h-10 rounded-xl bg-[#D7EAE3] hover:bg-[#C6E1D7] text-[#154636] text-xs font-semibold cursor-pointer"
+              >
+                {t('guide_add_link_btn')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('wallet')}
+                className="h-10 rounded-xl border border-[#DFDBD0] hover:bg-[#FAF8F2] text-[#1E2420] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Coins className="w-3.5 h-3.5 text-[#C67D1A]" />
+                {t('guide_wallet_btn')}
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {/* Floating Auto-Play FAB matching Screenshot 2 */}
+      <button
+        type="button"
+        onClick={handleToggleAutoPlay}
+        title={autoPlayActive ? t('autoplay_btn_stop') : t('autoplay_btn_start')}
+        aria-label={autoPlayActive ? t('autoplay_btn_stop') : t('autoplay_btn_start')}
+        className="fixed bottom-20 lg:bottom-8 right-5 z-30 w-14 h-14 rounded-full bg-[#1D5B47] hover:bg-[#154636] text-white shadow-lg flex flex-col items-center justify-center transition-transform active:scale-95 cursor-pointer"
+      >
+        {autoPlayActive ? (
+          <Pause className="w-6 h-6 fill-white" />
+        ) : (
+          <Play className="w-6 h-6 fill-white ml-0.5" />
+        )}
+      </button>
+    </div>
+  );
+}
