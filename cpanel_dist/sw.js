@@ -67,10 +67,10 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
+define(['./workbox-8da65c44'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
-  workbox.clientsClaim();
+
   /**
    * The precacheAndRoute() method efficiently caches and responds to
    * requests for URLs in the manifest.
@@ -86,23 +86,11 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "pwa-192x192.png",
     "revision": "52a2b822a53974ab9c4fa7160d522bc0"
   }, {
-    "url": "index.html",
-    "revision": "004047a41109f2ae0fcee253d7835b99"
-  }, {
     "url": "icon.svg",
     "revision": "2b3f16584a8f5bd145f6197df8a0379e"
   }, {
     "url": "apple-touch-icon.png",
     "revision": "f4468a6a6cbe7bdf50291407841553ff"
-  }, {
-    "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
-    "revision": null
-  }, {
-    "url": "assets/index-BlraWoGZ.css",
-    "revision": null
-  }, {
-    "url": "assets/index-BIxT-PhV.js",
-    "revision": null
   }, {
     "url": "apple-touch-icon.png",
     "revision": "f4468a6a6cbe7bdf50291407841553ff"
@@ -123,9 +111,6 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "bf3f0fc6288ce1b91218d08663834a9b"
   }], {});
   workbox.cleanupOutdatedCaches();
-  workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
-    denylist: [/^\/api\//, /^\/assets\//]
-  }));
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-stylesheets",
     plugins: [new workbox.ExpirationPlugin({

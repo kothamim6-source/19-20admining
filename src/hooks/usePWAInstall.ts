@@ -9,8 +9,11 @@ export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(() => {
     if (typeof window === 'undefined') return false;
+    const standaloneMatch =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(display-mode: standalone)').matches;
     return (
-      window.matchMedia('(display-mode: standalone)').matches ||
+      standaloneMatch ||
       (window.navigator as Navigator & {standalone?: boolean}).standalone === true
     );
   });
@@ -33,19 +36,34 @@ export function usePWAInstall() {
       setDeferredPrompt(null);
     };
 
-    const mediaQuery = window.matchMedia('(display-mode: standalone)');
+    const mediaQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(display-mode: standalone)')
+        : null;
     const handleDisplayChange = (e: MediaQueryListEvent) => {
       if (e.matches) setIsInstalled(true);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
     window.addEventListener('appinstalled', handleAppInstalled);
-    mediaQuery.addEventListener('change', handleDisplayChange);
+    if (mediaQuery) {
+      if (typeof mediaQuery.addEventListener === 'function') {
+        mediaQuery.addEventListener('change', handleDisplayChange);
+      } else if (typeof mediaQuery.addListener === 'function') {
+        mediaQuery.addListener(handleDisplayChange);
+      }
+    }
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
       window.removeEventListener('appinstalled', handleAppInstalled);
-      mediaQuery.removeEventListener('change', handleDisplayChange);
+      if (mediaQuery) {
+        if (typeof mediaQuery.removeEventListener === 'function') {
+          mediaQuery.removeEventListener('change', handleDisplayChange);
+        } else if (typeof mediaQuery.removeListener === 'function') {
+          mediaQuery.removeListener(handleDisplayChange);
+        }
+      }
     };
   }, []);
 

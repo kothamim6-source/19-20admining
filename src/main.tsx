@@ -4,18 +4,9 @@ import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 
-const CHUNK_RELOAD_KEY = 'admint_chunk_reloaded_v1';
+const CHUNK_RELOAD_KEY = 'admint_chunk_reloaded_ts';
 
-async function recoverFromStaleChunk(): Promise<void> {
-  try {
-    if (window.sessionStorage.getItem(CHUNK_RELOAD_KEY) === '1') {
-      return;
-    }
-    window.sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
-  } catch {
-    // ignore storage errors
-  }
-
+async function clearStaleSwAndCaches(): Promise<void> {
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
@@ -28,7 +19,20 @@ async function recoverFromStaleChunk(): Promise<void> {
   } catch {
     // ignore cache cleanup failures
   }
+}
 
+async function recoverFromStaleChunk(): Promise<void> {
+  try {
+    const last = Number.parseInt(window.sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0', 10) || 0;
+    if (Date.now() - last < 15000) {
+      return;
+    }
+    window.sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+  } catch {
+    // ignore storage errors
+  }
+
+  await clearStaleSwAndCaches();
   window.location.reload();
 }
 
@@ -56,15 +60,19 @@ if (typeof window !== 'undefined') {
   });
 }
 
-try {
-  registerSW({
-    immediate: true,
-    onRegisterError(err) {
-      console.warn('Service worker registration error:', err);
-    },
-  });
-} catch {
-  // Ignore SW registration failure in restricted environments
+if (import.meta.env.PROD) {
+  try {
+    registerSW({
+      immediate: false,
+      onRegisterError(err) {
+        console.warn('Service worker registration error:', err);
+      },
+    });
+  } catch {
+    // Ignore SW registration failure in restricted environments
+  }
+} else if (typeof window !== 'undefined') {
+  void clearStaleSwAndCaches();
 }
 
 const rootEl = document.getElementById('root');

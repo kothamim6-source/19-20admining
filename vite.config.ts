@@ -11,7 +11,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -52,9 +52,11 @@ export default defineConfig(() => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['**/assets/aistudio/**', '**/*.map'],
-          navigateFallbackDenylist: [/^\/api\//, /^\/assets\//],
+          skipWaiting: true,
+          clientsClaim: false,
+          globPatterns: ['**/*.{ico,png,svg}'],
+          globIgnores: ['**/assets/aistudio/**', '**/*.map', '**/index.html'],
+          navigateFallback: null,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
