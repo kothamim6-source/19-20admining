@@ -40,6 +40,11 @@ export interface DbUser {
   weekly_ads_week?: string;
   weekly_ads_count?: number;
   weekly_coins_earned?: number;
+  avatar_id?: string;
+  quiz_date?: string;
+  quiz_count?: number;
+  quiz_answered_ids?: number[];
+  last_tap_game_at?: number;
   created_at: number;
 }
 
@@ -58,6 +63,8 @@ export interface DbAd {
   views_count: number;
   boost_expires_at: number;
   is_pinned?: boolean;
+  daily_views?: Record<string, number>;
+  coins_spent_total?: number;
   created_at: number;
 }
 
@@ -154,6 +161,29 @@ export interface WeeklyPrizeRecord {
   winners: WeeklyPrizeWinner[];
 }
 
+export interface DbRaffleTicket {
+  user_id: number;
+  uid: string;
+  name: string;
+  count: number;
+}
+
+export interface DbRaffleRound {
+  id: number;
+  title: string;
+  ticket_cost: number;
+  base_pool: number;
+  house_cut_pct: number;
+  status: 'open' | 'drawn';
+  tickets: DbRaffleTicket[];
+  total_tickets: number;
+  winner_uid?: string;
+  winner_name?: string;
+  winner_prize?: number;
+  created_at: number;
+  drawn_at?: number | null;
+}
+
 export interface AppSettings {
   bkash_number: string;
   nagad_number: string;
@@ -214,6 +244,25 @@ export interface AppSettings {
   weekly_prize_1_coins: string;
   weekly_prize_2_coins: string;
   weekly_prize_3_coins: string;
+  happy_hour_multiplier: string;
+  happy_hour_ends_at: string;
+  raffle_enabled: string;
+  raffle_ticket_cost: string;
+  raffle_base_pool: string;
+  raffle_house_cut_pct: string;
+  raffle_max_tickets_per_user: string;
+  quiz_enabled: string;
+  quiz_daily_limit: string;
+  quiz_reward_coins: string;
+  tap_game_enabled: string;
+  tap_game_cooldown_minutes: string;
+  tap_game_max_coins: string;
+  maintenance_mode: string;
+  maintenance_message: string;
+  popup_enabled: string;
+  popup_title: string;
+  popup_message: string;
+  popup_cta_text: string;
 }
 
 export interface DatabaseState {
@@ -225,6 +274,7 @@ export interface DatabaseState {
     redeemCodeId: number;
     notificationId: number;
     taskId: number;
+    raffleId: number;
   };
   users: DbUser[];
   ads: DbAd[];
@@ -235,6 +285,7 @@ export interface DatabaseState {
   notifications: DbNotification[];
   special_tasks: DbSpecialTask[];
   weekly_prize_history: WeeklyPrizeRecord[];
+  raffles: DbRaffleRound[];
   settings: AppSettings;
 }
 
@@ -301,6 +352,25 @@ const defaultSettings: AppSettings = {
   weekly_prize_1_coins: '200',
   weekly_prize_2_coins: '100',
   weekly_prize_3_coins: '50',
+  happy_hour_multiplier: '2',
+  happy_hour_ends_at: '0',
+  raffle_enabled: 'true',
+  raffle_ticket_cost: '10',
+  raffle_base_pool: '50',
+  raffle_house_cut_pct: '20',
+  raffle_max_tickets_per_user: '20',
+  quiz_enabled: 'true',
+  quiz_daily_limit: '3',
+  quiz_reward_coins: '10',
+  tap_game_enabled: 'true',
+  tap_game_cooldown_minutes: '120',
+  tap_game_max_coins: '20',
+  maintenance_mode: 'false',
+  maintenance_message: 'সাইট আপডেট ও মেইনটেন্যান্সের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+  popup_enabled: 'false',
+  popup_title: 'স্পেশাল বোনাস অফার!',
+  popup_message: 'আজ বেশি বেশি এড দেখুন আর লাকি স্পিন, ট্রেজার বক্স ও র‍্যাফেল জ্যাকপট থেকে বাড়তি কয়েন জিতে নিন!',
+  popup_cta_text: 'এড দেখা শুরু করুন',
 };
 
 function createInitialState(): DatabaseState {
@@ -314,6 +384,7 @@ function createInitialState(): DatabaseState {
       redeemCodeId: 0,
       notificationId: 0,
       taskId: 0,
+      raffleId: 0,
     },
     users: [],
     ads: [
@@ -405,6 +476,7 @@ function createInitialState(): DatabaseState {
     notifications: [],
     special_tasks: [],
     weekly_prize_history: [],
+    raffles: [],
     settings: { ...defaultSettings },
   };
 }
@@ -455,12 +527,20 @@ function loadDatabase(): DatabaseState {
       weekly_ads_week: typeof u.weekly_ads_week === 'string' ? u.weekly_ads_week : '',
       weekly_ads_count: typeof u.weekly_ads_count === 'number' ? u.weekly_ads_count : 0,
       weekly_coins_earned: typeof u.weekly_coins_earned === 'number' ? u.weekly_coins_earned : 0,
+      avatar_id: typeof u.avatar_id === 'string' && u.avatar_id ? u.avatar_id : 'cyber_miner',
+      quiz_date: typeof u.quiz_date === 'string' ? u.quiz_date : '',
+      quiz_count: typeof u.quiz_count === 'number' ? u.quiz_count : 0,
+      quiz_answered_ids: Array.isArray(u.quiz_answered_ids) ? u.quiz_answered_ids : [],
+      last_tap_game_at: typeof u.last_tap_game_at === 'number' ? u.last_tap_game_at : 0,
     }));
     const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
     const hydratedAds: DbAd[] = rawAds.map((a) => ({
       ...a,
       boost_expires_at: typeof a.boost_expires_at === 'number' ? a.boost_expires_at : 0,
       is_pinned: Boolean(a.is_pinned),
+      daily_views:
+        a.daily_views && typeof a.daily_views === 'object' ? { ...a.daily_views } : {},
+      coins_spent_total: typeof a.coins_spent_total === 'number' ? a.coins_spent_total : 0,
     }));
     const rawSessions = Array.isArray(parsed.view_sessions) ? parsed.view_sessions : [];
     const hydratedSessions: DbViewSession[] = rawSessions.map((s) => ({
@@ -482,6 +562,12 @@ function loadDatabase(): DatabaseState {
     const rawPrizeHistory = Array.isArray(parsed.weekly_prize_history)
       ? parsed.weekly_prize_history
       : [];
+    const rawRaffles = Array.isArray(parsed.raffles) ? parsed.raffles : [];
+    const hydratedRaffles: DbRaffleRound[] = rawRaffles.map((r) => ({
+      ...r,
+      tickets: Array.isArray(r.tickets) ? r.tickets : [],
+      total_tickets: typeof r.total_tickets === 'number' ? r.total_tickets : 0,
+    }));
     return {
       counters: { ...initial.counters, ...(parsed.counters || {}) },
       users: hydratedUsers,
@@ -493,6 +579,7 @@ function loadDatabase(): DatabaseState {
       notifications: rawNotifications,
       special_tasks: hydratedTasks,
       weekly_prize_history: rawPrizeHistory,
+      raffles: hydratedRaffles,
       settings: { ...defaultSettings, ...(parsed.settings || {}) },
     };
   } catch {

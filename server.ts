@@ -9,6 +9,7 @@ import {
   type AppSettings,
   type DbAd,
   type DbNotification,
+  type DbRaffleRound,
   type DbRedeemCode,
   type DbSpecialTask,
   type DbUser,
@@ -24,6 +25,98 @@ const SESSION_SECRET =
 
 const VALID_DURATIONS = [10, 15, 20, 30, 45, 60];
 const BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
+const VALID_AVATARS = new Set([
+  'cyber_miner',
+  'gold_crown',
+  'robo_bot',
+  'diamond_ace',
+  'rocket_pilot',
+  'phoenix_wing',
+  'emerald_shield',
+  'thunder_bolt',
+]);
+
+interface QuizQuestionDef {
+  id: number;
+  questionBn: string;
+  optionsBn: string[];
+  correctIndex: number;
+}
+
+const QUIZ_BANK: QuizQuestionDef[] = [
+  {
+    id: 1,
+    questionBn: 'বাংলাদেশের স্বাধীনতার দিবস কোন তারিখে পালিত হয়?',
+    optionsBn: ['২১ ফেব্রুয়ারি', '২৬ মার্চ', '১৬ ডিসেম্বর', '৭ মার্চ'],
+    correctIndex: 1,
+  },
+  {
+    id: 2,
+    questionBn: 'ইন্টারনেটের ওয়েব ঠিকানার শুরুতে নিরাপদ সংযোগের জন্য কোনটি থাকে?',
+    optionsBn: ['FTP://', 'HTTPS://', 'MAIL://', 'DNS://'],
+    correctIndex: 1,
+  },
+  {
+    id: 3,
+    questionBn: 'বিকাশ ও নগদ কোন ধরনের আর্থিক সেবা?',
+    optionsBn: ['মোবাইল ফিন্যান্সিয়াল সার্ভিস', 'কুরিয়ার সার্ভিস', 'টেলিকম প্যাকেজ', 'ই-কমার্স স্টোর'],
+    correctIndex: 0,
+  },
+  {
+    id: 4,
+    questionBn: '১ মেগাবাইট (MB) সমান কত কিলোবাইট (KB)?',
+    optionsBn: ['৫০০ KB', '১০০০ MB', '১০২৪ KB', '২০৪৮ KB'],
+    correctIndex: 2,
+  },
+  {
+    id: 5,
+    questionBn: '19-20 Ad mining-এ প্রতিদিন কয়েন জমানোর সবচেয়ে দ্রুত উপায় কোনটি?',
+    optionsBn: ['রেফারেল ও নিয়মিত এড দেখা', 'শুধু লগআউট করে থাকা', 'পাসওয়ার্ড শেয়ার করা', 'একই ভুল পাসওয়ার্ড দেওয়া'],
+    correctIndex: 0,
+  },
+  {
+    id: 6,
+    questionBn: 'বাংলাদেশের জাতীয় ফল কোনটি?',
+    optionsBn: ['আম', 'কাঁঠাল', 'লিচু', 'কলা'],
+    correctIndex: 1,
+  },
+  {
+    id: 7,
+    questionBn: 'কম্পিউটারের মস্তিষ্ক কাকে বলা হয়?',
+    optionsBn: ['RAM', 'CPU', 'Monitor', 'Mouse'],
+    correctIndex: 1,
+  },
+  {
+    id: 8,
+    questionBn: 'পৃথিবীর সবচেয়ে বড় মহাসাগর কোনটি?',
+    optionsBn: ['আটলান্টিক', 'ভারত মহাসাগর', 'প্রশান্ত মহাসাগর', 'আর্কটিক'],
+    correctIndex: 2,
+  },
+  {
+    id: 9,
+    questionBn: 'একটি সপ্তাহে মোট কত ঘন্টা থাকে?',
+    optionsBn: ['১৪৪ ঘন্টা', '১৬৮ ঘন্টা', '১৮০ ঘন্টা', '১২০ ঘন্টা'],
+    correctIndex: 1,
+  },
+  {
+    id: 10,
+    questionBn: 'VIP Gold লেভেলে উঠলে কী সুবিধা পাওয়া যায়?',
+    optionsBn: ['কম এড রিওয়ার্ড', 'প্রতি এডে বাড়তি বোনাস ও কম উইথড্র ফি', 'অটো লগআউট', 'কয়েন কমে যায়'],
+    correctIndex: 1,
+  },
+  {
+    id: 11,
+    questionBn: 'বাংলাদেশের মুদ্রার নাম কী?',
+    optionsBn: ['রুপি', 'দিনার', 'টাকা', 'রিয়াল'],
+    correctIndex: 2,
+  },
+  {
+    id: 12,
+    questionBn: 'সৌরজগতের সবচেয়ে বড় গ্রহ কোনটি?',
+    optionsBn: ['মঙ্গল', 'বৃহস্পতি', 'শনি', 'পৃথিবী'],
+    correctIndex: 1,
+  },
+];
 
 interface AuthenticatedRequest extends Request {
   authUser?: DbUser;
@@ -183,6 +276,111 @@ function getDhakaDateInfo(ts = Date.now()) {
   ).padStart(2, '0')}`;
 
   return { today, yesterday, week, prevWeek, month };
+}
+
+function getLastNDhakaDates(daysCount = 7): { date: string; label: string }[] {
+  const now = Date.now();
+  const list: { date: string; label: string }[] = [];
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const dhakaMs = now - i * 24 * 60 * 60 * 1000 + 6 * 60 * 60 * 1000;
+    const d = new Date(dhakaMs);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    list.push({ date: `${y}-${m}-${day}`, label: `${day}/${m}` });
+  }
+  return list;
+}
+
+function getActiveHappyHourInfo() {
+  const endsAt = Number.parseInt(store.settings.happy_hour_ends_at || '0', 10) || 0;
+  const now = Date.now();
+  if (endsAt <= now) {
+    return { active: false, multiplier: 1, endsAt: 0 };
+  }
+  const rawMult = Number.parseFloat(store.settings.happy_hour_multiplier || '2') || 2;
+  const multiplier = Math.max(1, Math.min(5, rawMult));
+  return {
+    active: multiplier > 1,
+    multiplier,
+    endsAt,
+  };
+}
+
+function computeRaffleJackpot(round: DbRaffleRound): number {
+  const ticketRevenue = round.total_tickets * round.ticket_cost;
+  const poolFromTickets = Math.floor((ticketRevenue * Math.max(0, 100 - round.house_cut_pct)) / 100);
+  return round.base_pool + poolFromTickets;
+}
+
+function getOrCreateOpenRaffleRound(): DbRaffleRound {
+  const open = store.raffles.find((r) => r.status === 'open');
+  if (open) return open;
+
+  store.counters.raffleId += 1;
+  const ticketCost = Math.max(1, Number.parseInt(store.settings.raffle_ticket_cost, 10) || 10);
+  const basePool = Math.max(0, Number.parseInt(store.settings.raffle_base_pool, 10) || 50);
+  const houseCutPct = Math.max(
+    0,
+    Math.min(80, Number.parseInt(store.settings.raffle_house_cut_pct, 10) || 20)
+  );
+  const round: DbRaffleRound = {
+    id: store.counters.raffleId,
+    title: `জ্যাকপট রাউন্ড #${store.counters.raffleId}`,
+    ticket_cost: ticketCost,
+    base_pool: basePool,
+    house_cut_pct: houseCutPct,
+    status: 'open',
+    tickets: [],
+    total_tickets: 0,
+    created_at: Date.now(),
+    drawn_at: null,
+  };
+  store.raffles.push(round);
+  if (store.raffles.length > 30) {
+    const idx = store.raffles.findIndex((r) => r.status === 'drawn');
+    if (idx !== -1) store.raffles.splice(idx, 1);
+  }
+  saveDatabase();
+  return round;
+}
+
+function sanitizeRaffleRound(round: DbRaffleRound, userId?: number) {
+  const myEntry = userId ? round.tickets.find((t) => t.user_id === userId) : undefined;
+  const myTickets = myEntry ? myEntry.count : 0;
+  const jackpotPool = computeRaffleJackpot(round);
+  const myChancePct =
+    round.total_tickets > 0 ? Math.round((myTickets / round.total_tickets) * 1000) / 10 : 0;
+  return {
+    id: round.id,
+    title: round.title,
+    ticket_cost: round.ticket_cost,
+    base_pool: round.base_pool,
+    house_cut_pct: round.house_cut_pct,
+    status: round.status,
+    total_tickets: round.total_tickets,
+    participants_count: round.tickets.length,
+    jackpot_pool: jackpotPool,
+    my_tickets: myTickets,
+    my_chance_pct: myChancePct,
+    winner_uid: round.winner_uid,
+    winner_name: round.winner_name,
+    winner_prize: round.winner_prize,
+    created_at: round.created_at,
+    drawn_at: round.drawn_at ?? null,
+  };
+}
+
+function ensureNotMaintenance(req: AuthenticatedRequest, res: Response): boolean {
+  if (store.settings.maintenance_mode === 'true' && req.authUser?.role !== 'admin') {
+    res.status(503).json({
+      error:
+        store.settings.maintenance_message?.trim() ||
+        'সাইট আপডেট ও মেইনটেন্যান্সের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+    });
+    return false;
+  }
+  return true;
 }
 
 function getWeeklyPrizeAmounts() {
@@ -544,6 +742,9 @@ function sanitizeUser(user: DbUser, includeAdminMeta = false) {
     achievements: getAchievementStatuses(user),
     unread_notifications: unreadCount,
     last_mystery_box_at: user.last_mystery_box_at ?? 0,
+    avatar_id: user.avatar_id || 'cyber_miner',
+    last_tap_game_at: user.last_tap_game_at ?? 0,
+    quiz_answered_today: user.quiz_date === today ? user.quiz_count ?? 0 : 0,
     created_at: user.created_at,
     ...(includeAdminMeta
       ? {
@@ -929,6 +1130,53 @@ async function startServer() {
     res.json({ user: sanitizeUser(user) });
   });
 
+  app.put('/api/auth/profile', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.authUser!;
+    const { name, avatarId } = req.body as { name?: unknown; avatarId?: unknown };
+
+    if (typeof name === 'string') {
+      const cleanName = name.trim();
+      if (cleanName.length < 2 || cleanName.length > 60) {
+        res.status(400).json({ error: 'নাম ২ থেকে ৬০ অক্ষরের মধ্যে হতে হবে।' });
+        return;
+      }
+      user.name = cleanName;
+    }
+
+    if (typeof avatarId === 'string') {
+      if (!VALID_AVATARS.has(avatarId)) {
+        res.status(400).json({ error: 'অবৈধ অবতার নির্বাচন করা হয়েছে।' });
+        return;
+      }
+      user.avatar_id = avatarId;
+    }
+
+    saveDatabase();
+    res.json({ user: sanitizeUser(user) });
+  });
+
+  app.post('/api/auth/change-password', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.authUser!;
+    const { currentPassword, newPassword } = req.body as {
+      currentPassword?: unknown;
+      newPassword?: unknown;
+    };
+
+    if (typeof currentPassword !== 'string' || !verifyPassword(currentPassword, user.password_hash)) {
+      res.status(401).json({ error: 'বর্তমান পাসওয়ার্ড সঠিক নয়।' });
+      return;
+    }
+
+    if (typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 100) {
+      res.status(400).json({ error: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
+      return;
+    }
+
+    user.password_hash = hashPassword(newPassword);
+    saveDatabase();
+    res.json({ ok: true });
+  });
+
   // Home Ad Feed (configurable per-ad cooldown & hourly click stats)
   app.get('/api/ads', (req: AuthenticatedRequest, res) => {
     const currentUser = extractBearerUser(req);
@@ -958,6 +1206,7 @@ async function startServer() {
     }
 
     const currentVip = currentUser ? getUserVipInfo(currentUser) : null;
+    const happyHour = getActiveHappyHourInfo();
     const visibleAds = store.ads
       .filter((ad) => {
         if (ad.status !== 'active') return false;
@@ -989,6 +1238,9 @@ async function startServer() {
         const pricing = getDurationPricing(ad.duration_seconds);
         const baseReward = ad.is_admin_ad ? ad.reward_coins : pricing.rewardCoins;
         const vipBonus = currentVip ? Math.floor((baseReward * currentVip.bonusPercent) / 100) : 0;
+        const happyBonus = happyHour.active
+          ? Math.floor((baseReward + vipBonus) * (happyHour.multiplier - 1))
+          : 0;
         const isBoosted = (ad.boost_expires_at || 0) > now;
         return {
           id: ad.id,
@@ -1000,7 +1252,8 @@ async function startServer() {
           duration_seconds: ad.duration_seconds,
           base_reward_coins: baseReward,
           vip_bonus_coins: vipBonus,
-          reward_coins: baseReward + vipBonus,
+          happy_hour_bonus_coins: happyBonus,
+          reward_coins: baseReward + vipBonus + happyBonus,
           owner_cost_coins: pricing.ownerCostCoins,
           is_admin_ad: ad.is_admin_ad,
           is_boosted: isBoosted,
@@ -1020,10 +1273,11 @@ async function startServer() {
           nextSlotSeconds: 0,
         };
 
-    res.json({ ads: visibleAds, hourlyStats });
+    res.json({ ads: visibleAds, hourlyStats, happyHour });
   });
 
   app.post('/api/ads/:id/start-view', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
     const user = req.authUser!;
     const adId = Number.parseInt(String(req.params.id), 10);
     const ad = store.ads.find((a) => a.id === adId);
@@ -1092,7 +1346,11 @@ async function startServer() {
     const baseReward = ad.is_admin_ad ? ad.reward_coins : pricing.rewardCoins;
     const vipInfo = getUserVipInfo(user);
     const vipBonus = Math.floor((baseReward * vipInfo.bonusPercent) / 100);
-    const rewardCoins = baseReward + vipBonus;
+    const happyHour = getActiveHappyHourInfo();
+    const happyBonus = happyHour.active
+      ? Math.floor((baseReward + vipBonus) * (happyHour.multiplier - 1))
+      : 0;
+    const rewardCoins = baseReward + vipBonus + happyBonus;
     res.json({
       sessionId,
       durationSeconds: ad.duration_seconds,
@@ -1126,6 +1384,7 @@ async function startServer() {
   });
 
   app.post('/api/ads/:id/complete-view', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
     const user = req.authUser!;
     const adId = Number.parseInt(String(req.params.id), 10);
     const { sessionId, adClicked, isAutoPlay } = req.body as {
@@ -1177,12 +1436,16 @@ async function startServer() {
     const baseReward = ad.is_admin_ad ? ad.reward_coins : pricing.rewardCoins;
     const vipInfo = getUserVipInfo(user);
     const vipBonus = Math.floor((baseReward * vipInfo.bonusPercent) / 100);
-    const rewardCoins = baseReward + vipBonus;
+    const happyHour = getActiveHappyHourInfo();
+    const happyBonus = happyHour.active
+      ? Math.floor((baseReward + vipBonus) * (happyHour.multiplier - 1))
+      : 0;
+    const rewardCoins = baseReward + vipBonus + happyBonus;
 
     session.completed_at = now;
     session.coins_awarded = rewardCoins;
 
-    rolloverUserPeriods(user);
+    const { today } = rolloverUserPeriods(user);
 
     user.coins += rewardCoins;
     user.total_ads_viewed += 1;
@@ -1193,6 +1456,18 @@ async function startServer() {
     user.monthly_ads_count += 1;
     user.monthly_coins_earned += rewardCoins;
     ad.views_count += 1;
+
+    // Record daily view analytics & coin spend per ad
+    if (!ad.daily_views || typeof ad.daily_views !== 'object') {
+      ad.daily_views = {};
+    }
+    ad.daily_views[today] = (ad.daily_views[today] || 0) + 1;
+    const dateKeys = Object.keys(ad.daily_views).sort();
+    if (dateKeys.length > 14) {
+      for (const oldKey of dateKeys.slice(0, dateKeys.length - 14)) {
+        delete ad.daily_views[oldKey];
+      }
+    }
 
     if (store.settings.spin_enabled !== 'false') {
       const adsPerTicket = Math.max(
@@ -1236,6 +1511,7 @@ async function startServer() {
       if (owner) {
         owner.total_views_received += 1;
         owner.coins = Math.max(0, owner.coins - pricing.ownerCostCoins);
+        ad.coins_spent_total = (ad.coins_spent_total ?? 0) + pricing.ownerCostCoins;
       }
     }
 
@@ -1483,6 +1759,293 @@ async function startServer() {
     });
   });
 
+  // Coin Raffle Draw, Daily Quiz & Fast Tap Miner Arcade APIs
+  const tapGameSessions = new Map<string, { userId: number; startedAt: number }>();
+
+  function buildQuizPayload(user: DbUser | null) {
+    const { today } = getDhakaDateInfo();
+    const enabled = store.settings.quiz_enabled !== 'false';
+    const dailyLimit = Math.max(1, Math.min(12, Number.parseInt(store.settings.quiz_daily_limit, 10) || 3));
+    const rewardCoins = Math.max(1, Number.parseInt(store.settings.quiz_reward_coins, 10) || 10);
+
+    let answeredToday = 0;
+    let answeredIds: number[] = [];
+    if (user && user.quiz_date === today) {
+      answeredToday = user.quiz_count ?? 0;
+      answeredIds = Array.isArray(user.quiz_answered_ids) ? user.quiz_answered_ids : [];
+    }
+
+    const availableQuestions = QUIZ_BANK.filter((q) => !answeredIds.includes(q.id));
+    const nextQ =
+      enabled && answeredToday < dailyLimit && availableQuestions.length > 0
+        ? availableQuestions[(answeredToday + (user?.id ?? 0)) % availableQuestions.length]
+        : null;
+
+    return {
+      enabled,
+      answeredToday,
+      dailyLimit,
+      rewardCoins,
+      question: nextQ
+        ? { id: nextQ.id, questionBn: nextQ.questionBn, optionsBn: nextQ.optionsBn }
+        : null,
+    };
+  }
+
+  app.get('/api/games/overview', (req: AuthenticatedRequest, res) => {
+    const user = extractBearerUser(req);
+    const activeRound = getOrCreateOpenRaffleRound();
+    const maxPerUser = Math.max(
+      1,
+      Number.parseInt(store.settings.raffle_max_tickets_per_user, 10) || 20
+    );
+    const recentWinners = store.raffles
+      .filter((r) => r.status === 'drawn' && r.winner_uid)
+      .sort((a, b) => (b.drawn_at || 0) - (a.drawn_at || 0))
+      .slice(0, 5)
+      .map((r) => sanitizeRaffleRound(r, user?.id));
+
+    const tapCooldownMin = Math.max(
+      1,
+      Number.parseInt(store.settings.tap_game_cooldown_minutes, 10) || 120
+    );
+    const tapMaxCoins = Math.max(1, Number.parseInt(store.settings.tap_game_max_coins, 10) || 20);
+    const lastTapAt = user?.last_tap_game_at ?? 0;
+    const nextTapAt = lastTapAt > 0 ? lastTapAt + tapCooldownMin * 60 * 1000 : 0;
+
+    res.json({
+      raffle: {
+        enabled: store.settings.raffle_enabled !== 'false',
+        maxTicketsPerUser: maxPerUser,
+        activeRound: sanitizeRaffleRound(activeRound, user?.id),
+        recentWinners,
+      },
+      quiz: buildQuizPayload(user),
+      tapGame: {
+        enabled: store.settings.tap_game_enabled !== 'false',
+        cooldownMinutes: tapCooldownMin,
+        maxCoins: tapMaxCoins,
+        lastPlayedAt: lastTapAt,
+        nextPlayAt: nextTapAt,
+      },
+    });
+  });
+
+  app.post('/api/raffle/buy', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
+    const user = req.authUser!;
+    if (store.settings.raffle_enabled === 'false') {
+      res.status(403).json({ error: 'লটারি / র‍্যাফেল ড্র বর্তমানে বন্ধ রয়েছে।' });
+      return;
+    }
+
+    const rawCount = Number((req.body as { count?: unknown }).count ?? 1);
+    const count = Math.floor(rawCount);
+    const maxPerUser = Math.max(
+      1,
+      Number.parseInt(store.settings.raffle_max_tickets_per_user, 10) || 20
+    );
+    if (!Number.isFinite(count) || count < 1 || count > maxPerUser) {
+      res.status(400).json({ error: `একবারে ১ থেকে ${maxPerUser}টি টিকিট কিনতে পারবেন।` });
+      return;
+    }
+
+    const round = getOrCreateOpenRaffleRound();
+    const existing = round.tickets.find((t) => t.user_id === user.id);
+    const currentMine = existing ? existing.count : 0;
+    if (currentMine + count > maxPerUser) {
+      res.status(400).json({
+        error: `এক রাউন্ডে সর্বোচ্চ ${maxPerUser}টি টিকিট কেনা যায় (আপনার আছে ${currentMine}টি)।`,
+      });
+      return;
+    }
+
+    const totalCost = count * round.ticket_cost;
+    if (user.coins < totalCost) {
+      res.status(400).json({ error: `${count}টি টিকিটের জন্য ${totalCost} কয়েন প্রয়োজন।` });
+      return;
+    }
+
+    user.coins -= totalCost;
+    user.xp = (user.xp ?? 0) + count * 5;
+    if (existing) {
+      existing.count += count;
+      existing.name = user.name;
+    } else {
+      round.tickets.push({
+        user_id: user.id,
+        uid: user.uid,
+        name: user.name,
+        count,
+      });
+    }
+    round.total_tickets += count;
+    saveDatabase();
+
+    res.json({
+      countBought: count,
+      totalCost,
+      activeRound: sanitizeRaffleRound(round, user.id),
+      user: sanitizeUser(user),
+    });
+  });
+
+  app.post('/api/games/quiz/answer', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
+    const user = req.authUser!;
+    if (store.settings.quiz_enabled === 'false') {
+      res.status(403).json({ error: 'ডেইলি কুইজ বর্তমানে বন্ধ রয়েছে।' });
+      return;
+    }
+
+    const { questionId, selectedIndex } = req.body as {
+      questionId?: unknown;
+      selectedIndex?: unknown;
+    };
+    const qId = Number(questionId);
+    const ansIdx = Number(selectedIndex);
+    const question = QUIZ_BANK.find((q) => q.id === qId);
+    if (!question || !Number.isInteger(ansIdx) || ansIdx < 0 || ansIdx >= question.optionsBn.length) {
+      res.status(400).json({ error: 'সঠিক প্রশ্ন ও উত্তর নির্বাচন করুন।' });
+      return;
+    }
+
+    const { today } = rolloverUserPeriods(user);
+    if (user.quiz_date !== today) {
+      user.quiz_date = today;
+      user.quiz_count = 0;
+      user.quiz_answered_ids = [];
+    }
+
+    const dailyLimit = Math.max(1, Math.min(12, Number.parseInt(store.settings.quiz_daily_limit, 10) || 3));
+    if ((user.quiz_count ?? 0) >= dailyLimit) {
+      res.status(400).json({ error: `আজকের সর্বোচ্চ ${dailyLimit}টি কুইজ শেষ হয়েছে। আগামীকাল আবার খেলুন!` });
+      return;
+    }
+    if ((user.quiz_answered_ids ?? []).includes(question.id)) {
+      res.status(400).json({ error: 'এই প্রশ্নের উত্তর আজ ইতিমধ্যে দিয়েছেন।' });
+      return;
+    }
+
+    user.quiz_count = (user.quiz_count ?? 0) + 1;
+    user.quiz_answered_ids = [...(user.quiz_answered_ids ?? []), question.id];
+
+    const rewardCoins = Math.max(1, Number.parseInt(store.settings.quiz_reward_coins, 10) || 10);
+    const correct = ansIdx === question.correctIndex;
+    let coinsAwarded = 0;
+
+    if (correct) {
+      coinsAwarded = rewardCoins;
+      user.coins += rewardCoins;
+      user.daily_coins_earned += rewardCoins;
+      user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + rewardCoins;
+      user.monthly_coins_earned += rewardCoins;
+      user.xp = (user.xp ?? 0) + 15;
+    }
+
+    saveDatabase();
+    res.json({
+      correct,
+      correctIndex: question.correctIndex,
+      coinsAwarded,
+      user: sanitizeUser(user),
+      quiz: buildQuizPayload(user),
+    });
+  });
+
+  app.post('/api/games/tap/start', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
+    const user = req.authUser!;
+    if (store.settings.tap_game_enabled === 'false') {
+      res.status(403).json({ error: 'ট্যাপ মাইনিং গেম বর্তমানে বন্ধ রয়েছে।' });
+      return;
+    }
+
+    const now = Date.now();
+    const cooldownMins = Math.max(
+      1,
+      Number.parseInt(store.settings.tap_game_cooldown_minutes, 10) || 120
+    );
+    const cooldownMs = cooldownMins * 60 * 1000;
+    const lastPlayed = user.last_tap_game_at ?? 0;
+    if (lastPlayed > 0 && now - lastPlayed < cooldownMs) {
+      const remMins = Math.max(1, Math.ceil((cooldownMs - (now - lastPlayed)) / 60000));
+      res.status(400).json({ error: `পরবর্তী ট্যাপ চ্যালেঞ্জ খেলতে আরও ${remMins} মিনিট অপেক্ষা করুন।` });
+      return;
+    }
+
+    const sessionId = crypto.randomUUID();
+    tapGameSessions.set(sessionId, { userId: user.id, startedAt: now });
+    if (tapGameSessions.size > 1000) {
+      const oldest = tapGameSessions.keys().next().value;
+      if (oldest) tapGameSessions.delete(oldest);
+    }
+    res.json({ sessionId, durationSeconds: 10 });
+  });
+
+  app.post('/api/games/tap/claim', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
+    const user = req.authUser!;
+    const { sessionId, taps } = req.body as { sessionId?: unknown; taps?: unknown };
+    if (typeof sessionId !== 'string' || !sessionId) {
+      res.status(400).json({ error: 'অবৈধ গেম সেশন।' });
+      return;
+    }
+    const sess = tapGameSessions.get(sessionId);
+    if (!sess || sess.userId !== user.id) {
+      res.status(400).json({ error: 'গেম সেশন পাওয়া যায়নি বা মেয়াদ শেষ হয়েছে।' });
+      return;
+    }
+
+    const now = Date.now();
+    if (now - sess.startedAt < 8500) {
+      res.status(400).json({ error: 'গেমের ১০ সেকেন্ড সম্পূর্ণ করুন!' });
+      return;
+    }
+    tapGameSessions.delete(sessionId);
+
+    const cooldownMins = Math.max(
+      1,
+      Number.parseInt(store.settings.tap_game_cooldown_minutes, 10) || 120
+    );
+    const cooldownMs = cooldownMins * 60 * 1000;
+    const lastPlayed = user.last_tap_game_at ?? 0;
+    if (lastPlayed > 0 && now - lastPlayed < cooldownMs) {
+      res.status(400).json({ error: 'গেম কুলডাউন চলছে।' });
+      return;
+    }
+
+    const cleanTaps = Math.min(120, Math.max(0, Math.floor(Number(taps) || 0)));
+    const maxCoins = Math.max(1, Number.parseInt(store.settings.tap_game_max_coins, 10) || 20);
+    const coinsAwarded =
+      cleanTaps < 5 ? 0 : Math.min(maxCoins, Math.max(1, Math.round((cleanTaps / 50) * maxCoins)));
+
+    rolloverUserPeriods(user);
+    user.last_tap_game_at = now;
+    user.coins += coinsAwarded;
+    user.daily_coins_earned += coinsAwarded;
+    user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + coinsAwarded;
+    user.monthly_coins_earned += coinsAwarded;
+    user.xp = (user.xp ?? 0) + 15;
+
+    if (coinsAwarded > 0) {
+      pushNotification(
+        user.id,
+        'ট্যাপ মাইনিং রিওয়ার্ড!',
+        `${cleanTaps} ট্যাপ করে +${coinsAwarded} বোনাস কয়েন জিতেছেন!`,
+        'reward'
+      );
+    }
+    saveDatabase();
+
+    res.json({
+      taps: cleanTaps,
+      coinsAwarded,
+      nextPlayAt: now + cooldownMs,
+      user: sanitizeUser(user),
+    });
+  });
+
   app.get('/api/notifications', requireAuth, (req: AuthenticatedRequest, res) => {
     const user = req.authUser!;
     const items = store.notifications
@@ -1615,6 +2178,7 @@ async function startServer() {
         rank: idx + 1,
         uid: u.uid,
         name: u.name,
+        avatar_id: u.avatar_id || 'cyber_miner',
         ads_viewed: u.daily_ads_count,
         coins_earned: u.daily_coins_earned,
       }));
@@ -1636,6 +2200,7 @@ async function startServer() {
         rank: idx + 1,
         uid: u.uid,
         name: u.name,
+        avatar_id: u.avatar_id || 'cyber_miner',
         ads_viewed: u.weekly_ads_count ?? 0,
         coins_earned: u.weekly_coins_earned ?? 0,
       }));
@@ -1651,6 +2216,7 @@ async function startServer() {
         rank: idx + 1,
         uid: u.uid,
         name: u.name,
+        avatar_id: u.avatar_id || 'cyber_miner',
         ads_viewed: u.monthly_ads_count,
         coins_earned: u.monthly_coins_earned,
       }));
@@ -1678,13 +2244,37 @@ async function startServer() {
     });
   });
 
-  // User Adsterra Links (Profile Section, max 10)
+  // User Adsterra Links (Profile Section, max 10) + 7-Day ROI Analytics
   app.get('/api/my-links', requireAuth, (req: AuthenticatedRequest, res) => {
     const user = req.authUser!;
     const links = store.ads
       .filter((ad) => ad.owner_id === user.id && !ad.is_admin_ad)
       .sort((a, b) => b.created_at - a.created_at);
-    res.json({ links });
+
+    const last7Days = getLastNDhakaDates(7);
+    const dailySeries = last7Days.map((day) => {
+      const views = links.reduce((sum, link) => sum + (link.daily_views?.[day.date] || 0), 0);
+      return { date: day.date, label: day.label, views };
+    });
+    const viewsLast7Days = dailySeries.reduce((sum, item) => sum + item.views, 0);
+    const totalViewsAllTime = links.reduce((sum, link) => sum + link.views_count, 0);
+    const totalCoinsSpent = links.reduce((sum, link) => sum + (link.coins_spent_total ?? 0), 0);
+    const avgCostPerView =
+      totalViewsAllTime > 0 ? Math.round((totalCoinsSpent / totalViewsAllTime) * 10) / 10 : 0;
+    const topLink = [...links].sort((a, b) => b.views_count - a.views_count)[0] ?? null;
+
+    res.json({
+      links,
+      analytics: {
+        totalViewsAllTime,
+        viewsLast7Days,
+        totalCoinsSpent,
+        avgCostPerView,
+        topLinkTitle: topLink ? topLink.title : null,
+        topLinkViews: topLink ? topLink.views_count : 0,
+        dailySeries,
+      },
+    });
   });
 
   app.post('/api/my-links', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -2116,6 +2706,13 @@ async function startServer() {
       (a, b) => b.awarded_at - a.awarded_at
     );
 
+    const activeRaffle = sanitizeRaffleRound(getOrCreateOpenRaffleRound());
+    const raffleHistory = store.raffles
+      .filter((r) => r.status === 'drawn')
+      .sort((a, b) => (b.drawn_at || 0) - (a.drawn_at || 0))
+      .slice(0, 10)
+      .map((r) => sanitizeRaffleRound(r));
+
     res.json({
       users,
       ads,
@@ -2124,6 +2721,8 @@ async function startServer() {
       redeemCodes,
       specialTasks,
       weeklyPrizeHistory,
+      activeRaffle,
+      raffleHistory,
       settings: store.settings,
     });
   });
@@ -2633,6 +3232,93 @@ async function startServer() {
     res.json({ record });
   });
 
+  app.post('/api/admin/happy-hour', requireAdmin, (req, res) => {
+    const { hours, multiplier } = req.body as { hours?: unknown; multiplier?: unknown };
+    const cleanHours = Number(hours) || 0;
+    const cleanMult = Math.max(1.5, Math.min(5, Number(multiplier) || 2));
+
+    if (cleanHours <= 0) {
+      store.settings.happy_hour_ends_at = '0';
+      saveDatabase();
+      res.json({ settings: store.settings, active: false });
+      return;
+    }
+
+    const cappedHours = Math.min(72, cleanHours);
+    const endsAt = Date.now() + Math.round(cappedHours * 60 * 60 * 1000);
+    store.settings.happy_hour_multiplier = String(cleanMult);
+    store.settings.happy_hour_ends_at = String(endsAt);
+
+    for (const u of store.users) {
+      if (u.status === 'active') {
+        pushNotification(
+          u.id,
+          `হ্যাপি আওয়ার ${cleanMult}x চালু!`,
+          `আগামী ${cappedHours} ঘন্টা সব এড দেখলেই পাবেন ${cleanMult}x কয়েন বোনাস!`,
+          'reward'
+        );
+      }
+    }
+    saveDatabase();
+    res.json({ settings: store.settings, active: true, endsAt, multiplier: cleanMult });
+  });
+
+  app.post('/api/admin/raffle/draw', requireAdmin, (_req, res) => {
+    const round = getOrCreateOpenRaffleRound();
+    if (round.total_tickets < 1 || round.tickets.length === 0) {
+      res.status(400).json({ error: 'এখনো কেউ এই রাউন্ডের লটারি টিকিট কেনেনি।' });
+      return;
+    }
+
+    let roll = crypto.randomInt(0, round.total_tickets);
+    let winningTicket = round.tickets[0];
+    for (const entry of round.tickets) {
+      if (roll < entry.count) {
+        winningTicket = entry;
+        break;
+      }
+      roll -= entry.count;
+    }
+
+    const prizeCoins = computeRaffleJackpot(round);
+    const winner = store.users.find((u) => u.id === winningTicket.user_id);
+    if (winner) {
+      rolloverUserPeriods(winner);
+      winner.coins += prizeCoins;
+      winner.daily_coins_earned += prizeCoins;
+      winner.weekly_coins_earned = (winner.weekly_coins_earned ?? 0) + prizeCoins;
+      winner.monthly_coins_earned += prizeCoins;
+      winner.xp = (winner.xp ?? 0) + 100;
+    }
+
+    round.status = 'drawn';
+    round.drawn_at = Date.now();
+    round.winner_uid = winningTicket.uid;
+    round.winner_name = winningTicket.name;
+    round.winner_prize = prizeCoins;
+
+    for (const u of store.users) {
+      if (u.status === 'active') {
+        pushNotification(
+          u.id,
+          winner && u.id === winner.id ? 'অভিনন্দন! আপনি জ্যাকপট জিতেছেন!' : 'র‍্যাফেল জ্যাকপট রেজাল্ট!',
+          winner && u.id === winner.id
+            ? `"${round.title}" লটারি ড্র-তে আপনি +${prizeCoins} জ্যাকপট কয়েন জিতেছেন!`
+            : `"${round.title}" জ্যাকপট (${prizeCoins} কয়েন) জিতেছেন ${winningTicket.name} (${winningTicket.uid})!`,
+          'reward'
+        );
+      }
+    }
+
+    const nextRound = getOrCreateOpenRaffleRound();
+    saveDatabase();
+
+    res.json({
+      drawnRound: sanitizeRaffleRound(round),
+      activeRaffle: sanitizeRaffleRound(nextRound),
+    });
+  });
+
   app.post('/api/admin/change-password', requireAdmin, (req: AuthenticatedRequest, res) => {
     const admin = req.authUser!;
     const { currentPassword, newPassword, newEmail } = req.body as {
@@ -2732,11 +3418,35 @@ async function startServer() {
       'weekly_prize_1_coins',
       'weekly_prize_2_coins',
       'weekly_prize_3_coins',
+      'happy_hour_multiplier',
+      'happy_hour_ends_at',
+      'raffle_enabled',
+      'raffle_ticket_cost',
+      'raffle_base_pool',
+      'raffle_house_cut_pct',
+      'raffle_max_tickets_per_user',
+      'quiz_enabled',
+      'quiz_daily_limit',
+      'quiz_reward_coins',
+      'tap_game_enabled',
+      'tap_game_cooldown_minutes',
+      'tap_game_max_coins',
+      'maintenance_mode',
+      'maintenance_message',
+      'popup_enabled',
+      'popup_title',
+      'popup_message',
+      'popup_cta_text',
     ];
 
     for (const key of allowedKeys) {
       if (typeof incoming[key] === 'string') {
-        const limit = key === 'site_notice_text' ? 240 : 80;
+        const limit =
+          key === 'site_notice_text' ||
+          key === 'maintenance_message' ||
+          key === 'popup_message'
+            ? 320
+            : 80;
         store.settings[key] = incoming[key].trim().slice(0, limit);
       }
     }

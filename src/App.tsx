@@ -9,10 +9,13 @@ import {
   Home,
   LogIn,
   LogOut,
+  RefreshCw,
   ShieldCheck,
+  Sparkles,
   Trophy,
   User as UserIcon,
   Wallet,
+  Wrench,
   X,
 } from 'lucide-react';
 import { api, getAuthToken, setAuthToken } from './api';
@@ -25,7 +28,13 @@ import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { WalletView } from './components/WalletView';
 import { LanguageProvider, useLanguage, type Lang } from './i18n';
-import type { AppSettings, UserLink, UserNotification, UserProfile } from './types';
+import type {
+  AppSettings,
+  LinkAnalyticsSummary,
+  UserLink,
+  UserNotification,
+  UserProfile,
+} from './types';
 
 const DEFAULT_SETTINGS: AppSettings = {
   bkash_number: '01700000000',
@@ -87,6 +96,25 @@ const DEFAULT_SETTINGS: AppSettings = {
   weekly_prize_1_coins: '200',
   weekly_prize_2_coins: '100',
   weekly_prize_3_coins: '50',
+  happy_hour_multiplier: '2',
+  happy_hour_ends_at: '0',
+  raffle_enabled: 'true',
+  raffle_ticket_cost: '20',
+  raffle_base_pool: '100',
+  raffle_house_cut_pct: '15',
+  raffle_max_tickets_per_user: '20',
+  quiz_enabled: 'true',
+  quiz_daily_limit: '3',
+  quiz_reward_coins: '10',
+  tap_game_enabled: 'true',
+  tap_game_cooldown_minutes: '120',
+  tap_game_max_coins: '20',
+  maintenance_mode: 'false',
+  maintenance_message: 'সিস্টেম আপডেটের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+  popup_enabled: 'false',
+  popup_title: 'স্বাগতম 19-20 Ad mining-এ!',
+  popup_message: 'প্রতিদিন এড দেখুন, লাকি স্পিন ঘোরান এবং কুইজ ও র‍্যাফেল জ্যাকপটে অংশ নিন!',
+  popup_cta_text: 'ঠিক আছে, শুরু করি',
 };
 
 type AppTab = 'home' | 'leaderboard' | 'profile' | 'wallet' | 'admin';
@@ -107,8 +135,10 @@ function AppContent() {
   >('withdraw');
   const [user, setUser] = useState<UserProfile | null>(null);
   const [myLinks, setMyLinks] = useState<UserLink[]>([]);
+  const [linkAnalytics, setLinkAnalytics] = useState<LinkAnalyticsSummary | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [promoModalOpen, setPromoModalOpen] = useState(false);
   const [initialReferralCode, setInitialReferralCode] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
@@ -164,13 +194,16 @@ function AppContent() {
   const loadUserLinks = useCallback(async (loggedInUser: UserProfile | null) => {
     if (!loggedInUser) {
       setMyLinks([]);
+      setLinkAnalytics(null);
       return;
     }
     try {
       const res = await api.getMyLinks();
       setMyLinks(res.links);
+      setLinkAnalytics(res.analytics ?? null);
     } catch {
       setMyLinks([]);
+      setLinkAnalytics(null);
     }
   }, []);
 
@@ -265,10 +298,45 @@ function AppContent() {
     }
   };
 
+  const isMaintenanceBlocking =
+    settings.maintenance_mode === 'true' && user?.role !== 'admin';
+
+  // Delayed Promo/Welcome Popup (>= 10s dwell rule, max once per session)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (isMaintenanceBlocking) return;
+    if (settings.popup_enabled !== 'true' || !settings.popup_message?.trim()) return;
+
+    const promoKey = `admint_promo_seen_${settings.popup_title}_${settings.popup_message}`.slice(0, 80);
+    try {
+      if (window.sessionStorage.getItem(promoKey) === '1') return;
+    } catch {
+      // ignore storage errors
+    }
+
+    const timerId = window.setTimeout(() => {
+      setPromoModalOpen(true);
+      try {
+        window.sessionStorage.setItem(promoKey, '1');
+      } catch {
+        // ignore
+      }
+    }, 10500);
+
+    return () => window.clearTimeout(timerId);
+  }, [isMaintenanceBlocking, settings.popup_enabled, settings.popup_title, settings.popup_message]);
+
+  useEffect(() => {
+    if (activeTab === 'profile' && user) {
+      void loadUserLinks(user);
+    }
+  }, [activeTab, user?.id, loadUserLinks]);
+
   const handleLogout = () => {
     setAuthToken(null);
     setUser(null);
     setMyLinks([]);
+    setLinkAnalytics(null);
     setNotifications([]);
     setUnreadCount(0);
     setNotifOpen(false);
@@ -294,6 +362,60 @@ function AppContent() {
     setWalletInitialSection('subscribe');
     setActiveTab('wallet');
   };
+
+  if (isMaintenanceBlocking) {
+    return (
+      <div className="min-h-screen bg-[#0E1628] text-[#F8FAFC] flex items-center justify-center p-4">
+        <div className="game-panel max-w-md w-full p-6 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-[#3D2B07] border-2 border-[#F59E0B] text-[#FBBF24] flex items-center justify-center mx-auto">
+            <Wrench className="w-8 h-8" />
+          </div>
+          <h1 className="font-display text-xl font-extrabold text-white">
+            সাইট মেইনটেন্যান্স চলছে
+          </h1>
+          <p className="text-sm text-[#CBD5E1] leading-relaxed">
+            {settings.maintenance_message?.trim() ||
+              'সিস্টেম আপডেটের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।'}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => void loadInitialPublic()}
+              className="game-btn game-btn-green h-11 text-xs sm:text-sm"
+            >
+              <RefreshCw className="w-4 h-4" />
+              আবার চেষ্টা করুন
+            </button>
+            {user ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="game-btn game-btn-slate h-11 text-xs sm:text-sm"
+              >
+                <LogOut className="w-4 h-4" />
+                লগআউট
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="game-btn game-btn-gold h-11 text-xs sm:text-sm"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                অ্যাডমিন লগইন
+              </button>
+            )}
+          </div>
+        </div>
+        <AuthModal
+          isOpen={authModalOpen}
+          initialReferralCode={initialReferralCode}
+          onClose={() => setAuthModalOpen(false)}
+          onSuccess={handleAuthSuccess}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0E1628] text-[#F8FAFC] flex flex-col">
@@ -537,6 +659,22 @@ function AppContent() {
 
       {/* Main Content Container */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+        {settings.maintenance_mode === 'true' && user?.role === 'admin' && (
+          <div className="mb-4 rounded-xl bg-[#422506] border-2 border-[#F59E0B] px-4 py-2.5 text-xs font-bold text-[#FEF3C7] flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2">
+              <Wrench className="w-4 h-4 text-[#FBBF24] shrink-0" />
+              মেইনটেন্যান্স মোড চালু আছে — সাধারণ ইউজাররা এখন সাইট ব্যবহার করতে পারছেন না।
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTab('admin')}
+              className="game-btn game-btn-gold h-8 px-3 text-xs shrink-0"
+            >
+              সেটিংসে যান
+            </button>
+          </div>
+        )}
+
         {activeTab === 'home' && (
           <HomeFeed
             user={user}
@@ -559,6 +697,7 @@ function AppContent() {
           <ProfileView
             user={user}
             links={myLinks}
+            analytics={linkAnalytics}
             settings={settings}
             onLinksChanged={setMyLinks}
             onUserUpdated={setUser}
@@ -661,6 +800,48 @@ function AppContent() {
           )}
         </div>
       </nav>
+
+      {/* Delayed Promo / Welcome Modal */}
+      {promoModalOpen && settings.popup_enabled === 'true' && settings.popup_message?.trim() && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={() => setPromoModalOpen(false)}
+        >
+          <div
+            className="game-panel max-w-md w-full p-5 space-y-4 border-2 border-[#FBBF24]/70"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-[#3D2B07] border border-[#F59E0B] text-[#FBBF24] flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <h2 className="font-display text-lg font-extrabold text-white">
+                  {settings.popup_title?.trim() || 'বিশেষ ঘোষণা'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPromoModalOpen(false)}
+                aria-label="বন্ধ করুন"
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#334155] bg-[#1E293B] text-[#CBD5E1] hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-[#E2E8F0] leading-relaxed">
+              {settings.popup_message.trim()}
+            </p>
+            <button
+              type="button"
+              onClick={() => setPromoModalOpen(false)}
+              className="game-btn game-btn-gold w-full h-11 text-sm font-extrabold"
+            >
+              {settings.popup_cta_text?.trim() || 'ঠিক আছে'}
+            </button>
+          </div>
+        </div>
+      )}
 
       <AuthModal
         isOpen={authModalOpen}

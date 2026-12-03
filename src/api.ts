@@ -1,10 +1,15 @@
 import type {
   AdminSpecialTaskItem,
   AppSettings,
+  GamesOverviewResponse,
+  HappyHourInfo,
   HourlyClickStats,
   LeaderboardEntry,
+  LinkAnalyticsSummary,
   PaymentItem,
   PublicAd,
+  QuizStateInfo,
+  RaffleRoundInfo,
   RedeemCodeItem,
   ReferralMember,
   SpecialTaskItem,
@@ -195,7 +200,22 @@ export const api = {
 
   getMe: () => request<{ user: UserProfile }>('/api/auth/me'),
 
-  getAds: () => request<{ ads: PublicAd[]; hourlyStats: HourlyClickStats }>('/api/ads'),
+  updateProfile: (payload: { name?: string; avatarId?: string }) =>
+    request<{ user: UserProfile }>('/api/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+    request<{ ok: boolean }>('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getAds: () =>
+    request<{ ads: PublicAd[]; hourlyStats: HourlyClickStats; happyHour?: HappyHourInfo }>(
+      '/api/ads'
+    ),
 
   startAdView: (adId: number) =>
     request<{
@@ -224,7 +244,8 @@ export const api = {
       }
     ),
 
-  getMyLinks: () => request<{ links: UserLink[] }>('/api/my-links'),
+  getMyLinks: () =>
+    request<{ links: UserLink[]; analytics?: LinkAnalyticsSummary }>('/api/my-links'),
 
   addMyLink: (payload: { url: string; title: string; durationSeconds: number }) =>
     request<{ link: UserLink }>('/api/my-links', {
@@ -291,6 +312,8 @@ export const api = {
       redeemCodes: RedeemCodeItem[];
       specialTasks: AdminSpecialTaskItem[];
       weeklyPrizeHistory: WeeklyPrizeRecord[];
+      activeRaffle?: RaffleRoundInfo;
+      raffleHistory?: RaffleRoundInfo[];
       settings: AppSettings;
     }>('/api/admin/overview'),
 
@@ -502,4 +525,58 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ title, message }),
     }),
+
+  getGamesOverview: () => request<GamesOverviewResponse>('/api/games/overview'),
+
+  buyRaffleTickets: (count: number) =>
+    request<{
+      countBought: number;
+      totalCost: number;
+      activeRound: RaffleRoundInfo;
+      user: UserProfile;
+    }>('/api/raffle/buy', {
+      method: 'POST',
+      body: JSON.stringify({ count }),
+    }),
+
+  answerQuiz: (questionId: number, selectedIndex: number) =>
+    request<{
+      correct: boolean;
+      correctIndex: number;
+      coinsAwarded: number;
+      user: UserProfile;
+      quiz: QuizStateInfo;
+    }>('/api/games/quiz/answer', {
+      method: 'POST',
+      body: JSON.stringify({ questionId, selectedIndex }),
+    }),
+
+  startTapGame: () =>
+    request<{ sessionId: string; durationSeconds: number }>('/api/games/tap/start', {
+      method: 'POST',
+    }),
+
+  claimTapGame: (sessionId: string, taps: number) =>
+    request<{ taps: number; coinsAwarded: number; nextPlayAt: number; user: UserProfile }>(
+      '/api/games/tap/claim',
+      {
+        method: 'POST',
+        body: JSON.stringify({ sessionId, taps }),
+      }
+    ),
+
+  setAdminHappyHour: (hours: number, multiplier: number) =>
+    request<{ settings: AppSettings; active: boolean; endsAt?: number; multiplier?: number }>(
+      '/api/admin/happy-hour',
+      {
+        method: 'POST',
+        body: JSON.stringify({ hours, multiplier }),
+      }
+    ),
+
+  drawAdminRaffle: () =>
+    request<{ drawnRound: RaffleRoundInfo; activeRaffle: RaffleRoundInfo }>(
+      '/api/admin/raffle/draw',
+      { method: 'POST' }
+    ),
 };

@@ -80,6 +80,9 @@ export interface UserProfile {
   achievements?: AchievementItem[];
   unread_notifications?: number;
   last_mystery_box_at?: number;
+  avatar_id?: string;
+  last_tap_game_at?: number;
+  quiz_answered_today?: number;
   created_at: number;
   links_count?: number;
   register_ip?: string;
@@ -97,6 +100,7 @@ export interface PublicAd {
   duration_seconds: number;
   base_reward_coins?: number;
   vip_bonus_coins?: number;
+  happy_hour_bonus_coins?: number;
   reward_coins: number;
   owner_cost_coins?: number;
   is_admin_ad: boolean;
@@ -227,6 +231,25 @@ export interface AppSettings {
   weekly_prize_1_coins: string;
   weekly_prize_2_coins: string;
   weekly_prize_3_coins: string;
+  happy_hour_multiplier: string;
+  happy_hour_ends_at: string;
+  raffle_enabled: string;
+  raffle_ticket_cost: string;
+  raffle_base_pool: string;
+  raffle_house_cut_pct: string;
+  raffle_max_tickets_per_user: string;
+  quiz_enabled: string;
+  quiz_daily_limit: string;
+  quiz_reward_coins: string;
+  tap_game_enabled: string;
+  tap_game_cooldown_minutes: string;
+  tap_game_max_coins: string;
+  maintenance_mode: string;
+  maintenance_message: string;
+  popup_enabled: string;
+  popup_title: string;
+  popup_message: string;
+  popup_cta_text: string;
 }
 
 export interface ReferralMember {
@@ -240,6 +263,7 @@ export interface LeaderboardEntry {
   rank: number;
   uid: string;
   name: string;
+  avatar_id?: string;
   ads_viewed: number;
   coins_earned: number;
 }
@@ -300,4 +324,70 @@ export interface RedeemCodeItem {
   status: 'active' | 'paused';
   created_at: number;
   expires_at: number;
+}
+
+export interface HappyHourInfo {
+  active: boolean;
+  multiplier: number;
+  endsAt: number;
+}
+
+export interface LinkAnalyticsSummary {
+  totalViewsAllTime: number;
+  viewsLast7Days: number;
+  totalCoinsSpent: number;
+  avgCostPerView: number;
+  topLinkTitle: string | null;
+  topLinkViews: number;
+  dailySeries: Array<{ date: string; label: string; views: number }>;
+}
+
+export interface RaffleRoundInfo {
+  id: number;
+  title: string;
+  ticket_cost: number;
+  base_pool: number;
+  house_cut_pct: number;
+  status: 'open' | 'drawn';
+  total_tickets: number;
+  participants_count: number;
+  jackpot_pool: number;
+  my_tickets: number;
+  my_chance_pct: number;
+  winner_uid?: string;
+  winner_name?: string;
+  winner_prize?: number;
+  created_at: number;
+  drawn_at?: number | null;
+}
+
+export interface QuizQuestionPublic {
+  id: number;
+  questionBn: string;
+  optionsBn: string[];
+}
+
+export interface QuizStateInfo {
+  enabled: boolean;
+  answeredToday: number;
+  dailyLimit: number;
+  rewardCoins: number;
+  question: QuizQuestionPublic | null;
+}
+
+export interface GamesOverviewResponse {
+  raffle: {
+    enabled: boolean;
+    maxTicketsPerUser: number;
+    activeRound: RaffleRoundInfo;
+    recentWinners: RaffleRoundInfo[];
+  };
+  quiz: QuizStateInfo;
+  tapGame: {
+    enabled: boolean;
+    cooldownMinutes: number;
+    maxCoins: number;
+    lastPlayedAt: number;
+    nextPlayAt: number;
+  };
 }

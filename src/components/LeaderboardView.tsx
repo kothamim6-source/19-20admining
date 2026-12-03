@@ -8,6 +8,7 @@ import type {
   WeeklyPrizeRecord,
   WeeklyPrizesConfig,
 } from '../types';
+import { GamingAvatar } from './GamingAvatar';
 
 interface LeaderboardViewProps {
   currentUser: UserProfile | null;
@@ -237,12 +238,17 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
                         </span>
                       </td>
                       <td className="py-3.5 px-4">
-                        <p className="font-bold text-white">
-                          {entry.name} {isMe ? t('lb_you_tag') : ''}
-                        </p>
-                        <p className="text-xs text-[#94A3B8] font-mono-num">
-                          UID: {entry.uid}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          <GamingAvatar avatarId={entry.avatar_id} size="sm" />
+                          <div className="min-w-0">
+                            <p className="font-bold text-white truncate">
+                              {entry.name} {isMe ? t('lb_you_tag') : ''}
+                            </p>
+                            <p className="text-xs text-[#94A3B8] font-mono-num">
+                              UID: {entry.uid}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono-num font-bold text-[#E2E8F0]">
                         {entry.ads_viewed}

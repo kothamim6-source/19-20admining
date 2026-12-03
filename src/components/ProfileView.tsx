@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
   Award,
+  BarChart3,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
   Gift,
+  KeyRound,
   Link2,
   PauseCircle,
+  Pencil,
   PlayCircle,
   Plus,
   Share2,
@@ -21,11 +24,19 @@ import {
 } from 'lucide-react';
 import { api, copyToClipboard } from '../api';
 import { useLanguage } from '../i18n';
-import type { AppSettings, ReferralMember, UserLink, UserProfile } from '../types';
+import type {
+  AppSettings,
+  LinkAnalyticsSummary,
+  ReferralMember,
+  UserLink,
+  UserProfile,
+} from '../types';
+import { AVATAR_OPTIONS, GamingAvatar } from './GamingAvatar';
 
 interface ProfileViewProps {
   user: UserProfile;
   links: UserLink[];
+  analytics?: LinkAnalyticsSummary | null;
   settings: AppSettings;
   onLinksChanged: (links: UserLink[]) => void;
   onUserUpdated: (user: UserProfile) => void;
@@ -49,6 +60,7 @@ function getCountdownParts(expiresAt: number, now: number) {
 export function ProfileView({
   user,
   links,
+  analytics,
   settings,
   onLinksChanged,
   onUserUpdated,
@@ -60,6 +72,15 @@ export function ProfileView({
   const [now, setNow] = useState(() => Date.now());
   const [copied, setCopied] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editName, setEditName] = useState(user.name);
+  const [editAvatar, setEditAvatar] = useState(user.avatar_id || 'cyber_miner');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [editingPassword, setEditingPassword] = useState(false);
+  const [currentPass, setCurrentPass] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [confirmNewPass, setConfirmNewPass] = useState('');
+  const [savingPass, setSavingPass] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -276,27 +297,81 @@ export function ProfileView({
     }
   };
 
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSavingProfile(true);
+    try {
+      const res = await api.updateProfile({
+        name: editName.trim(),
+        avatarId: editAvatar,
+      });
+      onUserUpdated(res.user);
+      setEditingProfile(false);
+      onNotify?.('success', 'প্রোফাইল নাম ও অবতার সফলভাবে আপডেট হয়েছে!');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'প্রোফাইল আপডেট করা যায়নি।';
+      setError(msg);
+      onNotify?.('error', msg);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleSavePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (newPass !== confirmNewPass) {
+      const msg = 'নতুন পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মেলেনি।';
+      setError(msg);
+      onNotify?.('error', msg);
+      return;
+    }
+    setSavingPass(true);
+    try {
+      await api.changePassword({ currentPassword: currentPass, newPassword: newPass });
+      setCurrentPass('');
+      setNewPass('');
+      setConfirmNewPass('');
+      setEditingPassword(false);
+      onNotify?.('success', 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'পাসওয়ার্ড পরিবর্তন করা যায়নি।';
+      setError(msg);
+      onNotify?.('error', msg);
+    } finally {
+      setSavingPass(false);
+    }
+  };
+
   return (
     <div className="space-y-4 pb-24 lg:pb-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-5 space-y-4">
-          {/* Your UID Card */}
-          <div className="game-panel p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#CBD5E1]">{t('prof_your_uid')}</p>
-                <p className="mt-1 text-2xl font-extrabold tracking-wide text-[#FBBF24] font-mono-num">
-                  {user.uid}
-                </p>
-                <p className="text-xs font-medium text-[#CBD5E1] mt-0.5 truncate max-w-[230px]">
-                  {user.name} · {user.email}
-                </p>
+          {/* Your UID + Avatar & Profile Customization Card */}
+          <div className="game-panel p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <GamingAvatar
+                  avatarId={user.avatar_id}
+                  vipTier={vip.tier}
+                  size="lg"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#CBD5E1]">{t('prof_your_uid')}</p>
+                  <p className="text-2xl font-extrabold tracking-wide text-[#FBBF24] font-mono-num leading-tight">
+                    {user.uid}
+                  </p>
+                  <p className="text-xs font-medium text-[#CBD5E1] truncate max-w-[210px]">
+                    {user.name} · {user.email}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => void handleCopyUid()}
                 aria-label={t('btn_copy')}
-                className={`game-btn min-h-[44px] px-4 text-xs shrink-0 ${
+                className={`game-btn min-h-[42px] px-3.5 text-xs shrink-0 ${
                   copied ? 'game-btn-gold' : 'game-btn-green'
                 }`}
               >
@@ -304,11 +379,175 @@ export function ProfileView({
                 <span>{copied ? t('btn_copied') : t('btn_copy')}</span>
               </button>
             </div>
+
             {copied && (
               <div className="rounded-xl bg-[#0F4A28] border-2 border-[#22C55E] px-3 py-2 text-xs font-bold text-white flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-[#6EE7B7] shrink-0" />
                 <span>{t('prof_uid_copied_banner', { uid: user.uid })}</span>
               </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditName(user.name);
+                  setEditAvatar(user.avatar_id || 'cyber_miner');
+                  setEditingPassword(false);
+                  setEditingProfile((prev) => !prev);
+                }}
+                className={`game-btn h-9 px-3 text-xs ${
+                  editingProfile ? 'game-btn-gold' : 'game-btn-slate'
+                }`}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>অবতার ও নাম</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingProfile(false);
+                  setEditingPassword((prev) => !prev);
+                }}
+                className={`game-btn h-9 px-3 text-xs ${
+                  editingPassword ? 'game-btn-gold' : 'game-btn-slate'
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>পাসওয়ার্ড পরিবর্তন</span>
+              </button>
+            </div>
+
+            {editingProfile && (
+              <form
+                onSubmit={handleSaveProfile}
+                className="game-subpanel p-3.5 space-y-3 border border-[#38BDF8]/40"
+              >
+                <div>
+                  <label className="block text-xs font-bold text-[#E2E8F0] mb-1">
+                    আপনার প্রদর্শিত নাম
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={60}
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="game-input w-full h-10 px-3 text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#E2E8F0] mb-1.5">
+                    গেমিং অবতার বেছে নিন
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {AVATAR_OPTIONS.map((opt) => {
+                      const selected = editAvatar === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setEditAvatar(opt.id)}
+                          className={`rounded-xl p-1.5 border-2 flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                            selected
+                              ? 'border-[#FBBF24] bg-[#2B220B]'
+                              : 'border-[#293B60] bg-[#0D1526] hover:border-[#3B5284]'
+                          }`}
+                        >
+                          <GamingAvatar avatarId={opt.id} size="sm" />
+                          <span className="text-[10px] font-bold text-[#E2E8F0] truncate w-full text-center">
+                            {opt.labelBn.split(' ')[0]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingProfile(false)}
+                    className="game-btn game-btn-slate h-9 px-3 text-xs"
+                  >
+                    বাতিল
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingProfile}
+                    className="game-btn game-btn-green h-9 px-4 text-xs"
+                  >
+                    {savingProfile ? 'সেভ হচ্ছে...' : 'প্রোফাইল সেভ করুন'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {editingPassword && (
+              <form
+                onSubmit={handleSavePassword}
+                className="game-subpanel p-3.5 space-y-2.5 border border-[#F59E0B]/40 text-xs"
+              >
+                <div>
+                  <label className="block font-bold text-[#E2E8F0] mb-1">
+                    বর্তমান পাসওয়ার্ড
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={currentPass}
+                    onChange={(e) => setCurrentPass(e.target.value)}
+                    placeholder="বর্তমান পাসওয়ার্ড লিখুন"
+                    className="game-input w-full h-10 px-3"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#E2E8F0] mb-1">
+                    নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newPass}
+                    onChange={(e) => setNewPass(e.target.value)}
+                    placeholder="নতুন পাসওয়ার্ড দিন"
+                    className="game-input w-full h-10 px-3"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#E2E8F0] mb-1">
+                    নতুন পাসওয়ার্ড নিশ্চিত করুন
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmNewPass}
+                    onChange={(e) => setConfirmNewPass(e.target.value)}
+                    placeholder="আবার লিখুন"
+                    className="game-input w-full h-10 px-3"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setEditingPassword(false)}
+                    className="game-btn game-btn-slate h-9 px-3 text-xs"
+                  >
+                    বাতিল
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingPass}
+                    className="game-btn game-btn-gold h-9 px-4 text-xs"
+                  >
+                    {savingPass ? 'আপডেট হচ্ছে...' : 'পাসওয়ার্ড আপডেট'}
+                  </button>
+                </div>
+              </form>
             )}
           </div>
 
@@ -694,8 +933,104 @@ export function ProfileView({
           </div>
         </div>
 
-        {/* Right Column: Your Links 0/10 Manager */}
+        {/* Right Column: 7-Day Link ROI Analytics & Your Links 0/10 Manager */}
         <div className="lg:col-span-7 space-y-4">
+          {(analytics || links.length > 0) && (() => {
+            const summary: LinkAnalyticsSummary = analytics ?? {
+              totalViewsAllTime: links.reduce((s, l) => s + l.views_count, 0),
+              viewsLast7Days: 0,
+              totalCoinsSpent: 0,
+              avgCostPerView: 0,
+              topLinkTitle: links[0]?.title ?? null,
+              topLinkViews: links[0]?.views_count ?? 0,
+              dailySeries: [],
+            };
+            const maxDayViews = Math.max(
+              1,
+              ...summary.dailySeries.map((d) => d.views)
+            );
+            return (
+              <div className="game-panel p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-[#38BDF8]" />
+                    <h2 className="text-sm sm:text-base font-extrabold text-white">
+                      লিংক অ্যানালিটিক্স ও ROI (গত ৭ দিন)
+                    </h2>
+                  </div>
+                  {summary.topLinkTitle && (
+                    <span className="text-xs font-bold text-[#FBBF24] truncate max-w-[230px]">
+                      সেরা লিংক: {summary.topLinkTitle} ({summary.topLinkViews} ভিউ)
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="game-subpanel p-3">
+                    <p className="text-[11px] font-bold text-[#94A3B8]">মোট ভিউ</p>
+                    <p className="mt-1 text-lg font-extrabold text-white font-mono-num">
+                      {summary.totalViewsAllTime}
+                    </p>
+                  </div>
+                  <div className="game-subpanel p-3">
+                    <p className="text-[11px] font-bold text-[#94A3B8]">গত ৭ দিন</p>
+                    <p className="mt-1 text-lg font-extrabold text-[#4ADE80] font-mono-num">
+                      {summary.viewsLast7Days}
+                    </p>
+                  </div>
+                  <div className="game-subpanel p-3">
+                    <p className="text-[11px] font-bold text-[#94A3B8]">মোট খরচ</p>
+                    <p className="mt-1 text-lg font-extrabold text-[#FBBF24] font-mono-num">
+                      {summary.totalCoinsSpent}
+                    </p>
+                  </div>
+                  <div className="game-subpanel p-3">
+                    <p className="text-[11px] font-bold text-[#94A3B8]">গড় কয়েন/ভিউ</p>
+                    <p className="mt-1 text-lg font-extrabold text-[#38BDF8] font-mono-num">
+                      {summary.avgCostPerView}
+                    </p>
+                  </div>
+                </div>
+
+                {summary.dailySeries.length > 0 && (
+                  <div className="game-subpanel p-3.5">
+                    <div className="grid grid-cols-7 gap-2 items-end h-28 pt-4">
+                      {summary.dailySeries.map((day) => {
+                        const heightPct =
+                          day.views > 0
+                            ? Math.max(14, Math.round((day.views / maxDayViews) * 100))
+                            : 6;
+                        return (
+                          <div
+                            key={day.date}
+                            className="flex flex-col items-center justify-end h-full gap-1"
+                          >
+                            <span className="text-[10px] font-mono-num font-bold text-[#CBD5E1]">
+                              {day.views}
+                            </span>
+                            <div className="w-full max-w-[28px] flex-1 flex items-end">
+                              <div
+                                className={`w-full rounded-t-md transition-all duration-300 ${
+                                  day.views > 0
+                                    ? 'bg-gradient-to-t from-[#15803D] to-[#4ADE80]'
+                                    : 'bg-[#1E293B]'
+                                }`}
+                                style={{ height: `${heightPct}%` }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-mono-num text-[#94A3B8]">
+                              {day.label}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           <div className="game-panel p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>

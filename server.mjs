@@ -69,7 +69,26 @@ var defaultSettings = {
   weekly_prize_enabled: "true",
   weekly_prize_1_coins: "200",
   weekly_prize_2_coins: "100",
-  weekly_prize_3_coins: "50"
+  weekly_prize_3_coins: "50",
+  happy_hour_multiplier: "2",
+  happy_hour_ends_at: "0",
+  raffle_enabled: "true",
+  raffle_ticket_cost: "10",
+  raffle_base_pool: "50",
+  raffle_house_cut_pct: "20",
+  raffle_max_tickets_per_user: "20",
+  quiz_enabled: "true",
+  quiz_daily_limit: "3",
+  quiz_reward_coins: "10",
+  tap_game_enabled: "true",
+  tap_game_cooldown_minutes: "120",
+  tap_game_max_coins: "20",
+  maintenance_mode: "false",
+  maintenance_message: "\u09B8\u09BE\u0987\u099F \u0986\u09AA\u09A1\u09C7\u099F \u0993 \u09AE\u09C7\u0987\u09A8\u099F\u09C7\u09A8\u09CD\u09AF\u09BE\u09A8\u09CD\u09B8\u09C7\u09B0 \u0995\u09BE\u099C \u099A\u09B2\u099B\u09C7\u0964 \u0995\u09BF\u099B\u09C1\u0995\u09CD\u09B7\u09A3 \u09AA\u09B0 \u0986\u09AC\u09BE\u09B0 \u099A\u09C7\u09B7\u09CD\u099F\u09BE \u0995\u09B0\u09C1\u09A8\u0964",
+  popup_enabled: "false",
+  popup_title: "\u09B8\u09CD\u09AA\u09C7\u09B6\u09BE\u09B2 \u09AC\u09CB\u09A8\u09BE\u09B8 \u0985\u09AB\u09BE\u09B0!",
+  popup_message: "\u0986\u099C \u09AC\u09C7\u09B6\u09BF \u09AC\u09C7\u09B6\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09C1\u09A8 \u0986\u09B0 \u09B2\u09BE\u0995\u09BF \u09B8\u09CD\u09AA\u09BF\u09A8, \u099F\u09CD\u09B0\u09C7\u099C\u09BE\u09B0 \u09AC\u0995\u09CD\u09B8 \u0993 \u09B0\u200D\u09CD\u09AF\u09BE\u09AB\u09C7\u09B2 \u099C\u09CD\u09AF\u09BE\u0995\u09AA\u099F \u09A5\u09C7\u0995\u09C7 \u09AC\u09BE\u09DC\u09A4\u09BF \u0995\u09DF\u09C7\u09A8 \u099C\u09BF\u09A4\u09C7 \u09A8\u09BF\u09A8!",
+  popup_cta_text: "\u098F\u09A1 \u09A6\u09C7\u0996\u09BE \u09B6\u09C1\u09B0\u09C1 \u0995\u09B0\u09C1\u09A8"
 };
 function createInitialState() {
   const now = Date.now();
@@ -81,7 +100,8 @@ function createInitialState() {
       paymentId: 0,
       redeemCodeId: 0,
       notificationId: 0,
-      taskId: 0
+      taskId: 0,
+      raffleId: 0
     },
     users: [],
     ads: [
@@ -173,6 +193,7 @@ function createInitialState() {
     notifications: [],
     special_tasks: [],
     weekly_prize_history: [],
+    raffles: [],
     settings: { ...defaultSettings }
   };
 }
@@ -218,13 +239,20 @@ function loadDatabase() {
       last_mystery_box_at: typeof u.last_mystery_box_at === "number" ? u.last_mystery_box_at : 0,
       weekly_ads_week: typeof u.weekly_ads_week === "string" ? u.weekly_ads_week : "",
       weekly_ads_count: typeof u.weekly_ads_count === "number" ? u.weekly_ads_count : 0,
-      weekly_coins_earned: typeof u.weekly_coins_earned === "number" ? u.weekly_coins_earned : 0
+      weekly_coins_earned: typeof u.weekly_coins_earned === "number" ? u.weekly_coins_earned : 0,
+      avatar_id: typeof u.avatar_id === "string" && u.avatar_id ? u.avatar_id : "cyber_miner",
+      quiz_date: typeof u.quiz_date === "string" ? u.quiz_date : "",
+      quiz_count: typeof u.quiz_count === "number" ? u.quiz_count : 0,
+      quiz_answered_ids: Array.isArray(u.quiz_answered_ids) ? u.quiz_answered_ids : [],
+      last_tap_game_at: typeof u.last_tap_game_at === "number" ? u.last_tap_game_at : 0
     }));
     const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
     const hydratedAds = rawAds.map((a) => ({
       ...a,
       boost_expires_at: typeof a.boost_expires_at === "number" ? a.boost_expires_at : 0,
-      is_pinned: Boolean(a.is_pinned)
+      is_pinned: Boolean(a.is_pinned),
+      daily_views: a.daily_views && typeof a.daily_views === "object" ? { ...a.daily_views } : {},
+      coins_spent_total: typeof a.coins_spent_total === "number" ? a.coins_spent_total : 0
     }));
     const rawSessions = Array.isArray(parsed.view_sessions) ? parsed.view_sessions : [];
     const hydratedSessions = rawSessions.map((s) => ({
@@ -244,6 +272,12 @@ function loadDatabase() {
       completed_user_ids: Array.isArray(t.completed_user_ids) ? t.completed_user_ids : []
     }));
     const rawPrizeHistory = Array.isArray(parsed.weekly_prize_history) ? parsed.weekly_prize_history : [];
+    const rawRaffles = Array.isArray(parsed.raffles) ? parsed.raffles : [];
+    const hydratedRaffles = rawRaffles.map((r) => ({
+      ...r,
+      tickets: Array.isArray(r.tickets) ? r.tickets : [],
+      total_tickets: typeof r.total_tickets === "number" ? r.total_tickets : 0
+    }));
     return {
       counters: { ...initial.counters, ...parsed.counters || {} },
       users: hydratedUsers,
@@ -255,6 +289,7 @@ function loadDatabase() {
       notifications: rawNotifications,
       special_tasks: hydratedTasks,
       weekly_prize_history: rawPrizeHistory,
+      raffles: hydratedRaffles,
       settings: { ...defaultSettings, ...parsed.settings || {} }
     };
   } catch {
@@ -279,6 +314,90 @@ var PORT = rawPort && /^\d+$/.test(rawPort) ? Number(rawPort) : rawPort || 3e3;
 var SESSION_SECRET = process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16 ? process.env.SESSION_SECRET.trim() : crypto.randomBytes(32).toString("hex");
 var VALID_DURATIONS = [10, 15, 20, 30, 45, 60];
 var BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
+var VALID_AVATARS = /* @__PURE__ */ new Set([
+  "cyber_miner",
+  "gold_crown",
+  "robo_bot",
+  "diamond_ace",
+  "rocket_pilot",
+  "phoenix_wing",
+  "emerald_shield",
+  "thunder_bolt"
+]);
+var QUIZ_BANK = [
+  {
+    id: 1,
+    questionBn: "\u09AC\u09BE\u0982\u09B2\u09BE\u09A6\u09C7\u09B6\u09C7\u09B0 \u09B8\u09CD\u09AC\u09BE\u09A7\u09C0\u09A8\u09A4\u09BE\u09B0 \u09A6\u09BF\u09AC\u09B8 \u0995\u09CB\u09A8 \u09A4\u09BE\u09B0\u09BF\u0996\u09C7 \u09AA\u09BE\u09B2\u09BF\u09A4 \u09B9\u09DF?",
+    optionsBn: ["\u09E8\u09E7 \u09AB\u09C7\u09AC\u09CD\u09B0\u09C1\u09DF\u09BE\u09B0\u09BF", "\u09E8\u09EC \u09AE\u09BE\u09B0\u09CD\u099A", "\u09E7\u09EC \u09A1\u09BF\u09B8\u09C7\u09AE\u09CD\u09AC\u09B0", "\u09ED \u09AE\u09BE\u09B0\u09CD\u099A"],
+    correctIndex: 1
+  },
+  {
+    id: 2,
+    questionBn: "\u0987\u09A8\u09CD\u099F\u09BE\u09B0\u09A8\u09C7\u099F\u09C7\u09B0 \u0993\u09DF\u09C7\u09AC \u09A0\u09BF\u0995\u09BE\u09A8\u09BE\u09B0 \u09B6\u09C1\u09B0\u09C1\u09A4\u09C7 \u09A8\u09BF\u09B0\u09BE\u09AA\u09A6 \u09B8\u0982\u09AF\u09CB\u0997\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF \u0995\u09CB\u09A8\u099F\u09BF \u09A5\u09BE\u0995\u09C7?",
+    optionsBn: ["FTP://", "HTTPS://", "MAIL://", "DNS://"],
+    correctIndex: 1
+  },
+  {
+    id: 3,
+    questionBn: "\u09AC\u09BF\u0995\u09BE\u09B6 \u0993 \u09A8\u0997\u09A6 \u0995\u09CB\u09A8 \u09A7\u09B0\u09A8\u09C7\u09B0 \u0986\u09B0\u09CD\u09A5\u09BF\u0995 \u09B8\u09C7\u09AC\u09BE?",
+    optionsBn: ["\u09AE\u09CB\u09AC\u09BE\u0987\u09B2 \u09AB\u09BF\u09A8\u09CD\u09AF\u09BE\u09A8\u09CD\u09B8\u09BF\u09DF\u09BE\u09B2 \u09B8\u09BE\u09B0\u09CD\u09AD\u09BF\u09B8", "\u0995\u09C1\u09B0\u09BF\u09DF\u09BE\u09B0 \u09B8\u09BE\u09B0\u09CD\u09AD\u09BF\u09B8", "\u099F\u09C7\u09B2\u09BF\u0995\u09AE \u09AA\u09CD\u09AF\u09BE\u0995\u09C7\u099C", "\u0987-\u0995\u09AE\u09BE\u09B0\u09CD\u09B8 \u09B8\u09CD\u099F\u09CB\u09B0"],
+    correctIndex: 0
+  },
+  {
+    id: 4,
+    questionBn: "\u09E7 \u09AE\u09C7\u0997\u09BE\u09AC\u09BE\u0987\u099F (MB) \u09B8\u09AE\u09BE\u09A8 \u0995\u09A4 \u0995\u09BF\u09B2\u09CB\u09AC\u09BE\u0987\u099F (KB)?",
+    optionsBn: ["\u09EB\u09E6\u09E6 KB", "\u09E7\u09E6\u09E6\u09E6 MB", "\u09E7\u09E6\u09E8\u09EA KB", "\u09E8\u09E6\u09EA\u09EE KB"],
+    correctIndex: 2
+  },
+  {
+    id: 5,
+    questionBn: "19-20 Ad mining-\u098F \u09AA\u09CD\u09B0\u09A4\u09BF\u09A6\u09BF\u09A8 \u0995\u09DF\u09C7\u09A8 \u099C\u09AE\u09BE\u09A8\u09CB\u09B0 \u09B8\u09AC\u099A\u09C7\u09DF\u09C7 \u09A6\u09CD\u09B0\u09C1\u09A4 \u0989\u09AA\u09BE\u09DF \u0995\u09CB\u09A8\u099F\u09BF?",
+    optionsBn: ["\u09B0\u09C7\u09AB\u09BE\u09B0\u09C7\u09B2 \u0993 \u09A8\u09BF\u09DF\u09AE\u09BF\u09A4 \u098F\u09A1 \u09A6\u09C7\u0996\u09BE", "\u09B6\u09C1\u09A7\u09C1 \u09B2\u0997\u0986\u0989\u099F \u0995\u09B0\u09C7 \u09A5\u09BE\u0995\u09BE", "\u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u09B6\u09C7\u09DF\u09BE\u09B0 \u0995\u09B0\u09BE", "\u098F\u0995\u0987 \u09AD\u09C1\u09B2 \u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u09A6\u09C7\u0993\u09DF\u09BE"],
+    correctIndex: 0
+  },
+  {
+    id: 6,
+    questionBn: "\u09AC\u09BE\u0982\u09B2\u09BE\u09A6\u09C7\u09B6\u09C7\u09B0 \u099C\u09BE\u09A4\u09C0\u09DF \u09AB\u09B2 \u0995\u09CB\u09A8\u099F\u09BF?",
+    optionsBn: ["\u0986\u09AE", "\u0995\u09BE\u0981\u09A0\u09BE\u09B2", "\u09B2\u09BF\u099A\u09C1", "\u0995\u09B2\u09BE"],
+    correctIndex: 1
+  },
+  {
+    id: 7,
+    questionBn: "\u0995\u09AE\u09CD\u09AA\u09BF\u0989\u099F\u09BE\u09B0\u09C7\u09B0 \u09AE\u09B8\u09CD\u09A4\u09BF\u09B7\u09CD\u0995 \u0995\u09BE\u0995\u09C7 \u09AC\u09B2\u09BE \u09B9\u09DF?",
+    optionsBn: ["RAM", "CPU", "Monitor", "Mouse"],
+    correctIndex: 1
+  },
+  {
+    id: 8,
+    questionBn: "\u09AA\u09C3\u09A5\u09BF\u09AC\u09C0\u09B0 \u09B8\u09AC\u099A\u09C7\u09DF\u09C7 \u09AC\u09DC \u09AE\u09B9\u09BE\u09B8\u09BE\u0997\u09B0 \u0995\u09CB\u09A8\u099F\u09BF?",
+    optionsBn: ["\u0986\u099F\u09B2\u09BE\u09A8\u09CD\u099F\u09BF\u0995", "\u09AD\u09BE\u09B0\u09A4 \u09AE\u09B9\u09BE\u09B8\u09BE\u0997\u09B0", "\u09AA\u09CD\u09B0\u09B6\u09BE\u09A8\u09CD\u09A4 \u09AE\u09B9\u09BE\u09B8\u09BE\u0997\u09B0", "\u0986\u09B0\u09CD\u0995\u099F\u09BF\u0995"],
+    correctIndex: 2
+  },
+  {
+    id: 9,
+    questionBn: "\u098F\u0995\u099F\u09BF \u09B8\u09AA\u09CD\u09A4\u09BE\u09B9\u09C7 \u09AE\u09CB\u099F \u0995\u09A4 \u0998\u09A8\u09CD\u099F\u09BE \u09A5\u09BE\u0995\u09C7?",
+    optionsBn: ["\u09E7\u09EA\u09EA \u0998\u09A8\u09CD\u099F\u09BE", "\u09E7\u09EC\u09EE \u0998\u09A8\u09CD\u099F\u09BE", "\u09E7\u09EE\u09E6 \u0998\u09A8\u09CD\u099F\u09BE", "\u09E7\u09E8\u09E6 \u0998\u09A8\u09CD\u099F\u09BE"],
+    correctIndex: 1
+  },
+  {
+    id: 10,
+    questionBn: "VIP Gold \u09B2\u09C7\u09AD\u09C7\u09B2\u09C7 \u0989\u09A0\u09B2\u09C7 \u0995\u09C0 \u09B8\u09C1\u09AC\u09BF\u09A7\u09BE \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF?",
+    optionsBn: ["\u0995\u09AE \u098F\u09A1 \u09B0\u09BF\u0993\u09DF\u09BE\u09B0\u09CD\u09A1", "\u09AA\u09CD\u09B0\u09A4\u09BF \u098F\u09A1\u09C7 \u09AC\u09BE\u09DC\u09A4\u09BF \u09AC\u09CB\u09A8\u09BE\u09B8 \u0993 \u0995\u09AE \u0989\u0987\u09A5\u09A1\u09CD\u09B0 \u09AB\u09BF", "\u0985\u099F\u09CB \u09B2\u0997\u0986\u0989\u099F", "\u0995\u09DF\u09C7\u09A8 \u0995\u09AE\u09C7 \u09AF\u09BE\u09DF"],
+    correctIndex: 1
+  },
+  {
+    id: 11,
+    questionBn: "\u09AC\u09BE\u0982\u09B2\u09BE\u09A6\u09C7\u09B6\u09C7\u09B0 \u09AE\u09C1\u09A6\u09CD\u09B0\u09BE\u09B0 \u09A8\u09BE\u09AE \u0995\u09C0?",
+    optionsBn: ["\u09B0\u09C1\u09AA\u09BF", "\u09A6\u09BF\u09A8\u09BE\u09B0", "\u099F\u09BE\u0995\u09BE", "\u09B0\u09BF\u09DF\u09BE\u09B2"],
+    correctIndex: 2
+  },
+  {
+    id: 12,
+    questionBn: "\u09B8\u09CC\u09B0\u099C\u0997\u09A4\u09C7\u09B0 \u09B8\u09AC\u099A\u09C7\u09DF\u09C7 \u09AC\u09DC \u0997\u09CD\u09B0\u09B9 \u0995\u09CB\u09A8\u099F\u09BF?",
+    optionsBn: ["\u09AE\u0999\u09CD\u0997\u09B2", "\u09AC\u09C3\u09B9\u09B8\u09CD\u09AA\u09A4\u09BF", "\u09B6\u09A8\u09BF", "\u09AA\u09C3\u09A5\u09BF\u09AC\u09C0"],
+    correctIndex: 1
+  }
+];
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(password, salt, 64).toString("hex");
@@ -406,6 +525,101 @@ function getDhakaDateInfo(ts = Date.now()) {
     yd.getUTCDate()
   ).padStart(2, "0")}`;
   return { today, yesterday, week, prevWeek, month };
+}
+function getLastNDhakaDates(daysCount = 7) {
+  const now = Date.now();
+  const list = [];
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const dhakaMs = now - i * 24 * 60 * 60 * 1e3 + 6 * 60 * 60 * 1e3;
+    const d = new Date(dhakaMs);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    list.push({ date: `${y}-${m}-${day}`, label: `${day}/${m}` });
+  }
+  return list;
+}
+function getActiveHappyHourInfo() {
+  const endsAt = Number.parseInt(store.settings.happy_hour_ends_at || "0", 10) || 0;
+  const now = Date.now();
+  if (endsAt <= now) {
+    return { active: false, multiplier: 1, endsAt: 0 };
+  }
+  const rawMult = Number.parseFloat(store.settings.happy_hour_multiplier || "2") || 2;
+  const multiplier = Math.max(1, Math.min(5, rawMult));
+  return {
+    active: multiplier > 1,
+    multiplier,
+    endsAt
+  };
+}
+function computeRaffleJackpot(round) {
+  const ticketRevenue = round.total_tickets * round.ticket_cost;
+  const poolFromTickets = Math.floor(ticketRevenue * Math.max(0, 100 - round.house_cut_pct) / 100);
+  return round.base_pool + poolFromTickets;
+}
+function getOrCreateOpenRaffleRound() {
+  const open = store.raffles.find((r) => r.status === "open");
+  if (open) return open;
+  store.counters.raffleId += 1;
+  const ticketCost = Math.max(1, Number.parseInt(store.settings.raffle_ticket_cost, 10) || 10);
+  const basePool = Math.max(0, Number.parseInt(store.settings.raffle_base_pool, 10) || 50);
+  const houseCutPct = Math.max(
+    0,
+    Math.min(80, Number.parseInt(store.settings.raffle_house_cut_pct, 10) || 20)
+  );
+  const round = {
+    id: store.counters.raffleId,
+    title: `\u099C\u09CD\u09AF\u09BE\u0995\u09AA\u099F \u09B0\u09BE\u0989\u09A8\u09CD\u09A1 #${store.counters.raffleId}`,
+    ticket_cost: ticketCost,
+    base_pool: basePool,
+    house_cut_pct: houseCutPct,
+    status: "open",
+    tickets: [],
+    total_tickets: 0,
+    created_at: Date.now(),
+    drawn_at: null
+  };
+  store.raffles.push(round);
+  if (store.raffles.length > 30) {
+    const idx = store.raffles.findIndex((r) => r.status === "drawn");
+    if (idx !== -1) store.raffles.splice(idx, 1);
+  }
+  saveDatabase();
+  return round;
+}
+function sanitizeRaffleRound(round, userId) {
+  const myEntry = userId ? round.tickets.find((t) => t.user_id === userId) : void 0;
+  const myTickets = myEntry ? myEntry.count : 0;
+  const jackpotPool = computeRaffleJackpot(round);
+  const myChancePct = round.total_tickets > 0 ? Math.round(myTickets / round.total_tickets * 1e3) / 10 : 0;
+  return {
+    id: round.id,
+    title: round.title,
+    ticket_cost: round.ticket_cost,
+    base_pool: round.base_pool,
+    house_cut_pct: round.house_cut_pct,
+    status: round.status,
+    total_tickets: round.total_tickets,
+    participants_count: round.tickets.length,
+    jackpot_pool: jackpotPool,
+    my_tickets: myTickets,
+    my_chance_pct: myChancePct,
+    winner_uid: round.winner_uid,
+    winner_name: round.winner_name,
+    winner_prize: round.winner_prize,
+    created_at: round.created_at,
+    drawn_at: round.drawn_at ?? null
+  };
+}
+function ensureNotMaintenance(req, res) {
+  if (store.settings.maintenance_mode === "true" && req.authUser?.role !== "admin") {
+    res.status(503).json({
+      error: store.settings.maintenance_message?.trim() || "\u09B8\u09BE\u0987\u099F \u0986\u09AA\u09A1\u09C7\u099F \u0993 \u09AE\u09C7\u0987\u09A8\u099F\u09C7\u09A8\u09CD\u09AF\u09BE\u09A8\u09CD\u09B8\u09C7\u09B0 \u0995\u09BE\u099C \u099A\u09B2\u099B\u09C7\u0964 \u0995\u09BF\u099B\u09C1\u0995\u09CD\u09B7\u09A3 \u09AA\u09B0 \u0986\u09AC\u09BE\u09B0 \u099A\u09C7\u09B7\u09CD\u099F\u09BE \u0995\u09B0\u09C1\u09A8\u0964"
+    });
+    return false;
+  }
+  return true;
 }
 function getWeeklyPrizeAmounts() {
   const p1 = Math.max(0, Number.parseInt(store.settings.weekly_prize_1_coins, 10) || 0);
@@ -704,6 +918,9 @@ function sanitizeUser(user, includeAdminMeta = false) {
     achievements: getAchievementStatuses(user),
     unread_notifications: unreadCount,
     last_mystery_box_at: user.last_mystery_box_at ?? 0,
+    avatar_id: user.avatar_id || "cyber_miner",
+    last_tap_game_at: user.last_tap_game_at ?? 0,
+    quiz_answered_today: user.quiz_date === today ? user.quiz_count ?? 0 : 0,
     created_at: user.created_at,
     ...includeAdminMeta ? {
       register_ip: user.register_ip || "",
@@ -1022,6 +1239,42 @@ async function startServer() {
     }
     res.json({ user: sanitizeUser(user) });
   });
+  app.put("/api/auth/profile", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const { name, avatarId } = req.body;
+    if (typeof name === "string") {
+      const cleanName = name.trim();
+      if (cleanName.length < 2 || cleanName.length > 60) {
+        res.status(400).json({ error: "\u09A8\u09BE\u09AE \u09E8 \u09A5\u09C7\u0995\u09C7 \u09EC\u09E6 \u0985\u0995\u09CD\u09B7\u09B0\u09C7\u09B0 \u09AE\u09A7\u09CD\u09AF\u09C7 \u09B9\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964" });
+        return;
+      }
+      user.name = cleanName;
+    }
+    if (typeof avatarId === "string") {
+      if (!VALID_AVATARS.has(avatarId)) {
+        res.status(400).json({ error: "\u0985\u09AC\u09C8\u09A7 \u0985\u09AC\u09A4\u09BE\u09B0 \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09B0\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
+        return;
+      }
+      user.avatar_id = avatarId;
+    }
+    saveDatabase();
+    res.json({ user: sanitizeUser(user) });
+  });
+  app.post("/api/auth/change-password", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const { currentPassword, newPassword } = req.body;
+    if (typeof currentPassword !== "string" || !verifyPassword(currentPassword, user.password_hash)) {
+      res.status(401).json({ error: "\u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8 \u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u09B8\u09A0\u09BF\u0995 \u09A8\u09DF\u0964" });
+      return;
+    }
+    if (typeof newPassword !== "string" || newPassword.length < 6 || newPassword.length > 100) {
+      res.status(400).json({ error: "\u09A8\u09A4\u09C1\u09A8 \u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u0995\u09AE\u09AA\u0995\u09CD\u09B7\u09C7 \u09EC \u0985\u0995\u09CD\u09B7\u09B0\u09C7\u09B0 \u09B9\u09A4\u09C7 \u09B9\u09AC\u09C7\u0964" });
+      return;
+    }
+    user.password_hash = hashPassword(newPassword);
+    saveDatabase();
+    res.json({ ok: true });
+  });
   app.get("/api/ads", (req, res) => {
     const currentUser = extractBearerUser(req);
     if (currentUser && ensureDailyFreeSpin(currentUser)) {
@@ -1044,6 +1297,7 @@ async function startServer() {
       }
     }
     const currentVip = currentUser ? getUserVipInfo(currentUser) : null;
+    const happyHour = getActiveHappyHourInfo();
     const visibleAds = store.ads.filter((ad) => {
       if (ad.status !== "active") return false;
       if (ad.is_admin_ad) return true;
@@ -1071,6 +1325,7 @@ async function startServer() {
       const pricing = getDurationPricing(ad.duration_seconds);
       const baseReward = ad.is_admin_ad ? ad.reward_coins : pricing.rewardCoins;
       const vipBonus = currentVip ? Math.floor(baseReward * currentVip.bonusPercent / 100) : 0;
+      const happyBonus = happyHour.active ? Math.floor((baseReward + vipBonus) * (happyHour.multiplier - 1)) : 0;
       const isBoosted = (ad.boost_expires_at || 0) > now;
       return {
         id: ad.id,
@@ -1082,7 +1337,8 @@ async function startServer() {
         duration_seconds: ad.duration_seconds,
         base_reward_coins: baseReward,
         vip_bonus_coins: vipBonus,
-        reward_coins: baseReward + vipBonus,
+        happy_hour_bonus_coins: happyBonus,
+        reward_coins: baseReward + vipBonus + happyBonus,
         owner_cost_coins: pricing.ownerCostCoins,
         is_admin_ad: ad.is_admin_ad,
         is_boosted: isBoosted,
@@ -1098,9 +1354,10 @@ async function startServer() {
       maxClicks: Math.max(0, Number.parseInt(store.settings.hourly_max_clicks, 10) || 0),
       nextSlotSeconds: 0
     };
-    res.json({ ads: visibleAds, hourlyStats });
+    res.json({ ads: visibleAds, hourlyStats, happyHour });
   });
   app.post("/api/ads/:id/start-view", requireAuth, (req, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
     const user = req.authUser;
     const adId = Number.parseInt(String(req.params.id), 10);
     const ad = store.ads.find((a) => a.id === adId);
@@ -1158,7 +1415,9 @@ async function startServer() {
     const baseReward = ad.is_admin_ad ? ad.reward_coins : pricing.rewardCoins;
     const vipInfo = getUserVipInfo(user);
     const vipBonus = Math.floor(baseReward * vipInfo.bonusPercent / 100);
-    const rewardCoins = baseReward + vipBonus;
+    const happyHour = getActiveHappyHourInfo();
+    const happyBonus = happyHour.active ? Math.floor((baseReward + vipBonus) * (happyHour.multiplier - 1)) : 0;
+    const rewardCoins = baseReward + vipBonus + happyBonus;
     res.json({
       sessionId,
       durationSeconds: ad.duration_seconds,
@@ -1187,6 +1446,7 @@ async function startServer() {
     res.json({ ok: true });
   });
   app.post("/api/ads/:id/complete-view", requireAuth, (req, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
     const user = req.authUser;
     const adId = Number.parseInt(String(req.params.id), 10);
     const { sessionId, adClicked, isAutoPlay } = req.body;
@@ -1226,10 +1486,12 @@ async function startServer() {
     const baseReward = ad.is_admin_ad ? ad.reward_coins : pricing.rewardCoins;
     const vipInfo = getUserVipInfo(user);
     const vipBonus = Math.floor(baseReward * vipInfo.bonusPercent / 100);
-    const rewardCoins = baseReward + vipBonus;
+    const happyHour = getActiveHappyHourInfo();
+    const happyBonus = happyHour.active ? Math.floor((baseReward + vipBonus) * (happyHour.multiplier - 1)) : 0;
+    const rewardCoins = baseReward + vipBonus + happyBonus;
     session.completed_at = now;
     session.coins_awarded = rewardCoins;
-    rolloverUserPeriods(user);
+    const { today } = rolloverUserPeriods(user);
     user.coins += rewardCoins;
     user.total_ads_viewed += 1;
     user.daily_ads_count += 1;
@@ -1239,6 +1501,16 @@ async function startServer() {
     user.monthly_ads_count += 1;
     user.monthly_coins_earned += rewardCoins;
     ad.views_count += 1;
+    if (!ad.daily_views || typeof ad.daily_views !== "object") {
+      ad.daily_views = {};
+    }
+    ad.daily_views[today] = (ad.daily_views[today] || 0) + 1;
+    const dateKeys = Object.keys(ad.daily_views).sort();
+    if (dateKeys.length > 14) {
+      for (const oldKey of dateKeys.slice(0, dateKeys.length - 14)) {
+        delete ad.daily_views[oldKey];
+      }
+    }
     if (store.settings.spin_enabled !== "false") {
       const adsPerTicket = Math.max(
         1,
@@ -1278,6 +1550,7 @@ async function startServer() {
       if (owner) {
         owner.total_views_received += 1;
         owner.coins = Math.max(0, owner.coins - pricing.ownerCostCoins);
+        ad.coins_spent_total = (ad.coins_spent_total ?? 0) + pricing.ownerCostCoins;
       }
     }
     saveDatabase();
@@ -1491,6 +1764,247 @@ async function startServer() {
       user: sanitizeUser(user)
     });
   });
+  const tapGameSessions = /* @__PURE__ */ new Map();
+  function buildQuizPayload(user) {
+    const { today } = getDhakaDateInfo();
+    const enabled = store.settings.quiz_enabled !== "false";
+    const dailyLimit = Math.max(1, Math.min(12, Number.parseInt(store.settings.quiz_daily_limit, 10) || 3));
+    const rewardCoins = Math.max(1, Number.parseInt(store.settings.quiz_reward_coins, 10) || 10);
+    let answeredToday = 0;
+    let answeredIds = [];
+    if (user && user.quiz_date === today) {
+      answeredToday = user.quiz_count ?? 0;
+      answeredIds = Array.isArray(user.quiz_answered_ids) ? user.quiz_answered_ids : [];
+    }
+    const availableQuestions = QUIZ_BANK.filter((q) => !answeredIds.includes(q.id));
+    const nextQ = enabled && answeredToday < dailyLimit && availableQuestions.length > 0 ? availableQuestions[(answeredToday + (user?.id ?? 0)) % availableQuestions.length] : null;
+    return {
+      enabled,
+      answeredToday,
+      dailyLimit,
+      rewardCoins,
+      question: nextQ ? { id: nextQ.id, questionBn: nextQ.questionBn, optionsBn: nextQ.optionsBn } : null
+    };
+  }
+  app.get("/api/games/overview", (req, res) => {
+    const user = extractBearerUser(req);
+    const activeRound = getOrCreateOpenRaffleRound();
+    const maxPerUser = Math.max(
+      1,
+      Number.parseInt(store.settings.raffle_max_tickets_per_user, 10) || 20
+    );
+    const recentWinners = store.raffles.filter((r) => r.status === "drawn" && r.winner_uid).sort((a, b) => (b.drawn_at || 0) - (a.drawn_at || 0)).slice(0, 5).map((r) => sanitizeRaffleRound(r, user?.id));
+    const tapCooldownMin = Math.max(
+      1,
+      Number.parseInt(store.settings.tap_game_cooldown_minutes, 10) || 120
+    );
+    const tapMaxCoins = Math.max(1, Number.parseInt(store.settings.tap_game_max_coins, 10) || 20);
+    const lastTapAt = user?.last_tap_game_at ?? 0;
+    const nextTapAt = lastTapAt > 0 ? lastTapAt + tapCooldownMin * 60 * 1e3 : 0;
+    res.json({
+      raffle: {
+        enabled: store.settings.raffle_enabled !== "false",
+        maxTicketsPerUser: maxPerUser,
+        activeRound: sanitizeRaffleRound(activeRound, user?.id),
+        recentWinners
+      },
+      quiz: buildQuizPayload(user),
+      tapGame: {
+        enabled: store.settings.tap_game_enabled !== "false",
+        cooldownMinutes: tapCooldownMin,
+        maxCoins: tapMaxCoins,
+        lastPlayedAt: lastTapAt,
+        nextPlayAt: nextTapAt
+      }
+    });
+  });
+  app.post("/api/raffle/buy", requireAuth, (req, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
+    const user = req.authUser;
+    if (store.settings.raffle_enabled === "false") {
+      res.status(403).json({ error: "\u09B2\u099F\u09BE\u09B0\u09BF / \u09B0\u200D\u09CD\u09AF\u09BE\u09AB\u09C7\u09B2 \u09A1\u09CD\u09B0 \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AC\u09A8\u09CD\u09A7 \u09B0\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    const rawCount = Number(req.body.count ?? 1);
+    const count = Math.floor(rawCount);
+    const maxPerUser = Math.max(
+      1,
+      Number.parseInt(store.settings.raffle_max_tickets_per_user, 10) || 20
+    );
+    if (!Number.isFinite(count) || count < 1 || count > maxPerUser) {
+      res.status(400).json({ error: `\u098F\u0995\u09AC\u09BE\u09B0\u09C7 \u09E7 \u09A5\u09C7\u0995\u09C7 ${maxPerUser}\u099F\u09BF \u099F\u09BF\u0995\u09BF\u099F \u0995\u09BF\u09A8\u09A4\u09C7 \u09AA\u09BE\u09B0\u09AC\u09C7\u09A8\u0964` });
+      return;
+    }
+    const round = getOrCreateOpenRaffleRound();
+    const existing = round.tickets.find((t) => t.user_id === user.id);
+    const currentMine = existing ? existing.count : 0;
+    if (currentMine + count > maxPerUser) {
+      res.status(400).json({
+        error: `\u098F\u0995 \u09B0\u09BE\u0989\u09A8\u09CD\u09A1\u09C7 \u09B8\u09B0\u09CD\u09AC\u09CB\u099A\u09CD\u099A ${maxPerUser}\u099F\u09BF \u099F\u09BF\u0995\u09BF\u099F \u0995\u09C7\u09A8\u09BE \u09AF\u09BE\u09DF (\u0986\u09AA\u09A8\u09BE\u09B0 \u0986\u099B\u09C7 ${currentMine}\u099F\u09BF)\u0964`
+      });
+      return;
+    }
+    const totalCost = count * round.ticket_cost;
+    if (user.coins < totalCost) {
+      res.status(400).json({ error: `${count}\u099F\u09BF \u099F\u09BF\u0995\u09BF\u099F\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF ${totalCost} \u0995\u09DF\u09C7\u09A8 \u09AA\u09CD\u09B0\u09DF\u09CB\u099C\u09A8\u0964` });
+      return;
+    }
+    user.coins -= totalCost;
+    user.xp = (user.xp ?? 0) + count * 5;
+    if (existing) {
+      existing.count += count;
+      existing.name = user.name;
+    } else {
+      round.tickets.push({
+        user_id: user.id,
+        uid: user.uid,
+        name: user.name,
+        count
+      });
+    }
+    round.total_tickets += count;
+    saveDatabase();
+    res.json({
+      countBought: count,
+      totalCost,
+      activeRound: sanitizeRaffleRound(round, user.id),
+      user: sanitizeUser(user)
+    });
+  });
+  app.post("/api/games/quiz/answer", requireAuth, (req, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
+    const user = req.authUser;
+    if (store.settings.quiz_enabled === "false") {
+      res.status(403).json({ error: "\u09A1\u09C7\u0987\u09B2\u09BF \u0995\u09C1\u0987\u099C \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AC\u09A8\u09CD\u09A7 \u09B0\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    const { questionId, selectedIndex } = req.body;
+    const qId = Number(questionId);
+    const ansIdx = Number(selectedIndex);
+    const question = QUIZ_BANK.find((q) => q.id === qId);
+    if (!question || !Number.isInteger(ansIdx) || ansIdx < 0 || ansIdx >= question.optionsBn.length) {
+      res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u09AA\u09CD\u09B0\u09B6\u09CD\u09A8 \u0993 \u0989\u09A4\u09CD\u09A4\u09B0 \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09B0\u09C1\u09A8\u0964" });
+      return;
+    }
+    const { today } = rolloverUserPeriods(user);
+    if (user.quiz_date !== today) {
+      user.quiz_date = today;
+      user.quiz_count = 0;
+      user.quiz_answered_ids = [];
+    }
+    const dailyLimit = Math.max(1, Math.min(12, Number.parseInt(store.settings.quiz_daily_limit, 10) || 3));
+    if ((user.quiz_count ?? 0) >= dailyLimit) {
+      res.status(400).json({ error: `\u0986\u099C\u0995\u09C7\u09B0 \u09B8\u09B0\u09CD\u09AC\u09CB\u099A\u09CD\u099A ${dailyLimit}\u099F\u09BF \u0995\u09C1\u0987\u099C \u09B6\u09C7\u09B7 \u09B9\u09DF\u09C7\u099B\u09C7\u0964 \u0986\u0997\u09BE\u09AE\u09C0\u0995\u09BE\u09B2 \u0986\u09AC\u09BE\u09B0 \u0996\u09C7\u09B2\u09C1\u09A8!` });
+      return;
+    }
+    if ((user.quiz_answered_ids ?? []).includes(question.id)) {
+      res.status(400).json({ error: "\u098F\u0987 \u09AA\u09CD\u09B0\u09B6\u09CD\u09A8\u09C7\u09B0 \u0989\u09A4\u09CD\u09A4\u09B0 \u0986\u099C \u0987\u09A4\u09BF\u09AE\u09A7\u09CD\u09AF\u09C7 \u09A6\u09BF\u09DF\u09C7\u099B\u09C7\u09A8\u0964" });
+      return;
+    }
+    user.quiz_count = (user.quiz_count ?? 0) + 1;
+    user.quiz_answered_ids = [...user.quiz_answered_ids ?? [], question.id];
+    const rewardCoins = Math.max(1, Number.parseInt(store.settings.quiz_reward_coins, 10) || 10);
+    const correct = ansIdx === question.correctIndex;
+    let coinsAwarded = 0;
+    if (correct) {
+      coinsAwarded = rewardCoins;
+      user.coins += rewardCoins;
+      user.daily_coins_earned += rewardCoins;
+      user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + rewardCoins;
+      user.monthly_coins_earned += rewardCoins;
+      user.xp = (user.xp ?? 0) + 15;
+    }
+    saveDatabase();
+    res.json({
+      correct,
+      correctIndex: question.correctIndex,
+      coinsAwarded,
+      user: sanitizeUser(user),
+      quiz: buildQuizPayload(user)
+    });
+  });
+  app.post("/api/games/tap/start", requireAuth, (req, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
+    const user = req.authUser;
+    if (store.settings.tap_game_enabled === "false") {
+      res.status(403).json({ error: "\u099F\u09CD\u09AF\u09BE\u09AA \u09AE\u09BE\u0987\u09A8\u09BF\u0982 \u0997\u09C7\u09AE \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AC\u09A8\u09CD\u09A7 \u09B0\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    const now = Date.now();
+    const cooldownMins = Math.max(
+      1,
+      Number.parseInt(store.settings.tap_game_cooldown_minutes, 10) || 120
+    );
+    const cooldownMs = cooldownMins * 60 * 1e3;
+    const lastPlayed = user.last_tap_game_at ?? 0;
+    if (lastPlayed > 0 && now - lastPlayed < cooldownMs) {
+      const remMins = Math.max(1, Math.ceil((cooldownMs - (now - lastPlayed)) / 6e4));
+      res.status(400).json({ error: `\u09AA\u09B0\u09AC\u09B0\u09CD\u09A4\u09C0 \u099F\u09CD\u09AF\u09BE\u09AA \u099A\u09CD\u09AF\u09BE\u09B2\u09C7\u099E\u09CD\u099C \u0996\u09C7\u09B2\u09A4\u09C7 \u0986\u09B0\u0993 ${remMins} \u09AE\u09BF\u09A8\u09BF\u099F \u0985\u09AA\u09C7\u0995\u09CD\u09B7\u09BE \u0995\u09B0\u09C1\u09A8\u0964` });
+      return;
+    }
+    const sessionId = crypto.randomUUID();
+    tapGameSessions.set(sessionId, { userId: user.id, startedAt: now });
+    if (tapGameSessions.size > 1e3) {
+      const oldest = tapGameSessions.keys().next().value;
+      if (oldest) tapGameSessions.delete(oldest);
+    }
+    res.json({ sessionId, durationSeconds: 10 });
+  });
+  app.post("/api/games/tap/claim", requireAuth, (req, res) => {
+    if (!ensureNotMaintenance(req, res)) return;
+    const user = req.authUser;
+    const { sessionId, taps } = req.body;
+    if (typeof sessionId !== "string" || !sessionId) {
+      res.status(400).json({ error: "\u0985\u09AC\u09C8\u09A7 \u0997\u09C7\u09AE \u09B8\u09C7\u09B6\u09A8\u0964" });
+      return;
+    }
+    const sess = tapGameSessions.get(sessionId);
+    if (!sess || sess.userId !== user.id) {
+      res.status(400).json({ error: "\u0997\u09C7\u09AE \u09B8\u09C7\u09B6\u09A8 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF \u09AC\u09BE \u09AE\u09C7\u09DF\u09BE\u09A6 \u09B6\u09C7\u09B7 \u09B9\u09DF\u09C7\u099B\u09C7\u0964" });
+      return;
+    }
+    const now = Date.now();
+    if (now - sess.startedAt < 8500) {
+      res.status(400).json({ error: "\u0997\u09C7\u09AE\u09C7\u09B0 \u09E7\u09E6 \u09B8\u09C7\u0995\u09C7\u09A8\u09CD\u09A1 \u09B8\u09AE\u09CD\u09AA\u09C2\u09B0\u09CD\u09A3 \u0995\u09B0\u09C1\u09A8!" });
+      return;
+    }
+    tapGameSessions.delete(sessionId);
+    const cooldownMins = Math.max(
+      1,
+      Number.parseInt(store.settings.tap_game_cooldown_minutes, 10) || 120
+    );
+    const cooldownMs = cooldownMins * 60 * 1e3;
+    const lastPlayed = user.last_tap_game_at ?? 0;
+    if (lastPlayed > 0 && now - lastPlayed < cooldownMs) {
+      res.status(400).json({ error: "\u0997\u09C7\u09AE \u0995\u09C1\u09B2\u09A1\u09BE\u0989\u09A8 \u099A\u09B2\u099B\u09C7\u0964" });
+      return;
+    }
+    const cleanTaps = Math.min(120, Math.max(0, Math.floor(Number(taps) || 0)));
+    const maxCoins = Math.max(1, Number.parseInt(store.settings.tap_game_max_coins, 10) || 20);
+    const coinsAwarded = cleanTaps < 5 ? 0 : Math.min(maxCoins, Math.max(1, Math.round(cleanTaps / 50 * maxCoins)));
+    rolloverUserPeriods(user);
+    user.last_tap_game_at = now;
+    user.coins += coinsAwarded;
+    user.daily_coins_earned += coinsAwarded;
+    user.weekly_coins_earned = (user.weekly_coins_earned ?? 0) + coinsAwarded;
+    user.monthly_coins_earned += coinsAwarded;
+    user.xp = (user.xp ?? 0) + 15;
+    if (coinsAwarded > 0) {
+      pushNotification(
+        user.id,
+        "\u099F\u09CD\u09AF\u09BE\u09AA \u09AE\u09BE\u0987\u09A8\u09BF\u0982 \u09B0\u09BF\u0993\u09DF\u09BE\u09B0\u09CD\u09A1!",
+        `${cleanTaps} \u099F\u09CD\u09AF\u09BE\u09AA \u0995\u09B0\u09C7 +${coinsAwarded} \u09AC\u09CB\u09A8\u09BE\u09B8 \u0995\u09DF\u09C7\u09A8 \u099C\u09BF\u09A4\u09C7\u099B\u09C7\u09A8!`,
+        "reward"
+      );
+    }
+    saveDatabase();
+    res.json({
+      taps: cleanTaps,
+      coinsAwarded,
+      nextPlayAt: now + cooldownMs,
+      user: sanitizeUser(user)
+    });
+  });
   app.get("/api/notifications", requireAuth, (req, res) => {
     const user = req.authUser;
     const items = store.notifications.filter((n) => n.user_id === user.id).sort((a, b) => b.created_at - a.created_at).slice(0, 30);
@@ -1599,6 +2113,7 @@ async function startServer() {
       rank: idx + 1,
       uid: u.uid,
       name: u.name,
+      avatar_id: u.avatar_id || "cyber_miner",
       ads_viewed: u.daily_ads_count,
       coins_earned: u.daily_coins_earned
     }));
@@ -1610,6 +2125,7 @@ async function startServer() {
       rank: idx + 1,
       uid: u.uid,
       name: u.name,
+      avatar_id: u.avatar_id || "cyber_miner",
       ads_viewed: u.weekly_ads_count ?? 0,
       coins_earned: u.weekly_coins_earned ?? 0
     }));
@@ -1619,6 +2135,7 @@ async function startServer() {
       rank: idx + 1,
       uid: u.uid,
       name: u.name,
+      avatar_id: u.avatar_id || "cyber_miner",
       ads_viewed: u.monthly_ads_count,
       coins_earned: u.monthly_coins_earned
     }));
@@ -1643,7 +2160,28 @@ async function startServer() {
   app.get("/api/my-links", requireAuth, (req, res) => {
     const user = req.authUser;
     const links = store.ads.filter((ad) => ad.owner_id === user.id && !ad.is_admin_ad).sort((a, b) => b.created_at - a.created_at);
-    res.json({ links });
+    const last7Days = getLastNDhakaDates(7);
+    const dailySeries = last7Days.map((day) => {
+      const views = links.reduce((sum, link) => sum + (link.daily_views?.[day.date] || 0), 0);
+      return { date: day.date, label: day.label, views };
+    });
+    const viewsLast7Days = dailySeries.reduce((sum, item) => sum + item.views, 0);
+    const totalViewsAllTime = links.reduce((sum, link) => sum + link.views_count, 0);
+    const totalCoinsSpent = links.reduce((sum, link) => sum + (link.coins_spent_total ?? 0), 0);
+    const avgCostPerView = totalViewsAllTime > 0 ? Math.round(totalCoinsSpent / totalViewsAllTime * 10) / 10 : 0;
+    const topLink = [...links].sort((a, b) => b.views_count - a.views_count)[0] ?? null;
+    res.json({
+      links,
+      analytics: {
+        totalViewsAllTime,
+        viewsLast7Days,
+        totalCoinsSpent,
+        avgCostPerView,
+        topLinkTitle: topLink ? topLink.title : null,
+        topLinkViews: topLink ? topLink.views_count : 0,
+        dailySeries
+      }
+    });
   });
   app.post("/api/my-links", requireAuth, (req, res) => {
     const user = req.authUser;
@@ -1986,6 +2524,8 @@ async function startServer() {
     const weeklyPrizeHistory = [...store.weekly_prize_history].sort(
       (a, b) => b.awarded_at - a.awarded_at
     );
+    const activeRaffle = sanitizeRaffleRound(getOrCreateOpenRaffleRound());
+    const raffleHistory = store.raffles.filter((r) => r.status === "drawn").sort((a, b) => (b.drawn_at || 0) - (a.drawn_at || 0)).slice(0, 10).map((r) => sanitizeRaffleRound(r));
     res.json({
       users,
       ads,
@@ -1994,6 +2534,8 @@ async function startServer() {
       redeemCodes,
       specialTasks,
       weeklyPrizeHistory,
+      activeRaffle,
+      raffleHistory,
       settings: store.settings
     });
   });
@@ -2393,6 +2935,80 @@ async function startServer() {
     }
     res.json({ record });
   });
+  app.post("/api/admin/happy-hour", requireAdmin, (req, res) => {
+    const { hours, multiplier } = req.body;
+    const cleanHours = Number(hours) || 0;
+    const cleanMult = Math.max(1.5, Math.min(5, Number(multiplier) || 2));
+    if (cleanHours <= 0) {
+      store.settings.happy_hour_ends_at = "0";
+      saveDatabase();
+      res.json({ settings: store.settings, active: false });
+      return;
+    }
+    const cappedHours = Math.min(72, cleanHours);
+    const endsAt = Date.now() + Math.round(cappedHours * 60 * 60 * 1e3);
+    store.settings.happy_hour_multiplier = String(cleanMult);
+    store.settings.happy_hour_ends_at = String(endsAt);
+    for (const u of store.users) {
+      if (u.status === "active") {
+        pushNotification(
+          u.id,
+          `\u09B9\u09CD\u09AF\u09BE\u09AA\u09BF \u0986\u0993\u09DF\u09BE\u09B0 ${cleanMult}x \u099A\u09BE\u09B2\u09C1!`,
+          `\u0986\u0997\u09BE\u09AE\u09C0 ${cappedHours} \u0998\u09A8\u09CD\u099F\u09BE \u09B8\u09AC \u098F\u09A1 \u09A6\u09C7\u0996\u09B2\u09C7\u0987 \u09AA\u09BE\u09AC\u09C7\u09A8 ${cleanMult}x \u0995\u09DF\u09C7\u09A8 \u09AC\u09CB\u09A8\u09BE\u09B8!`,
+          "reward"
+        );
+      }
+    }
+    saveDatabase();
+    res.json({ settings: store.settings, active: true, endsAt, multiplier: cleanMult });
+  });
+  app.post("/api/admin/raffle/draw", requireAdmin, (_req, res) => {
+    const round = getOrCreateOpenRaffleRound();
+    if (round.total_tickets < 1 || round.tickets.length === 0) {
+      res.status(400).json({ error: "\u098F\u0996\u09A8\u09CB \u0995\u09C7\u0989 \u098F\u0987 \u09B0\u09BE\u0989\u09A8\u09CD\u09A1\u09C7\u09B0 \u09B2\u099F\u09BE\u09B0\u09BF \u099F\u09BF\u0995\u09BF\u099F \u0995\u09C7\u09A8\u09C7\u09A8\u09BF\u0964" });
+      return;
+    }
+    let roll = crypto.randomInt(0, round.total_tickets);
+    let winningTicket = round.tickets[0];
+    for (const entry of round.tickets) {
+      if (roll < entry.count) {
+        winningTicket = entry;
+        break;
+      }
+      roll -= entry.count;
+    }
+    const prizeCoins = computeRaffleJackpot(round);
+    const winner = store.users.find((u) => u.id === winningTicket.user_id);
+    if (winner) {
+      rolloverUserPeriods(winner);
+      winner.coins += prizeCoins;
+      winner.daily_coins_earned += prizeCoins;
+      winner.weekly_coins_earned = (winner.weekly_coins_earned ?? 0) + prizeCoins;
+      winner.monthly_coins_earned += prizeCoins;
+      winner.xp = (winner.xp ?? 0) + 100;
+    }
+    round.status = "drawn";
+    round.drawn_at = Date.now();
+    round.winner_uid = winningTicket.uid;
+    round.winner_name = winningTicket.name;
+    round.winner_prize = prizeCoins;
+    for (const u of store.users) {
+      if (u.status === "active") {
+        pushNotification(
+          u.id,
+          winner && u.id === winner.id ? "\u0985\u09AD\u09BF\u09A8\u09A8\u09CD\u09A6\u09A8! \u0986\u09AA\u09A8\u09BF \u099C\u09CD\u09AF\u09BE\u0995\u09AA\u099F \u099C\u09BF\u09A4\u09C7\u099B\u09C7\u09A8!" : "\u09B0\u200D\u09CD\u09AF\u09BE\u09AB\u09C7\u09B2 \u099C\u09CD\u09AF\u09BE\u0995\u09AA\u099F \u09B0\u09C7\u099C\u09BE\u09B2\u09CD\u099F!",
+          winner && u.id === winner.id ? `"${round.title}" \u09B2\u099F\u09BE\u09B0\u09BF \u09A1\u09CD\u09B0-\u09A4\u09C7 \u0986\u09AA\u09A8\u09BF +${prizeCoins} \u099C\u09CD\u09AF\u09BE\u0995\u09AA\u099F \u0995\u09DF\u09C7\u09A8 \u099C\u09BF\u09A4\u09C7\u099B\u09C7\u09A8!` : `"${round.title}" \u099C\u09CD\u09AF\u09BE\u0995\u09AA\u099F (${prizeCoins} \u0995\u09DF\u09C7\u09A8) \u099C\u09BF\u09A4\u09C7\u099B\u09C7\u09A8 ${winningTicket.name} (${winningTicket.uid})!`,
+          "reward"
+        );
+      }
+    }
+    const nextRound = getOrCreateOpenRaffleRound();
+    saveDatabase();
+    res.json({
+      drawnRound: sanitizeRaffleRound(round),
+      activeRaffle: sanitizeRaffleRound(nextRound)
+    });
+  });
   app.post("/api/admin/change-password", requireAdmin, (req, res) => {
     const admin = req.authUser;
     const { currentPassword, newPassword, newEmail } = req.body;
@@ -2482,11 +3098,30 @@ async function startServer() {
       "weekly_prize_enabled",
       "weekly_prize_1_coins",
       "weekly_prize_2_coins",
-      "weekly_prize_3_coins"
+      "weekly_prize_3_coins",
+      "happy_hour_multiplier",
+      "happy_hour_ends_at",
+      "raffle_enabled",
+      "raffle_ticket_cost",
+      "raffle_base_pool",
+      "raffle_house_cut_pct",
+      "raffle_max_tickets_per_user",
+      "quiz_enabled",
+      "quiz_daily_limit",
+      "quiz_reward_coins",
+      "tap_game_enabled",
+      "tap_game_cooldown_minutes",
+      "tap_game_max_coins",
+      "maintenance_mode",
+      "maintenance_message",
+      "popup_enabled",
+      "popup_title",
+      "popup_message",
+      "popup_cta_text"
     ];
     for (const key of allowedKeys) {
       if (typeof incoming[key] === "string") {
-        const limit = key === "site_notice_text" ? 240 : 80;
+        const limit = key === "site_notice_text" || key === "maintenance_message" || key === "popup_message" ? 320 : 80;
         store.settings[key] = incoming[key].trim().slice(0, limit);
       }
     }

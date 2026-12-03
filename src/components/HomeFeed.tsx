@@ -2,13 +2,16 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Award,
+  Brain,
   CalendarCheck2,
   CheckCircle2,
   Clock,
   Coins,
+  Crown,
   ExternalLink,
   Flame,
   Globe,
+  Hammer,
   Link2,
   ListChecks,
   Megaphone,
@@ -31,11 +34,14 @@ import { api } from '../api';
 import { useLanguage } from '../i18n';
 import type {
   AppSettings,
+  GamesOverviewResponse,
+  HappyHourInfo,
   HourlyClickStats,
   PublicAd,
   SpecialTaskItem,
   UserProfile,
 } from '../types';
+import { ArcadeModal, type ArcadeTab } from './ArcadeModal';
 import { SpinWheelModal } from './SpinWheelModal';
 
 interface HomeFeedProps {
@@ -214,6 +220,10 @@ export function HomeFeed({
   const [tasks, setTasks] = useState<SpecialTaskItem[]>([]);
   const [startedTaskReadyAt, setStartedTaskReadyAt] = useState<Record<number, number>>({});
   const [claimingTaskId, setClaimingTaskId] = useState<number | null>(null);
+  const [happyHour, setHappyHour] = useState<HappyHourInfo | null>(null);
+  const [gamesSummary, setGamesSummary] = useState<GamesOverviewResponse | null>(null);
+  const [arcadeOpen, setArcadeOpen] = useState(false);
+  const [arcadeTab, setArcadeTab] = useState<ArcadeTab>('raffle');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const activeViewRef = useRef<ActiveViewState | null>(null);
@@ -249,13 +259,16 @@ export function HomeFeed({
 
   const loadAds = useCallback(async () => {
     try {
-      const [adsRes, tasksRes] = await Promise.all([
+      const [adsRes, tasksRes, gamesRes] = await Promise.all([
         api.getAds(),
         api.getTasks().catch(() => ({ tasks: [] as SpecialTaskItem[] })),
+        api.getGamesOverview().catch(() => null),
       ]);
       setAds(adsRes.ads);
       setHourlyStats(adsRes.hourlyStats);
+      setHappyHour(adsRes.happyHour ?? null);
       setTasks(tasksRes.tasks);
+      setGamesSummary(gamesRes);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'এড লোড করা যায়নি।');
     } finally {
@@ -665,9 +678,41 @@ export function HomeFeed({
   }, [ads, searchQuery, durationFilter]);
 
   const bdtEstimate = user ? ((user.coins / coinsPer10Bdt) * 10).toFixed(1) : '0.0';
+  const liveHappyEndsAt = Math.max(
+    happyHour?.active ? happyHour.endsAt : 0,
+    Number.parseInt(settings.happy_hour_ends_at || '0', 10) || 0
+  );
+  const liveHappyMultiplier =
+    happyHour?.active && happyHour.endsAt > nowMs
+      ? happyHour.multiplier
+      : Math.max(1, Number.parseFloat(settings.happy_hour_multiplier || '1') || 1);
+  const isHappyHourLive = liveHappyEndsAt > nowMs && liveHappyMultiplier > 1;
+  const happyRemSec = isHappyHourLive ? Math.max(0, Math.ceil((liveHappyEndsAt - nowMs) / 1000)) : 0;
+  const happyH = Math.floor(happyRemSec / 3600);
+  const happyM = Math.floor((happyRemSec % 3600) / 60);
+  const happyS = happyRemSec % 60;
+  const happyCountdown = `${String(happyH).padStart(2, '0')}:${String(happyM).padStart(2, '0')}:${String(happyS).padStart(2, '0')}`;
 
   return (
     <div className="space-y-4 pb-24 lg:pb-8">
+      {/* Happy Hour 2x Bonus Live Countdown Banner */}
+      {isHappyHourLive && (
+        <div className="rounded-2xl bg-gradient-to-r from-[#3D2806] via-[#513209] to-[#233912] border-2 border-[#FBBF24] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+          <div className="flex items-center gap-2.5 text-sm font-extrabold text-white">
+            <div className="w-8 h-8 rounded-xl bg-[#F59E0B] text-[#0F172A] flex items-center justify-center shrink-0">
+              <Zap className="w-4 h-4 fill-[#0F172A]" />
+            </div>
+            <span>
+              হ্যাপি আওয়ার <strong className="text-[#FDE047] font-mono-num">{liveHappyMultiplier}x</strong> বোনাস চলছে! সব এডে এখন বাড়তি কয়েন পাবেন!
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0D1526] border border-[#FBBF24]/60 text-xs font-extrabold text-[#FDE047] font-mono-num">
+            <Clock className="w-3.5 h-3.5" />
+            বাকি {happyCountdown}
+          </span>
+        </div>
+      )}
+
       {/* Live Admin Broadcast Notice Banner */}
       {settings.site_notice_text?.trim() && (
         <div className="rounded-2xl bg-gradient-to-r from-[#172C59] via-[#1C3263] to-[#172C59] border-2 border-[#38BDF8]/65 px-4 py-3 flex items-center gap-2.5 text-sm font-bold text-white shadow-lg">
@@ -991,6 +1036,102 @@ export function HomeFeed({
             </div>
           )}
 
+          {/* Coin Raffle Jackpot & Daily Quiz / Tap Miner Arcade Row */}
+          {(settings.raffle_enabled !== 'false' ||
+            settings.quiz_enabled !== 'false' ||
+            settings.tap_game_enabled !== 'false') && (
+            <div className="game-panel p-4">
+              <div
+                className={`grid grid-cols-1 ${
+                  settings.raffle_enabled !== 'false' &&
+                  (settings.quiz_enabled !== 'false' || settings.tap_game_enabled !== 'false')
+                    ? 'sm:grid-cols-2'
+                    : ''
+                } gap-3.5`}
+              >
+                {settings.raffle_enabled !== 'false' && (
+                  <div className="game-subpanel p-3.5 flex flex-wrap items-center justify-between gap-3 border border-[#F59E0B]/45 bg-gradient-to-r from-[#2A1E0A] via-[#1B2337] to-[#162138]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#3D2B07] border-2 border-[#F59E0B] text-[#FBBF24] flex items-center justify-center shrink-0">
+                        <Crown className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs sm:text-sm font-extrabold text-white">
+                            র‍্যাফেল জ্যাকপট ড্র
+                          </span>
+                          <span className="text-[11px] font-extrabold text-[#FCD34D] font-mono-num">
+                            · পুল {gamesSummary?.raffle.activeRound.jackpot_pool ?? (Number.parseInt(settings.raffle_base_pool, 10) || 100)} কয়েন
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
+                          টিকিট: {gamesSummary?.raffle.activeRound.ticket_cost ?? (Number.parseInt(settings.raffle_ticket_cost, 10) || 20)} কয়েন · আপনার: {gamesSummary?.raffle.activeRound.my_tickets ?? 0}টি
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setArcadeTab('raffle');
+                        setArcadeOpen(true);
+                      }}
+                      className="game-btn game-btn-gold h-10 px-4 text-xs font-extrabold whitespace-nowrap shrink-0"
+                    >
+                      <Ticket className="w-4 h-4" />
+                      টিকিট কিনুন
+                    </button>
+                  </div>
+                )}
+
+                {(settings.quiz_enabled !== 'false' || settings.tap_game_enabled !== 'false') && (
+                  <div className="game-subpanel p-3.5 flex flex-wrap items-center justify-between gap-3 border border-[#22C55E]/40 bg-gradient-to-r from-[#103025] via-[#182640] to-[#162138]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#0F4A28] border-2 border-[#22C55E] text-[#4ADE80] flex items-center justify-center shrink-0">
+                        <Brain className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-xs sm:text-sm font-extrabold text-white block">
+                          ডেইলি কুইজ ও ট্যাপ গেম
+                        </span>
+                        <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
+                          কুইজ: {gamesSummary?.quiz.answeredToday ?? 0}/{gamesSummary?.quiz.dailyLimit ?? (Number.parseInt(settings.quiz_daily_limit, 10) || 3)} · সর্বোচ্চ +{gamesSummary?.tapGame.maxCoins ?? (Number.parseInt(settings.tap_game_max_coins, 10) || 20)} কয়েন
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {settings.quiz_enabled !== 'false' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setArcadeTab('quiz');
+                            setArcadeOpen(true);
+                          }}
+                          className="game-btn game-btn-blue h-10 px-3 text-xs font-extrabold whitespace-nowrap"
+                        >
+                          <Brain className="w-3.5 h-3.5" />
+                          কুইজ
+                        </button>
+                      )}
+                      {settings.tap_game_enabled !== 'false' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setArcadeTab('tap');
+                            setArcadeOpen(true);
+                          }}
+                          className="game-btn game-btn-green h-10 px-3 text-xs font-extrabold whitespace-nowrap"
+                        >
+                          <Hammer className="w-3.5 h-3.5" />
+                          ট্যাপ গেম
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Special Tasks & Partner Offers */}
           {tasks.length > 0 && (
             <div className="game-panel p-4 space-y-3">
@@ -1267,6 +1408,12 @@ export function HomeFeed({
                                 <span className="text-[#4ADE80]">
                                   {' '}
                                   (+{ad.vip_bonus_coins} VIP)
+                                </span>
+                              )}
+                              {(ad.happy_hour_bonus_coins ?? 0) > 0 && (
+                                <span className="text-[#FDE047]">
+                                  {' '}
+                                  (+{ad.happy_hour_bonus_coins} {liveHappyMultiplier}x)
                                 </span>
                               )}
                             </span>
@@ -1583,6 +1730,20 @@ export function HomeFeed({
           }}
         />
       )}
+
+      <ArcadeModal
+        isOpen={arcadeOpen}
+        initialTab={arcadeTab}
+        user={user}
+        settings={settings}
+        onClose={() => {
+          setArcadeOpen(false);
+          void loadAds();
+        }}
+        onRequireAuth={onRequireAuth}
+        onUserUpdated={onUserUpdated}
+        onNotify={onNotify}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Ban,
   Bell,
+  Brain,
   Check,
   CheckCircle2,
   Coins,
@@ -9,6 +10,7 @@ import {
   Crown,
   ExternalLink,
   Globe,
+  Hammer,
   KeyRound,
   ListChecks,
   Package,
@@ -26,6 +28,7 @@ import {
   Ticket,
   Trash2,
   Users,
+  Wrench,
   XCircle,
   Zap,
 } from 'lucide-react';
@@ -35,6 +38,7 @@ import type {
   AdminSpecialTaskItem,
   AppSettings,
   PaymentItem,
+  RaffleRoundInfo,
   RedeemCodeItem,
   UserLink,
   UserProfile,
@@ -64,6 +68,12 @@ export function AdminPanel({
   const [redeemCodes, setRedeemCodes] = useState<RedeemCodeItem[]>([]);
   const [specialTasks, setSpecialTasks] = useState<AdminSpecialTaskItem[]>([]);
   const [weeklyPrizeHistory, setWeeklyPrizeHistory] = useState<WeeklyPrizeRecord[]>([]);
+  const [activeRaffle, setActiveRaffle] = useState<RaffleRoundInfo | null>(null);
+  const [raffleHistory, setRaffleHistory] = useState<RaffleRoundInfo[]>([]);
+  const [happyHoursInput, setHappyHoursInput] = useState('2');
+  const [happyMultInput, setHappyMultInput] = useState('2');
+  const [togglingHappy, setTogglingHappy] = useState(false);
+  const [drawingRaffle, setDrawingRaffle] = useState(false);
   const [awardingWeekly, setAwardingWeekly] = useState(false);
   const [settingsForm, setSettingsForm] = useState<AppSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -121,6 +131,8 @@ export function AdminPanel({
       setRedeemCodes(data.redeemCodes ?? []);
       setSpecialTasks(data.specialTasks ?? []);
       setWeeklyPrizeHistory(data.weeklyPrizeHistory ?? []);
+      setActiveRaffle(data.activeRaffle ?? null);
+      setRaffleHistory(data.raffleHistory ?? []);
       setSettingsForm(data.settings);
     } catch (err) {
       setNotice({
@@ -550,6 +562,53 @@ export function AdminPanel({
       });
     } finally {
       setAwardingWeekly(false);
+    }
+  };
+
+  const handleSetHappyHour = async (hoursOverride?: number) => {
+    setNotice(null);
+    setTogglingHappy(true);
+    try {
+      const hours = hoursOverride !== undefined ? hoursOverride : Number.parseFloat(happyHoursInput) || 2;
+      const mult = Number.parseFloat(happyMultInput) || 2;
+      const res = await api.setAdminHappyHour(hours, mult);
+      setSettingsForm(res.settings);
+      onSettingsUpdated(res.settings);
+      setNotice({
+        type: 'success',
+        text: res.active
+          ? `হ্যাপি আওয়ার ${res.multiplier}x বোনাস ${hours} ঘন্টার জন্য চালু করা হয়েছে!`
+          : 'হ্যাপি আওয়ার বোনাস বন্ধ করা হয়েছে।',
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'হ্যাপি আওয়ার আপডেট করা যায়নি।',
+      });
+    } finally {
+      setTogglingHappy(false);
+    }
+  };
+
+  const handleDrawRaffle = async () => {
+    setNotice(null);
+    setDrawingRaffle(true);
+    try {
+      const res = await api.drawAdminRaffle();
+      setActiveRaffle(res.activeRaffle);
+      setRaffleHistory((prev) => [res.drawnRound, ...prev]);
+      void loadOverview();
+      setNotice({
+        type: 'success',
+        text: `${res.drawnRound.title} বিজয়ী: ${res.drawnRound.winner_name} (${res.drawnRound.winner_uid}) — +${res.drawnRound.winner_prize} কয়েন পাঠানো হয়েছে!`,
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'র‍্যাফেল ড্র সম্পন্ন করা যায়নি।',
+      });
+    } finally {
+      setDrawingRaffle(false);
     }
   };
 
@@ -2533,6 +2592,286 @@ export function AdminPanel({
                       </div>
                     </div>
                   </div>
+
+                  {/* Raffle, Quiz & Tap Miner Arcade Settings */}
+                  <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
+                    <p className="font-bold text-[#FBBF24] flex items-center gap-1.5">
+                      <Brain className="w-4 h-4" />
+                      র‍্যাফেল জ্যাকপট, কুইজ ও ট্যাপ মাইনার সেটিংস
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          র‍্যাফেল ড্র
+                        </label>
+                        <select
+                          value={settingsForm.raffle_enabled ?? 'true'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, raffle_enabled: e.target.value })
+                          }
+                          className="game-input w-full h-9 px-2"
+                        >
+                          <option value="true">চালু</option>
+                          <option value="false">বন্ধ</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          টিকিট মূল্য
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={settingsForm.raffle_ticket_cost ?? '20'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, raffle_ticket_cost: e.target.value })
+                          }
+                          className="game-input w-full h-9 px-2.5 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          বেস পুল
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={settingsForm.raffle_base_pool ?? '100'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, raffle_base_pool: e.target.value })
+                          }
+                          className="game-input w-full h-9 px-2.5 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          হাউস কাট (%)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={50}
+                          value={settingsForm.raffle_house_cut_pct ?? '15'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, raffle_house_cut_pct: e.target.value })
+                          }
+                          className="game-input w-full h-9 px-2.5 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          সর্বোচ্চ টিকিট
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={settingsForm.raffle_max_tickets_per_user ?? '20'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              raffle_max_tickets_per_user: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-9 px-2.5 font-mono-num"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          ডেইলি কুইজ
+                        </label>
+                        <select
+                          value={settingsForm.quiz_enabled ?? 'true'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, quiz_enabled: e.target.value })
+                          }
+                          className="game-input w-full h-9 px-2.5"
+                        >
+                          <option value="true">চালু</option>
+                          <option value="false">বন্ধ</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          দৈনিক প্রশ্ন লিমিট
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={12}
+                          value={settingsForm.quiz_daily_limit ?? '3'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, quiz_daily_limit: e.target.value })
+                          }
+                          className="game-input w-full h-9 px-2.5 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          সঠিক উত্তরে কয়েন
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={settingsForm.quiz_reward_coins ?? '10'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, quiz_reward_coins: e.target.value })
+                          }
+                          className="game-input w-full h-9 px-2.5 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          ট্যাপ মাইনিং গেম
+                        </label>
+                        <select
+                          value={settingsForm.tap_game_enabled ?? 'true'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, tap_game_enabled: e.target.value })
+                          }
+                          className="game-input w-full h-9 px-2.5"
+                        >
+                          <option value="true">চালু</option>
+                          <option value="false">বন্ধ</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          বিরতি (মিনিট)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={settingsForm.tap_game_cooldown_minutes ?? '120'}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              tap_game_cooldown_minutes: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-9 px-2.5 font-mono-num"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
+                          সর্বোচ্চ কয়েন
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={settingsForm.tap_game_max_coins ?? '20'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, tap_game_max_coins: e.target.value })
+                          }
+                          className="game-input w-full h-9 px-2.5 font-mono-num"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Maintenance Mode & Promo Popup Settings */}
+                  <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
+                    <p className="font-bold text-[#38BDF8] flex items-center gap-1.5">
+                      <Wrench className="w-4 h-4" />
+                      মেইনটেন্যান্স মোড ও প্রোমো পপ-আপ ব্যানার
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          মেইনটেন্যান্স মোড
+                        </label>
+                        <select
+                          value={settingsForm.maintenance_mode ?? 'false'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, maintenance_mode: e.target.value })
+                          }
+                          className="game-input w-full h-10 px-3"
+                        >
+                          <option value="false">বন্ধ (সাইট লাইভ)</option>
+                          <option value="true">চালু (শুধু অ্যাডমিন ঢুকতে পারবে)</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          মেইনটেন্যান্স বার্তা
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={settingsForm.maintenance_message ?? ''}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              maintenance_message: e.target.value,
+                            })
+                          }
+                          className="game-input w-full h-10 px-3"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          ওয়েলকাম / প্রোমো পপ-আপ
+                        </label>
+                        <select
+                          value={settingsForm.popup_enabled ?? 'false'}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, popup_enabled: e.target.value })
+                          }
+                          className="game-input w-full h-10 px-3"
+                        >
+                          <option value="false">বন্ধ</option>
+                          <option value="true">চালু (১০ সেকেন্ড পর দেখাবে)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          পপ-আপ টাইটেল
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={settingsForm.popup_title ?? ''}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, popup_title: e.target.value })
+                          }
+                          className="game-input w-full h-10 px-3"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          বাটনের লেখা (CTA)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={40}
+                          value={settingsForm.popup_cta_text ?? ''}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, popup_cta_text: e.target.value })
+                          }
+                          className="game-input w-full h-10 px-3"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="block font-semibold text-[#E2E8F0] mb-1">
+                          পপ-আপ বিস্তারিত মেসেজ
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={settingsForm.popup_message ?? ''}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, popup_message: e.target.value })
+                          }
+                          className="game-input w-full h-10 px-3"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 <button
@@ -2544,6 +2883,162 @@ export function AdminPanel({
               </form>
 
               <div className="lg:col-span-5 space-y-5">
+                {/* Happy Hour 2x Bonus Control Card */}
+                <div className="game-panel p-5 space-y-3 border border-[#FBBF24]/50">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Zap className="w-4 h-4 text-[#FBBF24] fill-[#FBBF24]" />
+                      <h2 className="text-sm font-bold text-white">
+                        হ্যাপি আওয়ার (2x বোনাস টাইম)
+                      </h2>
+                    </div>
+                    {(() => {
+                      const endsAt = Number.parseInt(settingsForm.happy_hour_ends_at || '0', 10) || 0;
+                      const active = endsAt > Date.now();
+                      return (
+                        <span
+                          className={`text-[11px] font-extrabold font-mono-num ${
+                            active ? 'text-[#4ADE80]' : 'text-[#94A3B8]'
+                          }`}
+                        >
+                          {active
+                            ? `${settingsForm.happy_hour_multiplier || '2'}x চালু`
+                            : 'বন্ধ আছে'}
+                        </span>
+                      );
+                    })()}
+                  </div>
+
+                  <p className="text-xs text-[#CBD5E1] leading-relaxed">
+                    চালু করলে নির্ধারিত সময়ের জন্য হোম পেইজের সব এড দেখলে ইউজাররা গুণিতক কয়েন বোনাস পাবেন এবং সবার কাছে নোটিফিকেশন যাবে।
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
+                    <div>
+                      <label className="block font-semibold text-[#E2E8F0] mb-1">
+                        বোনাস গুণিতক
+                      </label>
+                      <select
+                        value={happyMultInput}
+                        onChange={(e) => setHappyMultInput(e.target.value)}
+                        className="game-input w-full h-10 px-3 font-mono-num"
+                      >
+                        <option value="1.5">1.5x বোনাস</option>
+                        <option value="2">2x (ডাবল)</option>
+                        <option value="3">3x (ট্রিপল)</option>
+                        <option value="5">5x (মেগা)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-[#E2E8F0] mb-1">
+                        সময়সীমা (ঘন্টা)
+                      </label>
+                      <select
+                        value={happyHoursInput}
+                        onChange={(e) => setHappyHoursInput(e.target.value)}
+                        className="game-input w-full h-10 px-3 font-mono-num"
+                      >
+                        <option value="1">১ ঘন্টা</option>
+                        <option value="2">২ ঘন্টা</option>
+                        <option value="6">৬ ঘন্টা</option>
+                        <option value="12">১২ ঘন্টা</option>
+                        <option value="24">২৪ ঘন্টা</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={togglingHappy}
+                      onClick={() => void handleSetHappyHour()}
+                      className="game-btn game-btn-gold h-10 text-xs"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      {togglingHappy ? '...' : 'হ্যাপি আওয়ার চালু'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={togglingHappy}
+                      onClick={() => void handleSetHappyHour(0)}
+                      className="game-btn game-btn-red h-10 text-xs"
+                    >
+                      বন্ধ করুন
+                    </button>
+                  </div>
+                </div>
+
+                {/* Raffle Jackpot Draw Control Card */}
+                {activeRaffle && (
+                  <div className="game-panel p-5 space-y-3 border border-[#38BDF8]/40">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Ticket className="w-4 h-4 text-[#FBBF24]" />
+                        <h2 className="text-sm font-bold text-white">
+                          র‍্যাফেল জ্যাকপট ড্র কন্ট্রোল
+                        </h2>
+                      </div>
+                      <span className="text-[11px] font-mono-num font-bold text-[#38BDF8]">
+                        {activeRaffle.title}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                      <div className="game-subpanel p-2.5">
+                        <p className="text-[10px] text-[#94A3B8]">জ্যাকপট পুল</p>
+                        <p className="font-extrabold text-[#FBBF24] font-mono-num">
+                          {activeRaffle.jackpot_pool}
+                        </p>
+                      </div>
+                      <div className="game-subpanel p-2.5">
+                        <p className="text-[10px] text-[#94A3B8]">বিক্রিত টিকিট</p>
+                        <p className="font-extrabold text-white font-mono-num">
+                          {activeRaffle.total_tickets}
+                        </p>
+                      </div>
+                      <div className="game-subpanel p-2.5">
+                        <p className="text-[10px] text-[#94A3B8]">অংশগ্রহণকারী</p>
+                        <p className="font-extrabold text-[#4ADE80] font-mono-num">
+                          {activeRaffle.participants_count}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={drawingRaffle || activeRaffle.total_tickets < 1}
+                      onClick={() => void handleDrawRaffle()}
+                      className="game-btn game-btn-gold w-full h-10 text-xs"
+                    >
+                      <Crown className="w-4 h-4" />
+                      {drawingRaffle
+                        ? 'ড্র হচ্ছে...'
+                        : activeRaffle.total_tickets < 1
+                        ? 'এখনো কোনো টিকিট বিক্রি হয়নি'
+                        : 'লটারি ড্র করুন ও বিজয়ী ঘোষণা দিন'}
+                    </button>
+
+                    {raffleHistory.length > 0 && (
+                      <div className="pt-2 border-t border-[#2B3E66] space-y-1.5 text-[11px]">
+                        <p className="font-bold text-[#94A3B8]">সর্বশেষ র‍্যাফেল বিজয়ী</p>
+                        {raffleHistory.slice(0, 3).map((rec) => (
+                          <div
+                            key={rec.id}
+                            className="flex items-center justify-between text-[#CBD5E1]"
+                          >
+                            <span className="truncate">
+                              {rec.title}: {rec.winner_name} ({rec.winner_uid})
+                            </span>
+                            <span className="font-mono-num font-bold text-[#4ADE80] shrink-0">
+                              +{rec.winner_prize}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Weekly Leaderboard Prize Payout Card */}
                 <div className="game-panel p-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
