@@ -12,28 +12,42 @@ export function PWAInstallButton({
   const {canNativeInstall, isInstalled, isIOS, promptInstall} = usePWAInstall();
   const [showGuideModal, setShowGuideModal] = useState(false);
 
+  const [installing, setInstalling] = useState(false);
+
   if (isInstalled) return null;
 
   const handleClick = async () => {
     if (canNativeInstall) {
-      await promptInstall();
-    } else {
-      setShowGuideModal(true);
+      setInstalling(true);
+      try {
+        await promptInstall();
+      } finally {
+        setInstalling(false);
+      }
+      return;
     }
+    setShowGuideModal(true);
   };
 
   return (
     <>
       <button
         type="button"
-        onClick={handleClick}
-        title={L('মোবাইল অ্যাপ হিসেবে ইনস্টল করুন', 'Install as Mobile App', 'मोबाइल ऐप के रूप में इंस्टॉल करें')}
+        disabled={installing}
+        onClick={() => void handleClick()}
+        title={L('সরাসরি অ্যাপ ইনস্টল করুন', 'Install App Directly', 'सीधे ऐप इंस्टॉल करें')}
         className={`game-btn game-btn-blue pwa-app-btn inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl font-bold text-white whitespace-nowrap ${
           compact ? 'h-9 px-2.5 text-xs' : 'h-10 px-3 text-xs sm:text-sm'
         }`}
       >
         <Download className="h-3.5 w-3.5 shrink-0 pwa-app-icon" />
-        <span>{L('অ্যাপ', 'App', 'ऐप')}</span>
+        <span>
+          {installing
+            ? L('ইনস্টল হচ্ছে...', 'Installing...', 'इंस्टॉल हो रहा है...')
+            : canNativeInstall
+            ? L('ইনস্টল', 'Install', 'इंस्टॉल')
+            : L('অ্যাপ', 'App', 'ऐप')}
+        </span>
       </button>
 
       {showGuideModal && (

@@ -55,7 +55,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   plan_1_coins: '0',
   plan_2_coins: '0',
   plan_3_coins: '0',
-  allow_coin_subscription: 'true',
+  allow_coin_subscription: 'false',
   referral_signup_bonus_coins: '25',
   referral_commission_percent: '10',
   daily_checkin_coins: '20',
@@ -116,6 +116,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   maintenance_mode: 'false',
   maintenance_message: 'সিস্টেম আপডেটের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
   popup_enabled: 'false',
+  popup_interval_minutes: '30',
   popup_title: 'স্বাগতম 19-20 Ad mining-এ!',
   popup_message: 'প্রতিদিন এড দেখুন, লাকি স্পিন ঘোরান এবং কুইজ ও র‍্যাফেল জ্যাকপটে অংশ নিন!',
   popup_cta_text: 'ঠিক আছে, শুরু করি',
@@ -303,19 +304,36 @@ function AppContent() {
     }
   }, [loadInitialPublic, loadUserLinks]);
 
+  const prevLatestNotifIdRef = useRef<number | null>(null);
+
   const loadNotifications = useCallback(async (showSpinner = false) => {
     if (!getAuthToken()) return;
     if (showSpinner) setLoadingNotif(true);
     try {
       const res = await api.getNotifications();
-      setNotifications(Array.isArray(res?.notifications) ? res.notifications : []);
-      setUnreadCount(typeof res?.unreadCount === 'number' ? res.unreadCount : 0);
+      const list = Array.isArray(res?.notifications) ? res.notifications : [];
+      const nextUnread = typeof res?.unreadCount === 'number' ? res.unreadCount : 0;
+      const latestUnread = list.find((n) => !n.read);
+      if (
+        prevLatestNotifIdRef.current !== null &&
+        latestUnread &&
+        latestUnread.id > prevLatestNotifIdRef.current
+      ) {
+        notify('success', `${latestUnread.title}: ${latestUnread.message}`);
+      }
+      if (list.length > 0) {
+        prevLatestNotifIdRef.current = list[0].id;
+      } else if (prevLatestNotifIdRef.current === null) {
+        prevLatestNotifIdRef.current = 0;
+      }
+      setNotifications(list);
+      setUnreadCount(nextUnread);
     } catch {
       // ignore background poll errors
     } finally {
       if (showSpinner) setLoadingNotif(false);
     }
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     if (!user) {
@@ -426,30 +444,79 @@ function AppContent() {
   const isMaintenanceBlocking =
     settings.maintenance_mode === 'true' && user?.role !== 'admin';
 
-  // Delayed Promo/Welcome Popup (>= 10s dwell rule, max once per session)
+  const closePromoModal = useCallback(() => {
+    setPromoModalOpen(false);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('admint_promo_last_shown_at', String(Date.now()));
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, []);
+
+  // Configurable Notification / Promo Popup Scheduler (interval in minutes, or 0 = once per session)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (isMaintenanceBlocking) return;
+    if (promoModalOpen) return;
     if (settings.popup_enabled !== 'true' || !settings.popup_message?.trim()) return;
 
-    const promoKey = `admint_promo_seen_${settings.popup_title}_${settings.popup_message}`.slice(0, 80);
-    try {
-      if (window.sessionStorage.getItem(promoKey) === '1') return;
-    } catch {
-      // ignore storage errors
+    const intervalMinutes = Math.max(
+      0,
+      Number.parseInt(settings.popup_interval_minutes ?? '30', 10) || 0
+    );
+
+    if (intervalMinutes === 0) {
+      const promoKey = `admint_promo_seen_${settings.popup_title}_${settings.popup_message}`.slice(0, 80);
+      try {
+        if (window.sessionStorage.getItem(promoKey) === '1') return;
+      } catch {
+        // ignore storage errors
+      }
+      const timerId = window.setTimeout(() => {
+        setPromoModalOpen(true);
+        try {
+          window.sessionStorage.setItem(promoKey, '1');
+        } catch {
+          // ignore
+        }
+      }, 5000);
+      return () => window.clearTimeout(timerId);
     }
 
+    const intervalMs = intervalMinutes * 60 * 1000;
+    let lastShownAt = 0;
+    try {
+      lastShownAt = Number.parseInt(
+        window.localStorage.getItem('admint_promo_last_shown_at') || '0',
+        10
+      ) || 0;
+    } catch {
+      lastShownAt = 0;
+    }
+
+    const elapsed = lastShownAt > 0 ? Date.now() - lastShownAt : intervalMs;
+    const delayMs = elapsed >= intervalMs ? 3000 : Math.max(3000, intervalMs - elapsed);
+
     const timerId = window.setTimeout(() => {
-      setPromoModalOpen(true);
       try {
-        window.sessionStorage.setItem(promoKey, '1');
+        window.localStorage.setItem('admint_promo_last_shown_at', String(Date.now()));
       } catch {
         // ignore
       }
-    }, 10500);
+      setPromoModalOpen(true);
+    }, delayMs);
 
     return () => window.clearTimeout(timerId);
-  }, [isMaintenanceBlocking, settings.popup_enabled, settings.popup_title, settings.popup_message]);
+  }, [
+    isMaintenanceBlocking,
+    promoModalOpen,
+    settings.popup_enabled,
+    settings.popup_interval_minutes,
+    settings.popup_title,
+    settings.popup_message,
+  ]);
 
   useEffect(() => {
     if (activeTab === 'profile' && user) {
@@ -992,11 +1059,11 @@ function AppContent() {
         </div>
       </nav>
 
-      {/* Delayed Promo / Welcome Modal */}
+      {/* Scheduled Notification / Promo Modal */}
       {promoModalOpen && settings.popup_enabled === 'true' && settings.popup_message?.trim() && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          onClick={() => setPromoModalOpen(false)}
+          onClick={closePromoModal}
         >
           <div
             className="game-panel max-w-md w-full p-5 space-y-4 border-2 border-[#FBBF24]/70"
@@ -1013,7 +1080,7 @@ function AppContent() {
               </div>
               <button
                 type="button"
-                onClick={() => setPromoModalOpen(false)}
+                onClick={closePromoModal}
                 aria-label={t('btn_close')}
                 className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#334155] bg-[#1E293B] text-[#CBD5E1] hover:text-white cursor-pointer"
               >
@@ -1025,7 +1092,7 @@ function AppContent() {
             </p>
             <button
               type="button"
-              onClick={() => setPromoModalOpen(false)}
+              onClick={closePromoModal}
               className="game-btn game-btn-gold w-full h-11 text-sm font-extrabold"
             >
               {settings.popup_cta_text?.trim() || L('ঠিক আছে', 'Got it', 'ठीक है')}

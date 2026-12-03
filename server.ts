@@ -2718,7 +2718,13 @@ async function startServer() {
     res.status(201).json({ payment });
   });
 
-  app.post('/api/wallet/subscribe-with-coins', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/wallet/subscribe-with-coins', requireAuth, (_req: AuthenticatedRequest, res) => {
+    res.status(403).json({
+      error: 'কয়েন দিয়ে অটো-প্লে সাবস্ক্রিপশন কেনা যাবে না — শুধুমাত্র বিকাশ / নগদ দিয়ে কিনুন।',
+    });
+  });
+
+  app.post('/api/wallet/subscribe-with-coins-legacy-unused', requireAuth, (req: AuthenticatedRequest, res) => {
     const user = req.authUser!;
     if (store.settings.auto_play_enabled !== 'true') {
       res.status(403).json({ error: 'অটো-প্লে সাবস্ক্রিপশন বর্তমানে বন্ধ আছে।' });
@@ -3088,10 +3094,11 @@ async function startServer() {
       return;
     }
 
-    const { coinsDelta, setCoins, addAutoPlayDays, clearAutoPlay, status, role } = req.body as {
+    const { coinsDelta, setCoins, addAutoPlayDays, setAutoPlayDays, clearAutoPlay, status, role } = req.body as {
       coinsDelta?: unknown;
       setCoins?: unknown;
       addAutoPlayDays?: unknown;
+      setAutoPlayDays?: unknown;
       clearAutoPlay?: unknown;
       status?: unknown;
       role?: unknown;
@@ -3103,7 +3110,16 @@ async function startServer() {
     if (typeof setCoins === 'number' && Number.isFinite(setCoins)) {
       target.coins = Math.max(0, Math.round(setCoins));
     }
-    if (typeof addAutoPlayDays === 'number' && Number.isFinite(addAutoPlayDays) && addAutoPlayDays > 0) {
+    if (typeof setAutoPlayDays === 'number' && Number.isFinite(setAutoPlayDays) && setAutoPlayDays > 0) {
+      const days = Math.min(3650, Math.max(1, Math.round(setAutoPlayDays)));
+      target.auto_play_expires_at = Date.now() + days * 24 * 60 * 60 * 1000;
+      pushNotification(
+        target.id,
+        'অটো-প্লে চালু হয়েছে!',
+        `অ্যাডমিন আপনার একাউন্টে ${days} দিনের অটো-প্লে চালু করেছেন।`,
+        'system'
+      );
+    } else if (typeof addAutoPlayDays === 'number' && Number.isFinite(addAutoPlayDays) && addAutoPlayDays > 0) {
       const days = Math.min(3650, Math.max(1, Math.round(addAutoPlayDays)));
       const base = Math.max(Date.now(), target.auto_play_expires_at || 0);
       target.auto_play_expires_at = base + days * 24 * 60 * 60 * 1000;
@@ -3581,6 +3597,7 @@ async function startServer() {
       'maintenance_mode',
       'maintenance_message',
       'popup_enabled',
+      'popup_interval_minutes',
       'popup_title',
       'popup_message',
       'popup_cta_text',
@@ -3597,6 +3614,8 @@ async function startServer() {
         store.settings[key] = incoming[key].trim().slice(0, limit);
       }
     }
+
+    store.settings.allow_coin_subscription = 'false';
 
     saveDatabase();
     res.json({ settings: store.settings });

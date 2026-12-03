@@ -299,6 +299,7 @@ export interface AppSettings {
   maintenance_mode: string;
   maintenance_message: string;
   popup_enabled: string;
+  popup_interval_minutes: string;
   popup_title: string;
   popup_message: string;
   popup_cta_text: string;
@@ -350,7 +351,7 @@ const defaultSettings: AppSettings = {
   plan_1_coins: '0',
   plan_2_coins: '0',
   plan_3_coins: '0',
-  allow_coin_subscription: 'true',
+  allow_coin_subscription: 'false',
   referral_signup_bonus_coins: '25',
   referral_commission_percent: '10',
   daily_checkin_coins: '20',
@@ -411,6 +412,7 @@ const defaultSettings: AppSettings = {
   maintenance_mode: 'false',
   maintenance_message: 'সাইট আপডেট ও মেইনটেন্যান্সের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
   popup_enabled: 'false',
+  popup_interval_minutes: '30',
   popup_title: 'স্পেশাল বোনাস অফার!',
   popup_message:
     'আজ বেশি বেশি এড দেখুন আর লাকি স্পিন, ট্রেজার বক্স ও র‍্যাফেল জ্যাকপট থেকে বাড়তি কয়েন জিতে নিন!',
@@ -613,7 +615,11 @@ function hydrateState(parsed: Partial<DatabaseState>): DatabaseState {
     special_tasks: hydratedTasks,
     weekly_prize_history: rawPrizeHistory,
     raffles: hydratedRaffles,
-    settings: { ...defaultSettings, ...(parsed.settings || {}) },
+    settings: {
+      ...defaultSettings,
+      ...(parsed.settings || {}),
+      allow_coin_subscription: 'false',
+    },
   };
 }
 

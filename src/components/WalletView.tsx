@@ -247,35 +247,6 @@ export function WalletView({
     }
   };
 
-  const handleSubscribeCoins = async (days: number) => {
-    setMessage(null);
-    setSSubmitting(true);
-    try {
-      const res = await api.subscribeWithCoins(days);
-      onUserUpdated(res.user);
-      const msg = L(
-        `কয়েন দিয়ে ${days} দিনের অটো-প্লে সাবস্ক্রিপশন সাথে সাথে চালু হয়েছে!`,
-        `${days}-day Auto-Play subscription activated instantly with coins!`,
-        `कॉइन्स से ${days} दिनों का ऑटो-प्ले सब्सक्रिप्शन तुरंत सक्रिय हो गया!`
-      );
-      setMessage({ type: 'success', text: msg });
-      onNotify?.('success', msg);
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : L(
-              'সাবস্ক্রিপশন নেওয়া যায়নি।',
-              'Could not activate subscription.',
-              'सब्सक्रिप्शन सक्रिय नहीं हो सका।'
-            );
-      setMessage({ type: 'error', text: msg });
-      onNotify?.('error', msg);
-    } finally {
-      setSSubmitting(false);
-    }
-  };
-
   const handleRedeemCode = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = redeemCodeInput.trim().toUpperCase();
@@ -660,47 +631,12 @@ export function WalletView({
                         <p className="text-lg font-extrabold text-[#FBBF24] font-mono-num mt-0.5">
                           ৳{plan.bdt}
                         </p>
-                        <p className="text-xs text-[#CBD5E1] font-mono-num">
-                          {t('wal_sub_or_coins', { coins: plan.coins })}
+                        <p className="text-[11px] text-[#4ADE80] font-semibold mt-0.5">
+                          bKash / Nagad
                         </p>
                       </button>
                     ))}
                   </div>
-
-                  {settings.allow_coin_subscription !== 'false' && (
-                    <div className="space-y-2">
-                      <button
-                        type="button"
-                        disabled={sSubmitting}
-                        onClick={() => void handleSubscribeCoins(selectedPlan.days)}
-                        className="game-btn game-btn-gold w-full h-12 text-xs sm:text-sm"
-                      >
-                        <Coins className="w-4 h-4 shrink-0" />
-                        {t('wal_sub_instant_coins', {
-                          coins: selectedPlan.coins,
-                          days: selectedPlan.days,
-                        })}
-                      </button>
-                      <p className="text-[11px] font-mono-num text-center text-[#CBD5E1]">
-                        {L('আপনার কয়েন:', 'Your coins:', 'आपके कॉइन्स:')}{' '}
-                        <strong className={user.coins >= selectedPlan.coins ? 'text-[#4ADE80]' : 'text-[#F87171]'}>
-                          {user.coins}
-                        </strong>{' '}
-                        / {selectedPlan.coins} {t('coins_unit')}
-                        {user.coins < selectedPlan.coins && (
-                          <span className="text-[#FBBF24]">
-                            {' '}
-                            ·{' '}
-                            {L(
-                              `আরও ${selectedPlan.coins - user.coins} কয়েন লাগবে`,
-                              `Need ${selectedPlan.coins - user.coins} more coins`,
-                              `${selectedPlan.coins - user.coins} और कॉइन्स चाहिए`
-                            )}
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                  )}
 
                   <div className="border-t border-[#293B60] pt-4">
                     <p className="text-xs font-extrabold text-white mb-2.5">

@@ -420,6 +420,7 @@ export const api = {
       coinsDelta?: number;
       setCoins?: number;
       addAutoPlayDays?: number;
+      setAutoPlayDays?: number;
       clearAutoPlay?: boolean;
       status?: 'active' | 'banned';
       role?: 'user' | 'admin';

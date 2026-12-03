@@ -53,7 +53,7 @@ export default defineConfig(() => {
         workbox: {
           cleanupOutdatedCaches: true,
           skipWaiting: true,
-          clientsClaim: false,
+          clientsClaim: true,
           globPatterns: ['**/*.{ico,png,svg}'],
           globIgnores: ['**/assets/aistudio/**', '**/*.map', '**/index.html'],
           navigateFallback: null,

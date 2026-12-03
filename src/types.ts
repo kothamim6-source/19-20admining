@@ -250,6 +250,7 @@ export interface AppSettings {
   maintenance_mode: string;
   maintenance_message: string;
   popup_enabled: string;
+  popup_interval_minutes?: string;
   popup_title: string;
   popup_message: string;
   popup_cta_text: string;

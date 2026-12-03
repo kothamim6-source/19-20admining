@@ -509,11 +509,17 @@ export function AdminPanel({
           `Auto-Play turned OFF for ${targetUser.name}.`,
           `${targetUser.name} का ऑटो-प्ले बंद कर दिया गया।`
         );
+      } else if (payload.setAutoPlayDays && payload.setAutoPlayDays > 0) {
+        successMessage = L(
+          `${targetUser.name}-এর অটো-প্লে ${payload.setAutoPlayDays} দিনের জন্য চালু (ON) করা হয়েছে।`,
+          `Auto-Play turned ON for ${targetUser.name} (${payload.setAutoPlayDays} days).`,
+          `${targetUser.name} के लिए ऑटो-प्ले ${payload.setAutoPlayDays} दिनों के लिए चालू किया गया।`
+        );
       } else if (payload.addAutoPlayDays && payload.addAutoPlayDays > 0) {
         successMessage = L(
-          `${targetUser.name}-এর অটো-প্লে ${payload.addAutoPlayDays} দিনের জন্য চালু করা হয়েছে।`,
-          `Auto-Play activated for ${targetUser.name} (+${payload.addAutoPlayDays} days).`,
-          `${targetUser.name} के लिए ऑटो-प्ले ${payload.addAutoPlayDays} दिनों के लिए चालू किया गया।`
+          `${targetUser.name}-এর অটো-প্লে আরও ${payload.addAutoPlayDays} দিন বাড়ানো হয়েছে।`,
+          `Auto-Play extended for ${targetUser.name} (+${payload.addAutoPlayDays} days).`,
+          `${targetUser.name} के लिए ऑटो-प्ले ${payload.addAutoPlayDays} दिन बढ़ाया गया।`
         );
       }
       showNotice('success', successMessage);
@@ -2005,7 +2011,7 @@ export function AdminPanel({
                           </button>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <input
                             type="number"
                             min={1}
@@ -2019,29 +2025,51 @@ export function AdminPanel({
                           />
                           <button
                             type="button"
-                            onClick={() =>
-                              void handleUserUpdate(u, {
-                                addAutoPlayDays: Math.max(
-                                  1,
-                                  Math.min(3650, Number.parseInt(autoDaysVal, 10) || 7)
-                                ),
-                              })
-                            }
+                            onClick={() => {
+                              const days = Math.max(
+                                1,
+                                Math.min(3650, Number.parseInt(autoDaysVal, 10) || 7)
+                              );
+                              void handleUserUpdate(
+                                u,
+                                hasAuto ? { addAutoPlayDays: days } : { setAutoPlayDays: days }
+                              );
+                            }}
                             className="game-btn game-btn-blue h-9 px-2.5 text-xs"
                           >
                             <PlayCircle className="w-3.5 h-3.5" />
-                            {L('অটো চালু (+দিন)', 'Auto ON (+d)', 'ऑटो चालू (+दिन)')}
+                            {hasAuto
+                              ? L(`+${autoDaysVal || 7} দিন`, `+${autoDaysVal || 7}d`, `+${autoDaysVal || 7} दिन`)
+                              : L('ON করুন', 'Turn ON', 'ON करें')}
                           </button>
                           <button
                             type="button"
-                            disabled={!hasAuto}
-                            onClick={() => void handleUserUpdate(u, { clearAutoPlay: true })}
+                            onClick={() => {
+                              if (hasAuto) {
+                                void handleUserUpdate(u, { clearAutoPlay: true });
+                              } else {
+                                const days = Math.max(
+                                  1,
+                                  Math.min(3650, Number.parseInt(autoDaysVal, 10) || 7)
+                                );
+                                void handleUserUpdate(u, { setAutoPlayDays: days });
+                              }
+                            }}
                             className={`game-btn h-9 px-2.5 text-xs ${
-                              hasAuto ? 'game-btn-red' : 'game-btn-slate opacity-50 cursor-not-allowed'
+                              hasAuto ? 'game-btn-red' : 'game-btn-green'
                             }`}
                           >
-                            <PauseCircle className="w-3.5 h-3.5" />
-                            {L('অটো অফ', 'Auto OFF', 'ऑटो बंद')}
+                            {hasAuto ? (
+                              <>
+                                <PauseCircle className="w-3.5 h-3.5" />
+                                {L('OFF করুন', 'Turn OFF', 'OFF करें')}
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                {L(`${autoDaysVal || 7} দিন ON`, `ON ${autoDaysVal || 7}d`, `ON ${autoDaysVal || 7} दिन`)}
+                              </>
+                            )}
                           </button>
                         </div>
 
@@ -2211,15 +2239,15 @@ export function AdminPanel({
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66]">
                     <p className="font-bold text-[#4ADE80] mb-2">
                       {L(
-                        'অটো-প্লে সাবস্ক্রিপশন কন্ট্রোল ও প্রাইস',
-                        'Auto-Play Subscription Control & Pricing',
-                        'ऑटो-प्ले सब्सक्रिप्शन नियंत्रण और कीमतें'
+                        'অটো-প্লে সাবস্ক্রিপশন কন্ট্রোল ও প্রাইস (শুধুমাত্র বিকাশ / নগদ)',
+                        'Auto-Play Subscription Control & Pricing (bKash / Nagad Only)',
+                        'ऑटो-प्ले सब्सक्रिप्शन नियंत्रण और कीमतें (केवल bKash / Nagad)'
                       )}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          {L('অটো-প্লে সাবস্ক্রিপশন সিস্টেম', 'Auto-Play Subscription System', 'ऑटो-प्ले सब्सक्रिप्शन सिस्टम')}
+                          {L('অটো-প্লে সাবস্ক্রিপশন সিস্টেম (ON/OFF)', 'Auto-Play System (ON/OFF)', 'ऑटो-प्ले सिस्टम (ON/OFF)')}
                         </label>
                         <select
                           value={settingsForm.auto_play_enabled}
@@ -2232,35 +2260,20 @@ export function AdminPanel({
                           className="game-input w-full h-10 px-3"
                         >
                           <option value="true">
-                            {L('চালু (Users কিনতে ও চালাতে পারবে)', 'Enabled (Users can buy & use)', 'सक्रिय (खरीद व उपयोग संभव)')}
+                            {L('চালু (ON — বিকাশ/নগদে কেনা যাবে)', 'ON (Available via bKash/Nagad)', 'चालू (bKash/Nagad से खरीद)')}
                           </option>
-                          <option value="false">{L('বন্ধ (Disabled)', 'Disabled', 'बंद (Disabled)')}</option>
+                          <option value="false">{L('বন্ধ (OFF)', 'OFF (Disabled)', 'बंद (Disabled)')}</option>
                         </select>
                       </div>
-                      <div>
-                        <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          {L('কয়েন দিয়ে সাবস্ক্রিপশন কেনা', 'Allow Subscription via Coins', 'कॉइन्स से सब्सक्रिप्शन खरीद')}
-                        </label>
-                        <select
-                          value={settingsForm.allow_coin_subscription}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              allow_coin_subscription: e.target.value,
-                            })
-                          }
-                          className="game-input w-full h-10 px-3"
-                        >
-                          <option value="true">
-                            {L('চালু (কয়েন + বিকাশ/নগদ)', 'Enabled (Coins + bKash/Nagad)', 'सक्रिय (कॉइन्स + bKash/Nagad)')}
-                          </option>
-                          <option value="false">
-                            {L('বন্ধ (শুধুমাত্র বিকাশ/নগদ টাকা)', 'Off (bKash/Nagad only)', 'बंद (केवल bKash/Nagad)')}
-                          </option>
-                        </select>
+                      <div className="game-subpanel p-3 flex items-center text-[11px] font-semibold text-[#FDE68A]">
+                        {L(
+                          'ইউজাররা কয়েন দিয়ে অটো-প্লে কিনতে পারবে না — শুধুমাত্র বিকাশ/নগদ পেমেন্ট অথবা ইউজার ট্যাব থেকে অ্যাডমিন দিন সেট করে ON/OFF করতে পারবেন।',
+                          'Users cannot buy Auto-Play with coins — only via bKash/Nagad or by Admin setting days ON/OFF in the Users tab.',
+                          'यूज़र्स कॉइन्स से ऑटो-प्ले नहीं खरीद सकते — केवल bKash/Nagad से या एडमिन Users टैब से दिन सेट करके ON/OFF कर सकते हैं।'
+                        )}
                       </div>
 
-                      <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2 grid grid-cols-2 gap-3">
                         <div>
                           <label className="block font-semibold text-[#E2E8F0] mb-1">
                             {L('প্ল্যান ১ — দিন (Days)', 'Plan 1 — Days', 'प्लान 1 — दिन (Days)')}
@@ -2289,23 +2302,9 @@ export function AdminPanel({
                             className="game-input w-full h-10 px-3 font-mono-num"
                           />
                         </div>
-                        <div>
-                          <label className="block font-semibold text-[#FBBF24] mb-1">
-                            {L('প্ল্যান ১ — কয়েন (০ = অটো)', 'Plan 1 — Coins (0 = Auto)', 'प्लान 1 — कॉइन्स (0 = ऑटो)')}
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={settingsForm.plan_1_coins ?? '0'}
-                            onChange={(e) =>
-                              setSettingsForm({ ...settingsForm, plan_1_coins: e.target.value })
-                            }
-                            className="game-input w-full h-10 px-3 font-mono-num"
-                          />
-                        </div>
                       </div>
 
-                      <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2 grid grid-cols-2 gap-3">
                         <div>
                           <label className="block font-semibold text-[#E2E8F0] mb-1">
                             {L('প্ল্যান ২ — দিন (Days)', 'Plan 2 — Days', 'प्लान 2 — दिन (Days)')}
@@ -2334,23 +2333,9 @@ export function AdminPanel({
                             className="game-input w-full h-10 px-3 font-mono-num"
                           />
                         </div>
-                        <div>
-                          <label className="block font-semibold text-[#FBBF24] mb-1">
-                            {L('প্ল্যান ২ — কয়েন (০ = অটো)', 'Plan 2 — Coins (0 = Auto)', 'प्लान 2 — कॉइन्स (0 = ऑटो)')}
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={settingsForm.plan_2_coins ?? '0'}
-                            onChange={(e) =>
-                              setSettingsForm({ ...settingsForm, plan_2_coins: e.target.value })
-                            }
-                            className="game-input w-full h-10 px-3 font-mono-num"
-                          />
-                        </div>
                       </div>
 
-                      <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2 grid grid-cols-2 gap-3">
                         <div>
                           <label className="block font-semibold text-[#E2E8F0] mb-1">
                             {L('প্ল্যান ৩ — দিন (Days)', 'Plan 3 — Days', 'प्लान 3 — दिन (Days)')}
@@ -2379,38 +2364,7 @@ export function AdminPanel({
                             className="game-input w-full h-10 px-3 font-mono-num"
                           />
                         </div>
-                        <div>
-                          <label className="block font-semibold text-[#FBBF24] mb-1">
-                            {L('প্ল্যান ৩ — কয়েন (০ = অটো)', 'Plan 3 — Coins (0 = Auto)', 'प्लान 3 — कॉइन्स (0 = ऑटो)')}
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={settingsForm.plan_3_coins ?? '0'}
-                            onChange={(e) =>
-                              setSettingsForm({ ...settingsForm, plan_3_coins: e.target.value })
-                            }
-                            className="game-input w-full h-10 px-3 font-mono-num"
-                          />
-                        </div>
                       </div>
-
-                      <p className="sm:col-span-2 text-[11px] text-[#94A3B8]">
-                        {(() => {
-                          const rate = Math.max(10, Number.parseInt(settingsForm.coins_per_10_bdt || '500', 10) || 500);
-                          const eff = (coinsStr: string | undefined, bdtStr: string) => {
-                            const c = Number.parseInt(coinsStr || '0', 10) || 0;
-                            if (c > 0) return c;
-                            const b = Number.parseInt(bdtStr || '0', 10) || 0;
-                            return Math.max(1, Math.round((b / 10) * rate));
-                          };
-                          return L(
-                            `কয়েনে প্রাইস ০ রাখলে BDT অনুযায়ী অটো হিসাব হবে — বর্তমান কার্যকর কয়েন: প্ল্যান ১ = ${eff(settingsForm.plan_1_coins, settingsForm.plan_7d_bdt)}, প্ল্যান ২ = ${eff(settingsForm.plan_2_coins, settingsForm.plan_15d_bdt)}, প্ল্যান ৩ = ${eff(settingsForm.plan_3_coins, settingsForm.plan_30d_bdt)} কয়েন।`,
-                            `Set Coins to 0 to auto-calculate from BDT — Effective coins: Plan 1 = ${eff(settingsForm.plan_1_coins, settingsForm.plan_7d_bdt)}, Plan 2 = ${eff(settingsForm.plan_2_coins, settingsForm.plan_15d_bdt)}, Plan 3 = ${eff(settingsForm.plan_3_coins, settingsForm.plan_30d_bdt)} coins.`,
-                            `कॉइन्स 0 रखने पर BDT से स्वतः गणना होगी — प्रभावी कॉइन्स: प्लान 1 = ${eff(settingsForm.plan_1_coins, settingsForm.plan_7d_bdt)}, प्लान 2 = ${eff(settingsForm.plan_2_coins, settingsForm.plan_15d_bdt)}, प्लान 3 = ${eff(settingsForm.plan_3_coins, settingsForm.plan_30d_bdt)} कॉइन्स।`
-                          );
-                        })()}
-                      </p>
                     </div>
                   </div>
 
@@ -3424,7 +3378,7 @@ export function AdminPanel({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          {L('ওয়েলকাম / প্রোমো পপ-আপ', 'Welcome / Promo Popup', 'वेलकम / प्रोमो पॉप-अप')}
+                          {L('ওয়েলকাম / নোটিফিকেশন পপ-আপ', 'Welcome / Notification Popup', 'वेलकम / नोटिफिकेशन पॉप-अप')}
                         </label>
                         <select
                           value={settingsForm.popup_enabled ?? 'false'}
@@ -3435,7 +3389,7 @@ export function AdminPanel({
                         >
                           <option value="false">{L('বন্ধ', 'Off', 'बंद')}</option>
                           <option value="true">
-                            {L('চালু (১০ সেকেন্ড পর দেখাবে)', 'On (Shows after 10s)', 'चालू (10 सेकंड बाद दिखेगा)')}
+                            {L('চালু (নির্ধারিত সময় পর পর দেখাবে)', 'On (Shows on set interval)', 'चालू (निर्धारित समय पर दिखेगा)')}
                           </option>
                         </select>
                       </div>
@@ -3466,6 +3420,55 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-10 px-3"
                         />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="block font-semibold text-[#FBBF24] mb-1">
+                          {L(
+                            'কতক্ষণ পর পর নোটিফিকেশন শো করবে (মিনিট · ০ = প্রতি ভিজিটে ১ বার)',
+                            'Notification Show Interval (Minutes · 0 = once per session)',
+                            'कितनी देर बाद नोटिफिकेशन दिखेगा (मिनट · 0 = प्रति सत्र 1 बार)'
+                          )}
+                        </label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="number"
+                            min={0}
+                            max={1440}
+                            value={settingsForm.popup_interval_minutes ?? '30'}
+                            onChange={(e) =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                popup_interval_minutes: e.target.value,
+                              })
+                            }
+                            className="game-input w-28 h-10 px-3 font-mono-num"
+                          />
+                          {[
+                            { val: '0', label: L('০ (১ বার)', '0 (Once)', '0 (1 बार)') },
+                            { val: '5', label: L('৫ মিনিট', '5 min', '5 मिनट') },
+                            { val: '15', label: L('১৫ মিনিট', '15 min', '15 मिनट') },
+                            { val: '30', label: L('৩০ মিনিট', '30 min', '30 मिनट') },
+                            { val: '60', label: L('৬০ মিনিট', '60 min', '60 मिनट') },
+                          ].map((preset) => (
+                            <button
+                              key={preset.val}
+                              type="button"
+                              onClick={() =>
+                                setSettingsForm({
+                                  ...settingsForm,
+                                  popup_interval_minutes: preset.val,
+                                })
+                              }
+                              className={`game-btn h-9 px-3 text-xs ${
+                                (settingsForm.popup_interval_minutes ?? '30') === preset.val
+                                  ? 'game-btn-gold'
+                                  : 'game-btn-slate'
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                       <div className="sm:col-span-3">
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
