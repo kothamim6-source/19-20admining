@@ -3255,6 +3255,23 @@ define(['exports'], (function (exports) { 'use strict';
     }
 
     /*
+      Copyright 2019 Google LLC
+
+      Use of this source code is governed by an MIT-style
+      license that can be found in the LICENSE file or at
+      https://opensource.org/licenses/MIT.
+    */
+    /**
+     * Claim any currently available clients once the service worker
+     * becomes active. This is normally used in conjunction with `skipWaiting()`.
+     *
+     * @memberof workbox-core
+     */
+    function clientsClaim() {
+      self.addEventListener('activate', () => self.clients.claim());
+    }
+
+    /*
       Copyright 2020 Google LLC
       Use of this source code is governed by an MIT-style
       license that can be found in the LICENSE file or at
@@ -4393,6 +4410,7 @@ define(['exports'], (function (exports) { 'use strict';
     exports.CacheableResponsePlugin = CacheableResponsePlugin;
     exports.ExpirationPlugin = ExpirationPlugin;
     exports.cleanupOutdatedCaches = cleanupOutdatedCaches;
+    exports.clientsClaim = clientsClaim;
     exports.precacheAndRoute = precacheAndRoute;
     exports.registerRoute = registerRoute;
 

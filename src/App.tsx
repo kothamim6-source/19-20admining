@@ -462,10 +462,10 @@ function AppContent() {
     if (promoModalOpen) return;
     if (settings.popup_enabled !== 'true' || !settings.popup_message?.trim()) return;
 
-    const intervalMinutes = Math.max(
-      0,
-      Number.parseInt(settings.popup_interval_minutes ?? '30', 10) || 0
-    );
+    const rawInterval = (settings.popup_interval_minutes ?? '').trim();
+    const parsedInterval = rawInterval === '' ? 30 : Number.parseInt(rawInterval, 10);
+    const intervalMinutes =
+      Number.isFinite(parsedInterval) && parsedInterval >= 0 ? parsedInterval : 30;
 
     if (intervalMinutes === 0) {
       const promoKey = `admint_promo_seen_${settings.popup_title}_${settings.popup_message}`.slice(0, 80);

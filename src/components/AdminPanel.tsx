@@ -2023,54 +2023,51 @@ export function AdminPanel({
                             title={L('অটো-প্লে দিন সংখ্যা', 'Auto-Play Days', 'ऑटो-प्ले दिन')}
                             className="game-input w-16 h-9 px-2 font-mono-num text-xs"
                           />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const days = Math.max(
-                                1,
-                                Math.min(3650, Number.parseInt(autoDaysVal, 10) || 7)
-                              );
-                              void handleUserUpdate(
-                                u,
-                                hasAuto ? { addAutoPlayDays: days } : { setAutoPlayDays: days }
-                              );
-                            }}
-                            className="game-btn game-btn-blue h-9 px-2.5 text-xs"
-                          >
-                            <PlayCircle className="w-3.5 h-3.5" />
-                            {hasAuto
-                              ? L(`+${autoDaysVal || 7} দিন`, `+${autoDaysVal || 7}d`, `+${autoDaysVal || 7} दिन`)
-                              : L('ON করুন', 'Turn ON', 'ON करें')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (hasAuto) {
-                                void handleUserUpdate(u, { clearAutoPlay: true });
-                              } else {
+                          {hasAuto ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const days = Math.max(
+                                    1,
+                                    Math.min(3650, Number.parseInt(autoDaysVal, 10) || 7)
+                                  );
+                                  void handleUserUpdate(u, { addAutoPlayDays: days });
+                                }}
+                                className="game-btn game-btn-blue h-9 px-2.5 text-xs"
+                              >
+                                <PlayCircle className="w-3.5 h-3.5" />
+                                {L(`+${autoDaysVal || 7} দিন`, `+${autoDaysVal || 7}d`, `+${autoDaysVal || 7} दिन`)}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleUserUpdate(u, { clearAutoPlay: true })}
+                                className="game-btn game-btn-red h-9 px-2.5 text-xs"
+                              >
+                                <PauseCircle className="w-3.5 h-3.5" />
+                                {L('OFF করুন', 'Turn OFF', 'OFF करें')}
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
                                 const days = Math.max(
                                   1,
                                   Math.min(3650, Number.parseInt(autoDaysVal, 10) || 7)
                                 );
                                 void handleUserUpdate(u, { setAutoPlayDays: days });
-                              }
-                            }}
-                            className={`game-btn h-9 px-2.5 text-xs ${
-                              hasAuto ? 'game-btn-red' : 'game-btn-green'
-                            }`}
-                          >
-                            {hasAuto ? (
-                              <>
-                                <PauseCircle className="w-3.5 h-3.5" />
-                                {L('OFF করুন', 'Turn OFF', 'OFF करें')}
-                              </>
-                            ) : (
-                              <>
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                {L(`${autoDaysVal || 7} দিন ON`, `ON ${autoDaysVal || 7}d`, `ON ${autoDaysVal || 7} दिन`)}
-                              </>
-                            )}
-                          </button>
+                              }}
+                              className="game-btn game-btn-green h-9 px-2.5 text-xs"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              {L(
+                                `ON করুন (${autoDaysVal || 7} দিন)`,
+                                `Turn ON (${autoDaysVal || 7}d)`,
+                                `ON करें (${autoDaysVal || 7} दिन)`
+                              )}
+                            </button>
+                          )}
                         </div>
 
                         {u.id !== currentUser.id && (

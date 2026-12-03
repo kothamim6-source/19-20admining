@@ -10,7 +10,6 @@ import express from "express";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import Database from "better-sqlite3";
 function resolveAppRoot() {
   const cwd = process.cwd();
   if (fs.existsSync(path.join(cwd, "package.json")) || fs.existsSync(path.join(cwd, "dist")) || fs.existsSync(path.join(cwd, "cpanel_dist"))) {
@@ -53,7 +52,7 @@ var defaultSettings = {
   plan_1_coins: "0",
   plan_2_coins: "0",
   plan_3_coins: "0",
-  allow_coin_subscription: "true",
+  allow_coin_subscription: "false",
   referral_signup_bonus_coins: "25",
   referral_commission_percent: "10",
   daily_checkin_coins: "20",
@@ -114,6 +113,7 @@ var defaultSettings = {
   maintenance_mode: "false",
   maintenance_message: "\u09B8\u09BE\u0987\u099F \u0986\u09AA\u09A1\u09C7\u099F \u0993 \u09AE\u09C7\u0987\u09A8\u099F\u09C7\u09A8\u09CD\u09AF\u09BE\u09A8\u09CD\u09B8\u09C7\u09B0 \u0995\u09BE\u099C \u099A\u09B2\u099B\u09C7\u0964 \u0995\u09BF\u099B\u09C1\u0995\u09CD\u09B7\u09A3 \u09AA\u09B0 \u0986\u09AC\u09BE\u09B0 \u099A\u09C7\u09B7\u09CD\u099F\u09BE \u0995\u09B0\u09C1\u09A8\u0964",
   popup_enabled: "false",
+  popup_interval_minutes: "30",
   popup_title: "\u09B8\u09CD\u09AA\u09C7\u09B6\u09BE\u09B2 \u09AC\u09CB\u09A8\u09BE\u09B8 \u0985\u09AB\u09BE\u09B0!",
   popup_message: "\u0986\u099C \u09AC\u09C7\u09B6\u09BF \u09AC\u09C7\u09B6\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09C1\u09A8 \u0986\u09B0 \u09B2\u09BE\u0995\u09BF \u09B8\u09CD\u09AA\u09BF\u09A8, \u099F\u09CD\u09B0\u09C7\u099C\u09BE\u09B0 \u09AC\u0995\u09CD\u09B8 \u0993 \u09B0\u200D\u09CD\u09AF\u09BE\u09AB\u09C7\u09B2 \u099C\u09CD\u09AF\u09BE\u0995\u09AA\u099F \u09A5\u09C7\u0995\u09C7 \u09AC\u09BE\u09DC\u09A4\u09BF \u0995\u09DF\u09C7\u09A8 \u099C\u09BF\u09A4\u09C7 \u09A8\u09BF\u09A8!",
   popup_cta_text: "\u098F\u09A1 \u09A6\u09C7\u0996\u09BE \u09B6\u09C1\u09B0\u09C1 \u0995\u09B0\u09C1\u09A8"
@@ -307,301 +307,27 @@ function hydrateState(parsed) {
     special_tasks: hydratedTasks,
     weekly_prize_history: rawPrizeHistory,
     raffles: hydratedRaffles,
-    settings: { ...defaultSettings, ...parsed.settings || {} }
+    settings: {
+      ...defaultSettings,
+      ...parsed.settings || {},
+      allow_coin_subscription: "false"
+    }
   };
 }
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
-}
-var sqliteDb = new Database(sqliteFile);
-sqliteDb.pragma("journal_mode = WAL");
-sqliteDb.pragma("synchronous = NORMAL");
-sqliteDb.pragma("busy_timeout = 5000");
-sqliteDb.exec(`
-  CREATE TABLE IF NOT EXISTS meta (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS settings (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY,
-    uid TEXT NOT NULL,
-    email TEXT NOT NULL,
-    role TEXT NOT NULL,
-    status TEXT NOT NULL,
-    coins INTEGER NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_users_uid ON users(uid);
-  CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
-
-  CREATE TABLE IF NOT EXISTS ads (
-    id INTEGER PRIMARY KEY,
-    owner_id INTEGER,
-    code TEXT NOT NULL,
-    status TEXT NOT NULL,
-    is_admin_ad INTEGER NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_ads_status ON ads(status);
-
-  CREATE TABLE IF NOT EXISTS view_sessions (
-    id TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    ad_id INTEGER NOT NULL,
-    started_at INTEGER NOT NULL,
-    completed_at INTEGER,
-    payload TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_view_sessions_user_ad ON view_sessions(user_id, ad_id);
-
-  CREATE TABLE IF NOT EXISTS withdrawals (
-    id INTEGER PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    status TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS payments (
-    id INTEGER PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    status TEXT NOT NULL,
-    trx_id TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS redeem_codes (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL,
-    status TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS notifications (
-    id INTEGER PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    is_read INTEGER NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
-
-  CREATE TABLE IF NOT EXISTS special_tasks (
-    id INTEGER PRIMARY KEY,
-    status TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS weekly_prize_history (
-    week TEXT PRIMARY KEY,
-    awarded_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS raffles (
-    id INTEGER PRIMARY KEY,
-    status TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-`);
-var stmtGetMeta = sqliteDb.prepare("SELECT value FROM meta WHERE key = ?");
-var stmtUpsertMeta = sqliteDb.prepare(
-  "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-);
-var stmtClearSettings = sqliteDb.prepare("DELETE FROM settings");
-var stmtInsertSetting = sqliteDb.prepare(
-  "INSERT INTO settings (key, value) VALUES (?, ?)"
-);
-var stmtClearUsers = sqliteDb.prepare("DELETE FROM users");
-var stmtInsertUser = sqliteDb.prepare(
-  "INSERT INTO users (id, uid, email, role, status, coins, created_at, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-);
-var stmtClearAds = sqliteDb.prepare("DELETE FROM ads");
-var stmtInsertAd = sqliteDb.prepare(
-  "INSERT INTO ads (id, owner_id, code, status, is_admin_ad, created_at, payload) VALUES (?, ?, ?, ?, ?, ?, ?)"
-);
-var stmtClearSessions = sqliteDb.prepare("DELETE FROM view_sessions");
-var stmtInsertSession = sqliteDb.prepare(
-  "INSERT INTO view_sessions (id, user_id, ad_id, started_at, completed_at, payload) VALUES (?, ?, ?, ?, ?, ?)"
-);
-var stmtClearWithdrawals = sqliteDb.prepare("DELETE FROM withdrawals");
-var stmtInsertWithdrawal = sqliteDb.prepare(
-  "INSERT INTO withdrawals (id, user_id, status, created_at, payload) VALUES (?, ?, ?, ?, ?)"
-);
-var stmtClearPayments = sqliteDb.prepare("DELETE FROM payments");
-var stmtInsertPayment = sqliteDb.prepare(
-  "INSERT INTO payments (id, user_id, status, trx_id, created_at, payload) VALUES (?, ?, ?, ?, ?, ?)"
-);
-var stmtClearRedeemCodes = sqliteDb.prepare("DELETE FROM redeem_codes");
-var stmtInsertRedeemCode = sqliteDb.prepare(
-  "INSERT INTO redeem_codes (id, code, status, created_at, payload) VALUES (?, ?, ?, ?, ?)"
-);
-var stmtClearNotifications = sqliteDb.prepare("DELETE FROM notifications");
-var stmtInsertNotification = sqliteDb.prepare(
-  "INSERT INTO notifications (id, user_id, is_read, created_at, payload) VALUES (?, ?, ?, ?, ?)"
-);
-var stmtClearSpecialTasks = sqliteDb.prepare("DELETE FROM special_tasks");
-var stmtInsertSpecialTask = sqliteDb.prepare(
-  "INSERT INTO special_tasks (id, status, created_at, payload) VALUES (?, ?, ?, ?)"
-);
-var stmtClearWeeklyHistory = sqliteDb.prepare("DELETE FROM weekly_prize_history");
-var stmtInsertWeeklyHistory = sqliteDb.prepare(
-  "INSERT INTO weekly_prize_history (week, awarded_at, payload) VALUES (?, ?, ?)"
-);
-var stmtClearRaffles = sqliteDb.prepare("DELETE FROM raffles");
-var stmtInsertRaffle = sqliteDb.prepare(
-  "INSERT INTO raffles (id, status, created_at, payload) VALUES (?, ?, ?, ?)"
-);
-var persistStateTx = sqliteDb.transaction((state) => {
-  stmtUpsertMeta.run("counters", JSON.stringify(state.counters));
-  stmtClearSettings.run();
-  for (const [k, v] of Object.entries(state.settings)) {
-    stmtInsertSetting.run(k, String(v ?? ""));
-  }
-  stmtClearUsers.run();
-  for (const u of state.users) {
-    stmtInsertUser.run(
-      u.id,
-      u.uid,
-      u.email,
-      u.role,
-      u.status,
-      Math.trunc(u.coins),
-      u.created_at,
-      JSON.stringify(u)
-    );
-  }
-  stmtClearAds.run();
-  for (const a of state.ads) {
-    stmtInsertAd.run(
-      a.id,
-      a.owner_id,
-      a.code,
-      a.status,
-      a.is_admin_ad ? 1 : 0,
-      a.created_at,
-      JSON.stringify(a)
-    );
-  }
-  stmtClearSessions.run();
-  for (const s of state.view_sessions) {
-    stmtInsertSession.run(s.id, s.user_id, s.ad_id, s.started_at, s.completed_at, JSON.stringify(s));
-  }
-  stmtClearWithdrawals.run();
-  for (const w of state.withdrawals) {
-    stmtInsertWithdrawal.run(w.id, w.user_id, w.status, w.created_at, JSON.stringify(w));
-  }
-  stmtClearPayments.run();
-  for (const p of state.payments) {
-    stmtInsertPayment.run(p.id, p.user_id, p.status, p.trx_id, p.created_at, JSON.stringify(p));
-  }
-  stmtClearRedeemCodes.run();
-  for (const r of state.redeem_codes) {
-    stmtInsertRedeemCode.run(r.id, r.code, r.status, r.created_at, JSON.stringify(r));
-  }
-  stmtClearNotifications.run();
-  for (const n of state.notifications) {
-    stmtInsertNotification.run(n.id, n.user_id, n.read ? 1 : 0, n.created_at, JSON.stringify(n));
-  }
-  stmtClearSpecialTasks.run();
-  for (const t of state.special_tasks) {
-    stmtInsertSpecialTask.run(t.id, t.status, t.created_at, JSON.stringify(t));
-  }
-  stmtClearWeeklyHistory.run();
-  for (const w of state.weekly_prize_history) {
-    stmtInsertWeeklyHistory.run(w.week, w.awarded_at, JSON.stringify(w));
-  }
-  stmtClearRaffles.run();
-  for (const r of state.raffles) {
-    stmtInsertRaffle.run(r.id, r.status, r.created_at, JSON.stringify(r));
-  }
-});
-function readAllPayloads(tableName) {
-  const rows = sqliteDb.prepare(`SELECT payload FROM ${tableName}`).all();
-  const out = [];
-  for (const row of rows) {
-    try {
-      out.push(JSON.parse(row.payload));
-    } catch {
-    }
-  }
-  return out;
-}
 function loadDatabase() {
-  const initializedRow = stmtGetMeta.get("db_initialized");
-  if (!initializedRow) {
-    if (fs.existsSync(legacyJsonFile)) {
-      try {
-        const raw = fs.readFileSync(legacyJsonFile, "utf-8");
-        const parsed = JSON.parse(raw);
-        const migrated = hydrateState(parsed);
-        persistStateTx(migrated);
-        stmtUpsertMeta.run("db_initialized", "1");
-        stmtUpsertMeta.run("migrated_from_json_at", String(Date.now()));
-        const backupFile = `${legacyJsonFile}.bak`;
-        if (!fs.existsSync(backupFile)) {
-          try {
-            fs.copyFileSync(legacyJsonFile, backupFile);
-          } catch {
-          }
-        }
-        return migrated;
-      } catch (err) {
-        console.error("Legacy JSON migration failed, initializing fresh SQLite database:", err);
-      }
+  if (fs.existsSync(legacyJsonFile)) {
+    try {
+      const raw = fs.readFileSync(legacyJsonFile, "utf-8");
+      const parsed = JSON.parse(raw);
+      return hydrateState(parsed);
+    } catch (err) {
+      console.warn("[AI Studio] Legacy JSON load failed, using fresh in-memory state:", err);
     }
-    const initial = createInitialState();
-    persistStateTx(initial);
-    stmtUpsertMeta.run("db_initialized", "1");
-    return initial;
   }
-  try {
-    const countersRow = stmtGetMeta.get("counters");
-    const parsedCounters = countersRow ? JSON.parse(countersRow.value) : {};
-    const settingRows = sqliteDb.prepare("SELECT key, value FROM settings").all();
-    const loadedSettings = {};
-    for (const row of settingRows) {
-      loadedSettings[row.key] = row.value;
-    }
-    return hydrateState({
-      counters: { ...createInitialState().counters, ...parsedCounters },
-      users: readAllPayloads("users"),
-      ads: readAllPayloads("ads"),
-      view_sessions: readAllPayloads("view_sessions"),
-      withdrawals: readAllPayloads("withdrawals"),
-      payments: readAllPayloads("payments"),
-      redeem_codes: readAllPayloads("redeem_codes"),
-      notifications: readAllPayloads("notifications"),
-      special_tasks: readAllPayloads("special_tasks"),
-      weekly_prize_history: readAllPayloads("weekly_prize_history"),
-      raffles: readAllPayloads("raffles"),
-      settings: { ...defaultSettings, ...loadedSettings }
-    });
-  } catch (err) {
-    console.error("Failed to read SQLite database, falling back to defaults:", err);
-    const fallback = createInitialState();
-    persistStateTx(fallback);
-    stmtUpsertMeta.run("db_initialized", "1");
-    return fallback;
-  }
+  return createInitialState();
 }
 var store = loadDatabase();
-function saveDatabase(state = store) {
-  try {
-    persistStateTx(state);
-  } catch (err) {
-    console.error("Failed to save SQLite database:", err);
-  }
+function saveDatabase(_state = store) {
 }
 function getDatabaseBackupSnapshot() {
   const safeUsers = store.users.map((u) => {
@@ -610,7 +336,7 @@ function getDatabaseBackupSnapshot() {
   });
   return {
     exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
-    engine: "sqlite",
+    engine: "memory",
     stats: {
       users: store.users.length,
       ads: store.ads.length,
@@ -2868,7 +2594,12 @@ async function startServer() {
     saveDatabase();
     res.status(201).json({ payment });
   });
-  app.post("/api/wallet/subscribe-with-coins", requireAuth, (req, res) => {
+  app.post("/api/wallet/subscribe-with-coins", requireAuth, (_req, res) => {
+    res.status(403).json({
+      error: "\u0995\u09DF\u09C7\u09A8 \u09A6\u09BF\u09DF\u09C7 \u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u0995\u09C7\u09A8\u09BE \u09AF\u09BE\u09AC\u09C7 \u09A8\u09BE \u2014 \u09B6\u09C1\u09A7\u09C1\u09AE\u09BE\u09A4\u09CD\u09B0 \u09AC\u09BF\u0995\u09BE\u09B6 / \u09A8\u0997\u09A6 \u09A6\u09BF\u09DF\u09C7 \u0995\u09BF\u09A8\u09C1\u09A8\u0964"
+    });
+  });
+  app.post("/api/wallet/subscribe-with-coins-legacy-unused", requireAuth, (req, res) => {
     const user = req.authUser;
     if (store.settings.auto_play_enabled !== "true") {
       res.status(403).json({ error: "\u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AC\u09A8\u09CD\u09A7 \u0986\u099B\u09C7\u0964" });
@@ -3153,14 +2884,23 @@ async function startServer() {
       res.status(404).json({ error: "\u0987\u0989\u099C\u09BE\u09B0 \u09AA\u09BE\u0993\u09DF\u09BE \u09AF\u09BE\u09DF\u09A8\u09BF\u0964" });
       return;
     }
-    const { coinsDelta, setCoins, addAutoPlayDays, clearAutoPlay, status, role } = req.body;
+    const { coinsDelta, setCoins, addAutoPlayDays, setAutoPlayDays, clearAutoPlay, status, role } = req.body;
     if (typeof coinsDelta === "number" && Number.isFinite(coinsDelta)) {
       target.coins = Math.max(0, Math.round(target.coins + coinsDelta));
     }
     if (typeof setCoins === "number" && Number.isFinite(setCoins)) {
       target.coins = Math.max(0, Math.round(setCoins));
     }
-    if (typeof addAutoPlayDays === "number" && Number.isFinite(addAutoPlayDays) && addAutoPlayDays > 0) {
+    if (typeof setAutoPlayDays === "number" && Number.isFinite(setAutoPlayDays) && setAutoPlayDays > 0) {
+      const days = Math.min(3650, Math.max(1, Math.round(setAutoPlayDays)));
+      target.auto_play_expires_at = Date.now() + days * 24 * 60 * 60 * 1e3;
+      pushNotification(
+        target.id,
+        "\u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u099A\u09BE\u09B2\u09C1 \u09B9\u09DF\u09C7\u099B\u09C7!",
+        `\u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8 \u0986\u09AA\u09A8\u09BE\u09B0 \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F\u09C7 ${days} \u09A6\u09BF\u09A8\u09C7\u09B0 \u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u099A\u09BE\u09B2\u09C1 \u0995\u09B0\u09C7\u099B\u09C7\u09A8\u0964`,
+        "system"
+      );
+    } else if (typeof addAutoPlayDays === "number" && Number.isFinite(addAutoPlayDays) && addAutoPlayDays > 0) {
       const days = Math.min(3650, Math.max(1, Math.round(addAutoPlayDays)));
       const base = Math.max(Date.now(), target.auto_play_expires_at || 0);
       target.auto_play_expires_at = base + days * 24 * 60 * 60 * 1e3;
@@ -3573,6 +3313,7 @@ async function startServer() {
       "maintenance_mode",
       "maintenance_message",
       "popup_enabled",
+      "popup_interval_minutes",
       "popup_title",
       "popup_message",
       "popup_cta_text"
@@ -3583,6 +3324,7 @@ async function startServer() {
         store.settings[key] = incoming[key].trim().slice(0, limit);
       }
     }
+    store.settings.allow_coin_subscription = "false";
     saveDatabase();
     res.json({ settings: store.settings });
   });
@@ -3599,6 +3341,48 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === "production" || fs2.existsSync(path2.join(distPath, "index.html")) && process.env.VITE_DEV !== "true" && process.argv[1]?.endsWith("server.ts") === false;
   const httpServer = http.createServer(app);
   if (!isProd && process.env.NODE_ENV !== "production") {
+    app.get("/manifest.webmanifest", (_req, res) => {
+      res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.json({
+        name: "19-20 Ad mining",
+        short_name: "19-20 Mining",
+        description: "Adsterra link exchange, timed ad viewing for coins, paid auto-play mining & bKash/Nagad rewards.",
+        start_url: "/",
+        display: "standalone",
+        background_color: "#0E1628",
+        theme_color: "#0E1628",
+        lang: "en",
+        scope: "/",
+        id: "/",
+        orientation: "portrait",
+        prefer_related_applications: false,
+        icons: [
+          { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
+          { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "/pwa-maskable-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable"
+          }
+        ]
+      });
+    });
+    app.get("/sw.js", (_req, res) => {
+      res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.send(
+        `self.addEventListener('install', () => { self.skipWaiting(); });
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  );
+});
+self.addEventListener('fetch', () => {});
+`
+      );
+    });
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: {

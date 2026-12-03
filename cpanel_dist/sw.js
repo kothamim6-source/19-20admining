@@ -67,10 +67,10 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-8da65c44'], (function (workbox) { 'use strict';
+define(['./workbox-7d3ee283'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
-
+  workbox.clientsClaim();
   /**
    * The precacheAndRoute() method efficiently caches and responds to
    * requests for URLs in the manifest.
