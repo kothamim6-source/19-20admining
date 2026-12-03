@@ -231,6 +231,14 @@ export function HomeFeed({
   const autoPlayRef = useRef(false);
   autoPlayRef.current = autoPlayActive;
   const claimingSessionRef = useRef<string | null>(null);
+  const adsRef = useRef<PublicAd[]>([]);
+  adsRef.current = ads;
+  const autoPlayTimerRef = useRef<number | null>(null);
+  const defaultTitleRef = useRef<string>(
+    typeof document !== 'undefined' && document.title
+      ? document.title
+      : '19-20 Ad mining — এড দেখুন, কয়েন আয় করুন ও বিকাশ/নগদে উইথড্র নিন'
+  );
 
   const minOwnerCost = Math.min(
     Number.parseInt(settings.cost_10s_coins, 10) || 5,
@@ -264,11 +272,13 @@ export function HomeFeed({
         api.getTasks().catch(() => ({ tasks: [] as SpecialTaskItem[] })),
         api.getGamesOverview().catch(() => null),
       ]);
-      setAds(adsRes.ads);
-      setHourlyStats(adsRes.hourlyStats);
-      setHappyHour(adsRes.happyHour ?? null);
-      setTasks(tasksRes.tasks);
-      setGamesSummary(gamesRes);
+      setAds(Array.isArray(adsRes?.ads) ? adsRes.ads : []);
+      if (adsRes?.hourlyStats) {
+        setHourlyStats(adsRes.hourlyStats);
+      }
+      setHappyHour(adsRes?.happyHour ?? null);
+      setTasks(Array.isArray(tasksRes?.tasks) ? tasksRes.tasks : []);
+      setGamesSummary(gamesRes ?? null);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'এড লোড করা যায়নি।');
     } finally {
@@ -282,7 +292,13 @@ export function HomeFeed({
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      if (autoPlayTimerRef.current) {
+        window.clearTimeout(autoPlayTimerRef.current);
+        autoPlayTimerRef.current = null;
+      }
+    };
   }, []);
 
   const startViewingAd = useCallback(
@@ -320,15 +336,12 @@ export function HomeFeed({
     [user, onRequireAuth]
   );
 
-  const pickNextPlayableAd = useCallback(
-    (excludeAdId?: number): PublicAd | null => {
-      const candidates = ads.filter(
-        (a) => !a.is_own && !a.cooldown_active && a.id !== excludeAdId
-      );
-      return candidates.length > 0 ? candidates[0] : null;
-    },
-    [ads]
-  );
+  const pickNextPlayableAd = useCallback((excludeAdId?: number): PublicAd | null => {
+    const candidates = adsRef.current.filter(
+      (a) => !a.is_own && !a.cooldown_active && a.id !== excludeAdId
+    );
+    return candidates.length > 0 ? candidates[0] : null;
+  }, []);
 
   const completeCurrentAd = useCallback(
     async (view: ActiveViewState, clickedOverride?: boolean) => {
@@ -389,7 +402,11 @@ export function HomeFeed({
 
         if (autoPlayRef.current) {
           setAutoEarnedCoins((prev) => prev + res.coinsEarned);
-          window.setTimeout(() => {
+          if (autoPlayTimerRef.current) {
+            window.clearTimeout(autoPlayTimerRef.current);
+          }
+          autoPlayTimerRef.current = window.setTimeout(() => {
+            autoPlayTimerRef.current = null;
             if (!autoPlayRef.current) return;
             const nextAd = pickNextPlayableAd(view.ad.id);
             if (nextAd) {
@@ -439,7 +456,7 @@ export function HomeFeed({
     } else if (activeView && activeView.status === 'awaiting_click') {
       document.title = '👆 এডে ক্লিক করুন | 19-20 Ad mining';
     } else {
-      document.title = '19-20 Ad mining — Adsterra Ad Exchange & Coin Rewards';
+      document.title = defaultTitleRef.current;
     }
   }, [activeView?.status, activeView?.secondsLeft]);
 
@@ -1061,11 +1078,11 @@ export function HomeFeed({
                             র‍্যাফেল জ্যাকপট ড্র
                           </span>
                           <span className="text-[11px] font-extrabold text-[#FCD34D] font-mono-num">
-                            · পুল {gamesSummary?.raffle.activeRound.jackpot_pool ?? (Number.parseInt(settings.raffle_base_pool, 10) || 100)} কয়েন
+                            · পুল {gamesSummary?.raffle?.activeRound?.jackpot_pool ?? (Number.parseInt(settings.raffle_base_pool, 10) || 100)} কয়েন
                           </span>
                         </div>
                         <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
-                          টিকিট: {gamesSummary?.raffle.activeRound.ticket_cost ?? (Number.parseInt(settings.raffle_ticket_cost, 10) || 20)} কয়েন · আপনার: {gamesSummary?.raffle.activeRound.my_tickets ?? 0}টি
+                          টিকিট: {gamesSummary?.raffle?.activeRound?.ticket_cost ?? (Number.parseInt(settings.raffle_ticket_cost, 10) || 20)} কয়েন · আপনার: {gamesSummary?.raffle?.activeRound?.my_tickets ?? 0}টি
                         </p>
                       </div>
                     </div>
@@ -1094,7 +1111,7 @@ export function HomeFeed({
                           ডেইলি কুইজ ও ট্যাপ গেম
                         </span>
                         <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
-                          কুইজ: {gamesSummary?.quiz.answeredToday ?? 0}/{gamesSummary?.quiz.dailyLimit ?? (Number.parseInt(settings.quiz_daily_limit, 10) || 3)} · সর্বোচ্চ +{gamesSummary?.tapGame.maxCoins ?? (Number.parseInt(settings.tap_game_max_coins, 10) || 20)} কয়েন
+                          কুইজ: {gamesSummary?.quiz?.answeredToday ?? 0}/{gamesSummary?.quiz?.dailyLimit ?? (Number.parseInt(settings.quiz_daily_limit, 10) || 3)} · সর্বোচ্চ +{gamesSummary?.tapGame?.maxCoins ?? (Number.parseInt(settings.tap_game_max_coins, 10) || 20)} কয়েন
                         </p>
                       </div>
                     </div>

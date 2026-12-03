@@ -8,8 +8,32 @@ import express from "express";
 // server/db.ts
 import fs from "node:fs";
 import path from "node:path";
-var dataDir = path.resolve(process.cwd(), "data");
-var dbFile = path.join(dataDir, "admint-db.json");
+import { fileURLToPath } from "node:url";
+import Database from "better-sqlite3";
+function resolveAppRoot() {
+  const cwd = process.cwd();
+  if (fs.existsSync(path.join(cwd, "package.json")) || fs.existsSync(path.join(cwd, "dist")) || fs.existsSync(path.join(cwd, "cpanel_dist"))) {
+    return cwd;
+  }
+  try {
+    const thisFile = fileURLToPath(import.meta.url);
+    const thisDir = path.dirname(thisFile);
+    if (fs.existsSync(path.join(thisDir, "package.json")) || fs.existsSync(path.join(thisDir, "dist")) || fs.existsSync(path.join(thisDir, "cpanel_dist"))) {
+      return thisDir;
+    }
+    const parentDir = path.dirname(thisDir);
+    if (fs.existsSync(path.join(parentDir, "package.json")) || fs.existsSync(path.join(parentDir, "dist")) || fs.existsSync(path.join(parentDir, "cpanel_dist"))) {
+      return parentDir;
+    }
+    return thisDir;
+  } catch {
+    return cwd;
+  }
+}
+var appRoot = resolveAppRoot();
+var dataDir = path.resolve(appRoot, "data");
+var legacyJsonFile = path.join(dataDir, "admint-db.json");
+var sqliteFile = path.join(dataDir, "admint.db");
 var defaultSettings = {
   bkash_number: "01700000000",
   nagad_number: "01800000000",
@@ -197,121 +221,467 @@ function createInitialState() {
     settings: { ...defaultSettings }
   };
 }
-function loadDatabase() {
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
+function hydrateState(parsed) {
+  const initial = createInitialState();
+  const rawUsers = Array.isArray(parsed.users) ? parsed.users : [];
+  const hydratedUsers = rawUsers.map((u) => ({
+    ...u,
+    referred_by_id: u.referred_by_id ?? null,
+    referred_by_uid: u.referred_by_uid ?? null,
+    referral_count: typeof u.referral_count === "number" ? u.referral_count : 0,
+    referral_coins_earned: typeof u.referral_coins_earned === "number" ? u.referral_coins_earned : 0,
+    last_checkin_date: typeof u.last_checkin_date === "string" ? u.last_checkin_date : "",
+    checkin_streak: typeof u.checkin_streak === "number" ? u.checkin_streak : 0,
+    daily_ads_date: typeof u.daily_ads_date === "string" ? u.daily_ads_date : "",
+    daily_ads_count: typeof u.daily_ads_count === "number" ? u.daily_ads_count : 0,
+    daily_coins_earned: typeof u.daily_coins_earned === "number" ? u.daily_coins_earned : 0,
+    daily_mission_claimed: Boolean(u.daily_mission_claimed),
+    monthly_ads_month: typeof u.monthly_ads_month === "string" ? u.monthly_ads_month : "",
+    monthly_ads_count: typeof u.monthly_ads_count === "number" ? u.monthly_ads_count : 0,
+    monthly_coins_earned: typeof u.monthly_coins_earned === "number" ? u.monthly_coins_earned : 0,
+    register_ip: typeof u.register_ip === "string" ? u.register_ip : "",
+    last_ip: typeof u.last_ip === "string" ? u.last_ip : "",
+    device_id: typeof u.device_id === "string" ? u.device_id : "",
+    referral_blocked_reason: typeof u.referral_blocked_reason === "string" ? u.referral_blocked_reason : null,
+    spin_tickets: typeof u.spin_tickets === "number" ? u.spin_tickets : 0,
+    last_free_spin_date: typeof u.last_free_spin_date === "string" ? u.last_free_spin_date : "",
+    spin_ads_progress: typeof u.spin_ads_progress === "number" ? u.spin_ads_progress : 0,
+    total_spins_used: typeof u.total_spins_used === "number" ? u.total_spins_used : 0,
+    claimed_badges: Array.isArray(u.claimed_badges) ? u.claimed_badges : [],
+    xp: typeof u.xp === "number" ? u.xp : 0,
+    last_mystery_box_at: typeof u.last_mystery_box_at === "number" ? u.last_mystery_box_at : 0,
+    weekly_ads_week: typeof u.weekly_ads_week === "string" ? u.weekly_ads_week : "",
+    weekly_ads_count: typeof u.weekly_ads_count === "number" ? u.weekly_ads_count : 0,
+    weekly_coins_earned: typeof u.weekly_coins_earned === "number" ? u.weekly_coins_earned : 0,
+    avatar_id: typeof u.avatar_id === "string" && u.avatar_id ? u.avatar_id : "cyber_miner",
+    quiz_date: typeof u.quiz_date === "string" ? u.quiz_date : "",
+    quiz_count: typeof u.quiz_count === "number" ? u.quiz_count : 0,
+    quiz_answered_ids: Array.isArray(u.quiz_answered_ids) ? u.quiz_answered_ids : [],
+    last_tap_game_at: typeof u.last_tap_game_at === "number" ? u.last_tap_game_at : 0
+  }));
+  const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
+  const hydratedAds = rawAds.map((a) => ({
+    ...a,
+    boost_expires_at: typeof a.boost_expires_at === "number" ? a.boost_expires_at : 0,
+    is_pinned: Boolean(a.is_pinned),
+    daily_views: a.daily_views && typeof a.daily_views === "object" ? { ...a.daily_views } : {},
+    coins_spent_total: typeof a.coins_spent_total === "number" ? a.coins_spent_total : 0
+  }));
+  const rawSessions = Array.isArray(parsed.view_sessions) ? parsed.view_sessions : [];
+  const hydratedSessions = rawSessions.map((s) => ({
+    ...s,
+    ad_clicked: Boolean(s.ad_clicked)
+  }));
+  const rawRedeemCodes = Array.isArray(parsed.redeem_codes) ? parsed.redeem_codes : [];
+  const hydratedRedeemCodes = rawRedeemCodes.map((r) => ({
+    ...r,
+    used_user_ids: Array.isArray(r.used_user_ids) ? r.used_user_ids : [],
+    expires_at: typeof r.expires_at === "number" ? r.expires_at : 0
+  }));
+  const rawNotifications = Array.isArray(parsed.notifications) ? parsed.notifications : [];
+  const rawTasks = Array.isArray(parsed.special_tasks) ? parsed.special_tasks : [];
+  const hydratedTasks = rawTasks.map((t) => ({
+    ...t,
+    completed_user_ids: Array.isArray(t.completed_user_ids) ? t.completed_user_ids : []
+  }));
+  const rawPrizeHistory = Array.isArray(parsed.weekly_prize_history) ? parsed.weekly_prize_history : [];
+  const rawRaffles = Array.isArray(parsed.raffles) ? parsed.raffles : [];
+  const hydratedRaffles = rawRaffles.map((r) => ({
+    ...r,
+    tickets: Array.isArray(r.tickets) ? r.tickets : [],
+    total_tickets: typeof r.total_tickets === "number" ? r.total_tickets : 0
+  }));
+  return {
+    counters: { ...initial.counters, ...parsed.counters || {} },
+    users: hydratedUsers,
+    ads: hydratedAds,
+    view_sessions: hydratedSessions,
+    withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
+    payments: Array.isArray(parsed.payments) ? parsed.payments : [],
+    redeem_codes: hydratedRedeemCodes,
+    notifications: rawNotifications,
+    special_tasks: hydratedTasks,
+    weekly_prize_history: rawPrizeHistory,
+    raffles: hydratedRaffles,
+    settings: { ...defaultSettings, ...parsed.settings || {} }
+  };
+}
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+var sqliteDb = new Database(sqliteFile);
+sqliteDb.pragma("journal_mode = WAL");
+sqliteDb.pragma("synchronous = NORMAL");
+sqliteDb.pragma("busy_timeout = 5000");
+sqliteDb.exec(`
+  CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    uid TEXT NOT NULL,
+    email TEXT NOT NULL,
+    role TEXT NOT NULL,
+    status TEXT NOT NULL,
+    coins INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_users_uid ON users(uid);
+  CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+
+  CREATE TABLE IF NOT EXISTS ads (
+    id INTEGER PRIMARY KEY,
+    owner_id INTEGER,
+    code TEXT NOT NULL,
+    status TEXT NOT NULL,
+    is_admin_ad INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_ads_status ON ads(status);
+
+  CREATE TABLE IF NOT EXISTS view_sessions (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    ad_id INTEGER NOT NULL,
+    started_at INTEGER NOT NULL,
+    completed_at INTEGER,
+    payload TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_view_sessions_user_ad ON view_sessions(user_id, ad_id);
+
+  CREATE TABLE IF NOT EXISTS withdrawals (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    trx_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS redeem_codes (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    is_read INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
+
+  CREATE TABLE IF NOT EXISTS special_tasks (
+    id INTEGER PRIMARY KEY,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS weekly_prize_history (
+    week TEXT PRIMARY KEY,
+    awarded_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS raffles (
+    id INTEGER PRIMARY KEY,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    payload TEXT NOT NULL
+  );
+`);
+var stmtGetMeta = sqliteDb.prepare("SELECT value FROM meta WHERE key = ?");
+var stmtUpsertMeta = sqliteDb.prepare(
+  "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+);
+var stmtClearSettings = sqliteDb.prepare("DELETE FROM settings");
+var stmtInsertSetting = sqliteDb.prepare(
+  "INSERT INTO settings (key, value) VALUES (?, ?)"
+);
+var stmtClearUsers = sqliteDb.prepare("DELETE FROM users");
+var stmtInsertUser = sqliteDb.prepare(
+  "INSERT INTO users (id, uid, email, role, status, coins, created_at, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+);
+var stmtClearAds = sqliteDb.prepare("DELETE FROM ads");
+var stmtInsertAd = sqliteDb.prepare(
+  "INSERT INTO ads (id, owner_id, code, status, is_admin_ad, created_at, payload) VALUES (?, ?, ?, ?, ?, ?, ?)"
+);
+var stmtClearSessions = sqliteDb.prepare("DELETE FROM view_sessions");
+var stmtInsertSession = sqliteDb.prepare(
+  "INSERT INTO view_sessions (id, user_id, ad_id, started_at, completed_at, payload) VALUES (?, ?, ?, ?, ?, ?)"
+);
+var stmtClearWithdrawals = sqliteDb.prepare("DELETE FROM withdrawals");
+var stmtInsertWithdrawal = sqliteDb.prepare(
+  "INSERT INTO withdrawals (id, user_id, status, created_at, payload) VALUES (?, ?, ?, ?, ?)"
+);
+var stmtClearPayments = sqliteDb.prepare("DELETE FROM payments");
+var stmtInsertPayment = sqliteDb.prepare(
+  "INSERT INTO payments (id, user_id, status, trx_id, created_at, payload) VALUES (?, ?, ?, ?, ?, ?)"
+);
+var stmtClearRedeemCodes = sqliteDb.prepare("DELETE FROM redeem_codes");
+var stmtInsertRedeemCode = sqliteDb.prepare(
+  "INSERT INTO redeem_codes (id, code, status, created_at, payload) VALUES (?, ?, ?, ?, ?)"
+);
+var stmtClearNotifications = sqliteDb.prepare("DELETE FROM notifications");
+var stmtInsertNotification = sqliteDb.prepare(
+  "INSERT INTO notifications (id, user_id, is_read, created_at, payload) VALUES (?, ?, ?, ?, ?)"
+);
+var stmtClearSpecialTasks = sqliteDb.prepare("DELETE FROM special_tasks");
+var stmtInsertSpecialTask = sqliteDb.prepare(
+  "INSERT INTO special_tasks (id, status, created_at, payload) VALUES (?, ?, ?, ?)"
+);
+var stmtClearWeeklyHistory = sqliteDb.prepare("DELETE FROM weekly_prize_history");
+var stmtInsertWeeklyHistory = sqliteDb.prepare(
+  "INSERT INTO weekly_prize_history (week, awarded_at, payload) VALUES (?, ?, ?)"
+);
+var stmtClearRaffles = sqliteDb.prepare("DELETE FROM raffles");
+var stmtInsertRaffle = sqliteDb.prepare(
+  "INSERT INTO raffles (id, status, created_at, payload) VALUES (?, ?, ?, ?)"
+);
+var persistStateTx = sqliteDb.transaction((state) => {
+  stmtUpsertMeta.run("counters", JSON.stringify(state.counters));
+  stmtClearSettings.run();
+  for (const [k, v] of Object.entries(state.settings)) {
+    stmtInsertSetting.run(k, String(v ?? ""));
   }
-  if (!fs.existsSync(dbFile)) {
+  stmtClearUsers.run();
+  for (const u of state.users) {
+    stmtInsertUser.run(
+      u.id,
+      u.uid,
+      u.email,
+      u.role,
+      u.status,
+      Math.trunc(u.coins),
+      u.created_at,
+      JSON.stringify(u)
+    );
+  }
+  stmtClearAds.run();
+  for (const a of state.ads) {
+    stmtInsertAd.run(
+      a.id,
+      a.owner_id,
+      a.code,
+      a.status,
+      a.is_admin_ad ? 1 : 0,
+      a.created_at,
+      JSON.stringify(a)
+    );
+  }
+  stmtClearSessions.run();
+  for (const s of state.view_sessions) {
+    stmtInsertSession.run(s.id, s.user_id, s.ad_id, s.started_at, s.completed_at, JSON.stringify(s));
+  }
+  stmtClearWithdrawals.run();
+  for (const w of state.withdrawals) {
+    stmtInsertWithdrawal.run(w.id, w.user_id, w.status, w.created_at, JSON.stringify(w));
+  }
+  stmtClearPayments.run();
+  for (const p of state.payments) {
+    stmtInsertPayment.run(p.id, p.user_id, p.status, p.trx_id, p.created_at, JSON.stringify(p));
+  }
+  stmtClearRedeemCodes.run();
+  for (const r of state.redeem_codes) {
+    stmtInsertRedeemCode.run(r.id, r.code, r.status, r.created_at, JSON.stringify(r));
+  }
+  stmtClearNotifications.run();
+  for (const n of state.notifications) {
+    stmtInsertNotification.run(n.id, n.user_id, n.read ? 1 : 0, n.created_at, JSON.stringify(n));
+  }
+  stmtClearSpecialTasks.run();
+  for (const t of state.special_tasks) {
+    stmtInsertSpecialTask.run(t.id, t.status, t.created_at, JSON.stringify(t));
+  }
+  stmtClearWeeklyHistory.run();
+  for (const w of state.weekly_prize_history) {
+    stmtInsertWeeklyHistory.run(w.week, w.awarded_at, JSON.stringify(w));
+  }
+  stmtClearRaffles.run();
+  for (const r of state.raffles) {
+    stmtInsertRaffle.run(r.id, r.status, r.created_at, JSON.stringify(r));
+  }
+});
+function readAllPayloads(tableName) {
+  const rows = sqliteDb.prepare(`SELECT payload FROM ${tableName}`).all();
+  const out = [];
+  for (const row of rows) {
+    try {
+      out.push(JSON.parse(row.payload));
+    } catch {
+    }
+  }
+  return out;
+}
+function loadDatabase() {
+  const initializedRow = stmtGetMeta.get("db_initialized");
+  if (!initializedRow) {
+    if (fs.existsSync(legacyJsonFile)) {
+      try {
+        const raw = fs.readFileSync(legacyJsonFile, "utf-8");
+        const parsed = JSON.parse(raw);
+        const migrated = hydrateState(parsed);
+        persistStateTx(migrated);
+        stmtUpsertMeta.run("db_initialized", "1");
+        stmtUpsertMeta.run("migrated_from_json_at", String(Date.now()));
+        const backupFile = `${legacyJsonFile}.bak`;
+        if (!fs.existsSync(backupFile)) {
+          try {
+            fs.copyFileSync(legacyJsonFile, backupFile);
+          } catch {
+          }
+        }
+        return migrated;
+      } catch (err) {
+        console.error("Legacy JSON migration failed, initializing fresh SQLite database:", err);
+      }
+    }
     const initial = createInitialState();
-    saveDatabase(initial);
+    persistStateTx(initial);
+    stmtUpsertMeta.run("db_initialized", "1");
     return initial;
   }
   try {
-    const raw = fs.readFileSync(dbFile, "utf-8");
-    const parsed = JSON.parse(raw);
-    const initial = createInitialState();
-    const rawUsers = Array.isArray(parsed.users) ? parsed.users : [];
-    const hydratedUsers = rawUsers.map((u) => ({
-      ...u,
-      referred_by_id: u.referred_by_id ?? null,
-      referred_by_uid: u.referred_by_uid ?? null,
-      referral_count: typeof u.referral_count === "number" ? u.referral_count : 0,
-      referral_coins_earned: typeof u.referral_coins_earned === "number" ? u.referral_coins_earned : 0,
-      last_checkin_date: typeof u.last_checkin_date === "string" ? u.last_checkin_date : "",
-      checkin_streak: typeof u.checkin_streak === "number" ? u.checkin_streak : 0,
-      daily_ads_date: typeof u.daily_ads_date === "string" ? u.daily_ads_date : "",
-      daily_ads_count: typeof u.daily_ads_count === "number" ? u.daily_ads_count : 0,
-      daily_coins_earned: typeof u.daily_coins_earned === "number" ? u.daily_coins_earned : 0,
-      daily_mission_claimed: Boolean(u.daily_mission_claimed),
-      monthly_ads_month: typeof u.monthly_ads_month === "string" ? u.monthly_ads_month : "",
-      monthly_ads_count: typeof u.monthly_ads_count === "number" ? u.monthly_ads_count : 0,
-      monthly_coins_earned: typeof u.monthly_coins_earned === "number" ? u.monthly_coins_earned : 0,
-      register_ip: typeof u.register_ip === "string" ? u.register_ip : "",
-      last_ip: typeof u.last_ip === "string" ? u.last_ip : "",
-      device_id: typeof u.device_id === "string" ? u.device_id : "",
-      referral_blocked_reason: typeof u.referral_blocked_reason === "string" ? u.referral_blocked_reason : null,
-      spin_tickets: typeof u.spin_tickets === "number" ? u.spin_tickets : 0,
-      last_free_spin_date: typeof u.last_free_spin_date === "string" ? u.last_free_spin_date : "",
-      spin_ads_progress: typeof u.spin_ads_progress === "number" ? u.spin_ads_progress : 0,
-      total_spins_used: typeof u.total_spins_used === "number" ? u.total_spins_used : 0,
-      claimed_badges: Array.isArray(u.claimed_badges) ? u.claimed_badges : [],
-      xp: typeof u.xp === "number" ? u.xp : 0,
-      last_mystery_box_at: typeof u.last_mystery_box_at === "number" ? u.last_mystery_box_at : 0,
-      weekly_ads_week: typeof u.weekly_ads_week === "string" ? u.weekly_ads_week : "",
-      weekly_ads_count: typeof u.weekly_ads_count === "number" ? u.weekly_ads_count : 0,
-      weekly_coins_earned: typeof u.weekly_coins_earned === "number" ? u.weekly_coins_earned : 0,
-      avatar_id: typeof u.avatar_id === "string" && u.avatar_id ? u.avatar_id : "cyber_miner",
-      quiz_date: typeof u.quiz_date === "string" ? u.quiz_date : "",
-      quiz_count: typeof u.quiz_count === "number" ? u.quiz_count : 0,
-      quiz_answered_ids: Array.isArray(u.quiz_answered_ids) ? u.quiz_answered_ids : [],
-      last_tap_game_at: typeof u.last_tap_game_at === "number" ? u.last_tap_game_at : 0
-    }));
-    const rawAds = Array.isArray(parsed.ads) ? parsed.ads : initial.ads;
-    const hydratedAds = rawAds.map((a) => ({
-      ...a,
-      boost_expires_at: typeof a.boost_expires_at === "number" ? a.boost_expires_at : 0,
-      is_pinned: Boolean(a.is_pinned),
-      daily_views: a.daily_views && typeof a.daily_views === "object" ? { ...a.daily_views } : {},
-      coins_spent_total: typeof a.coins_spent_total === "number" ? a.coins_spent_total : 0
-    }));
-    const rawSessions = Array.isArray(parsed.view_sessions) ? parsed.view_sessions : [];
-    const hydratedSessions = rawSessions.map((s) => ({
-      ...s,
-      ad_clicked: Boolean(s.ad_clicked)
-    }));
-    const rawRedeemCodes = Array.isArray(parsed.redeem_codes) ? parsed.redeem_codes : [];
-    const hydratedRedeemCodes = rawRedeemCodes.map((r) => ({
-      ...r,
-      used_user_ids: Array.isArray(r.used_user_ids) ? r.used_user_ids : [],
-      expires_at: typeof r.expires_at === "number" ? r.expires_at : 0
-    }));
-    const rawNotifications = Array.isArray(parsed.notifications) ? parsed.notifications : [];
-    const rawTasks = Array.isArray(parsed.special_tasks) ? parsed.special_tasks : [];
-    const hydratedTasks = rawTasks.map((t) => ({
-      ...t,
-      completed_user_ids: Array.isArray(t.completed_user_ids) ? t.completed_user_ids : []
-    }));
-    const rawPrizeHistory = Array.isArray(parsed.weekly_prize_history) ? parsed.weekly_prize_history : [];
-    const rawRaffles = Array.isArray(parsed.raffles) ? parsed.raffles : [];
-    const hydratedRaffles = rawRaffles.map((r) => ({
-      ...r,
-      tickets: Array.isArray(r.tickets) ? r.tickets : [],
-      total_tickets: typeof r.total_tickets === "number" ? r.total_tickets : 0
-    }));
-    return {
-      counters: { ...initial.counters, ...parsed.counters || {} },
-      users: hydratedUsers,
-      ads: hydratedAds,
-      view_sessions: hydratedSessions,
-      withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
-      payments: Array.isArray(parsed.payments) ? parsed.payments : [],
-      redeem_codes: hydratedRedeemCodes,
-      notifications: rawNotifications,
-      special_tasks: hydratedTasks,
-      weekly_prize_history: rawPrizeHistory,
-      raffles: hydratedRaffles,
-      settings: { ...defaultSettings, ...parsed.settings || {} }
-    };
-  } catch {
+    const countersRow = stmtGetMeta.get("counters");
+    const parsedCounters = countersRow ? JSON.parse(countersRow.value) : {};
+    const settingRows = sqliteDb.prepare("SELECT key, value FROM settings").all();
+    const loadedSettings = {};
+    for (const row of settingRows) {
+      loadedSettings[row.key] = row.value;
+    }
+    return hydrateState({
+      counters: { ...createInitialState().counters, ...parsedCounters },
+      users: readAllPayloads("users"),
+      ads: readAllPayloads("ads"),
+      view_sessions: readAllPayloads("view_sessions"),
+      withdrawals: readAllPayloads("withdrawals"),
+      payments: readAllPayloads("payments"),
+      redeem_codes: readAllPayloads("redeem_codes"),
+      notifications: readAllPayloads("notifications"),
+      special_tasks: readAllPayloads("special_tasks"),
+      weekly_prize_history: readAllPayloads("weekly_prize_history"),
+      raffles: readAllPayloads("raffles"),
+      settings: { ...defaultSettings, ...loadedSettings }
+    });
+  } catch (err) {
+    console.error("Failed to read SQLite database, falling back to defaults:", err);
     const fallback = createInitialState();
-    saveDatabase(fallback);
+    persistStateTx(fallback);
+    stmtUpsertMeta.run("db_initialized", "1");
     return fallback;
   }
 }
 var store = loadDatabase();
 function saveDatabase(state = store) {
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
+  try {
+    persistStateTx(state);
+  } catch (err) {
+    console.error("Failed to save SQLite database:", err);
   }
-  const tmpFile = path.join(dataDir, `admint-db.${process.pid}.tmp`);
-  fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), "utf-8");
-  fs.renameSync(tmpFile, dbFile);
+}
+function getDatabaseBackupSnapshot() {
+  const safeUsers = store.users.map((u) => {
+    const { password_hash: _ph, ...rest } = u;
+    return rest;
+  });
+  return {
+    exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    engine: "sqlite",
+    stats: {
+      users: store.users.length,
+      ads: store.ads.length,
+      withdrawals: store.withdrawals.length,
+      payments: store.payments.length,
+      redeem_codes: store.redeem_codes.length,
+      special_tasks: store.special_tasks.length,
+      raffles: store.raffles.length
+    },
+    data: {
+      counters: { ...store.counters },
+      users: safeUsers,
+      ads: store.ads,
+      view_sessions: store.view_sessions,
+      withdrawals: store.withdrawals,
+      payments: store.payments,
+      redeem_codes: store.redeem_codes,
+      notifications: store.notifications,
+      special_tasks: store.special_tasks,
+      weekly_prize_history: store.weekly_prize_history,
+      raffles: store.raffles,
+      settings: { ...store.settings }
+    }
+  };
 }
 
 // server.ts
 var rawPort = process.env.PORT;
 var PORT = rawPort && /^\d+$/.test(rawPort) ? Number(rawPort) : rawPort || 3e3;
 var SESSION_SECRET = process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16 ? process.env.SESSION_SECRET.trim() : crypto.randomBytes(32).toString("hex");
+function createRateLimiter(options) {
+  const buckets = /* @__PURE__ */ new Map();
+  let lastPrune = Date.now();
+  return (req, res, next) => {
+    const now = Date.now();
+    if (now - lastPrune > options.windowMs) {
+      for (const [key, val] of buckets.entries()) {
+        if (val.resetAt <= now) {
+          buckets.delete(key);
+        }
+      }
+      lastPrune = now;
+    }
+    const clientKey = req.ip || req.socket.remoteAddress || "unknown";
+    const existing = buckets.get(clientKey);
+    if (!existing || existing.resetAt <= now) {
+      buckets.set(clientKey, { count: 1, resetAt: now + options.windowMs });
+      next();
+      return;
+    }
+    if (existing.count >= options.max) {
+      const retrySec = Math.max(1, Math.ceil((existing.resetAt - now) / 1e3));
+      res.setHeader("Retry-After", String(retrySec));
+      res.status(429).json({ error: options.message });
+      return;
+    }
+    existing.count += 1;
+    next();
+  };
+}
+var authLoginLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1e3,
+  max: 20,
+  message: "\u0985\u09A8\u09C7\u0995\u09AC\u09BE\u09B0 \u09B2\u0997\u0987\u09A8 \u099A\u09C7\u09B7\u09CD\u099F\u09BE \u0995\u09B0\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964 \u0995\u09BF\u099B\u09C1\u0995\u09CD\u09B7\u09A3 \u09AA\u09B0 \u0986\u09AC\u09BE\u09B0 \u099A\u09C7\u09B7\u09CD\u099F\u09BE \u0995\u09B0\u09C1\u09A8\u0964"
+});
+var authRegisterLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1e3,
+  max: 10,
+  message: "\u0985\u09A8\u09C7\u0995\u09AC\u09BE\u09B0 \u09B0\u09C7\u099C\u09BF\u09B8\u09CD\u099F\u09CD\u09B0\u09C7\u09B6\u09A8 \u099A\u09C7\u09B7\u09CD\u099F\u09BE \u0995\u09B0\u09BE \u09B9\u09DF\u09C7\u099B\u09C7\u0964 \u0995\u09BF\u099B\u09C1\u0995\u09CD\u09B7\u09A3 \u09AA\u09B0 \u0986\u09AC\u09BE\u09B0 \u099A\u09C7\u09B7\u09CD\u099F\u09BE \u0995\u09B0\u09C1\u09A8\u0964"
+});
+var sensitiveActionLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1e3,
+  max: 25,
+  message: "\u0985\u09B2\u09CD\u09AA \u09B8\u09AE\u09DF\u09C7 \u0985\u09A8\u09C7\u0995 \u09B0\u09BF\u0995\u09C1\u09DF\u09C7\u09B8\u09CD\u099F \u09AA\u09BE\u09A0\u09BE\u09A8\u09CB \u09B9\u09DF\u09C7\u099B\u09C7\u0964 \u09A6\u09DF\u09BE \u0995\u09B0\u09C7 \u098F\u0995\u099F\u09C1 \u0985\u09AA\u09C7\u0995\u09CD\u09B7\u09BE \u0995\u09B0\u09C1\u09A8\u0964"
+});
 var VALID_DURATIONS = [10, 15, 20, 30, 45, 60];
 var BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
 var VALID_AVATARS = /* @__PURE__ */ new Set([
@@ -1064,6 +1434,20 @@ function ensureDefaultAdminSeeded() {
     monthly_ads_month: "",
     monthly_ads_count: 0,
     monthly_coins_earned: 0,
+    weekly_ads_week: "",
+    weekly_ads_count: 0,
+    weekly_coins_earned: 0,
+    spin_tickets: 0,
+    spin_ads_progress: 0,
+    total_spins_used: 0,
+    claimed_badges: [],
+    xp: 0,
+    avatar_id: "gold_crown",
+    last_mystery_box_at: 0,
+    quiz_date: "",
+    quiz_count: 0,
+    quiz_answered_ids: [],
+    last_tap_game_at: 0,
     created_at: Date.now()
   });
   saveDatabase();
@@ -1072,14 +1456,24 @@ async function startServer() {
   ensureDefaultAdminSeeded();
   const app = express();
   app.set("trust proxy", true);
+  const basePrefixRaw = (process.env.PASSENGER_BASE_URI || process.env.BASE_PATH || "").trim();
+  const basePrefix = basePrefixRaw && basePrefixRaw !== "/" ? "/" + basePrefixRaw.replace(/^\/+|\/+$/g, "") : "";
+  if (basePrefix) {
+    app.use((req, _res, next) => {
+      if (req.url === basePrefix || req.url.startsWith(`${basePrefix}/`)) {
+        req.url = req.url.slice(basePrefix.length) || "/";
+      }
+      next();
+    });
+  }
   app.use(express.json({ limit: "1mb" }));
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, timestamp: Date.now() });
+    res.json({ ok: true, db: "sqlite", timestamp: Date.now() });
   });
   app.get("/api/public/settings", (_req, res) => {
     res.json({ settings: store.settings });
   });
-  app.post("/api/auth/register", (req, res) => {
+  app.post("/api/auth/register", authRegisterLimiter, (req, res) => {
     const { name, email, password, referralCode, deviceId: bodyDeviceId } = req.body;
     if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
       res.status(400).json({ error: "\u09B8\u09AC \u09A4\u09A5\u09CD\u09AF \u09B8\u09A0\u09BF\u0995\u09AD\u09BE\u09AC\u09C7 \u09A6\u09BF\u09A8\u0964" });
@@ -1207,7 +1601,7 @@ async function startServer() {
       referralMessage
     });
   });
-  app.post("/api/auth/login", (req, res) => {
+  app.post("/api/auth/login", authLoginLimiter, (req, res) => {
     const { email, password, deviceId: bodyDeviceId } = req.body;
     if (typeof email !== "string" || typeof password !== "string") {
       res.status(400).json({ error: "\u0987\u09AE\u09C7\u0987\u09B2 \u098F\u09AC\u0982 \u09AA\u09BE\u09B8\u0993\u09DF\u09BE\u09B0\u09CD\u09A1 \u09A6\u09BF\u09A8\u0964" });
@@ -1260,7 +1654,7 @@ async function startServer() {
     saveDatabase();
     res.json({ user: sanitizeUser(user) });
   });
-  app.post("/api/auth/change-password", requireAuth, (req, res) => {
+  app.post("/api/auth/change-password", requireAuth, sensitiveActionLimiter, (req, res) => {
     const user = req.authUser;
     const { currentPassword, newPassword } = req.body;
     if (typeof currentPassword !== "string" || !verifyPassword(currentPassword, user.password_hash)) {
@@ -2302,7 +2696,7 @@ async function startServer() {
     const payments = store.payments.filter((p) => p.user_id === user.id).sort((a, b) => b.created_at - a.created_at);
     res.json({ withdrawals, payments });
   });
-  app.post("/api/wallet/withdraw", requireAuth, (req, res) => {
+  app.post("/api/wallet/withdraw", requireAuth, sensitiveActionLimiter, (req, res) => {
     const user = req.authUser;
     const { gateway, accountNumber, coinsAmount } = req.body;
     if (gateway !== "bkash" && gateway !== "nagad") {
@@ -2358,7 +2752,7 @@ async function startServer() {
     saveDatabase();
     res.status(201).json({ withdrawal, user: sanitizeUser(user) });
   });
-  app.post("/api/wallet/payment", requireAuth, (req, res) => {
+  app.post("/api/wallet/payment", requireAuth, sensitiveActionLimiter, (req, res) => {
     const user = req.authUser;
     const { type, planDays, bdtAmount, gateway, senderNumber, trxId } = req.body;
     if (type !== "recharge" && type !== "subscription") {
@@ -2466,7 +2860,7 @@ async function startServer() {
     saveDatabase();
     res.json({ user: sanitizeUser(user) });
   });
-  app.post("/api/redeem", requireAuth, (req, res) => {
+  app.post("/api/redeem", requireAuth, sensitiveActionLimiter, (req, res) => {
     const user = req.authUser;
     const { code } = req.body;
     if (typeof code !== "string") {
@@ -2508,6 +2902,12 @@ async function startServer() {
       coinsAwarded: redeem.coins_reward,
       user: sanitizeUser(user)
     });
+  });
+  app.get("/api/admin/backup", requireAdmin, (_req, res) => {
+    const snapshot = getDatabaseBackupSnapshot();
+    const dateTag = snapshot.exportedAt.slice(0, 10);
+    res.setHeader("Content-Disposition", `attachment; filename="admint-backup-${dateTag}.json"`);
+    res.json(snapshot);
   });
   app.get("/api/admin/overview", requireAdmin, (_req, res) => {
     const users = store.users.map((u) => ({
@@ -3009,7 +3409,7 @@ async function startServer() {
       activeRaffle: sanitizeRaffleRound(nextRound)
     });
   });
-  app.post("/api/admin/change-password", requireAdmin, (req, res) => {
+  app.post("/api/admin/change-password", requireAdmin, sensitiveActionLimiter, (req, res) => {
     const admin = req.authUser;
     const { currentPassword, newPassword, newEmail } = req.body;
     if (typeof currentPassword !== "string" || !verifyPassword(currentPassword, admin.password_hash)) {
@@ -3128,10 +3528,17 @@ async function startServer() {
     saveDatabase();
     res.json({ settings: store.settings });
   });
-  const rawDistPath = path2.resolve(process.cwd(), "dist");
-  const cpanelDistPath = path2.resolve(process.cwd(), "cpanel_dist");
-  const distPath = fs2.existsSync(rawDistPath) ? rawDistPath : cpanelDistPath;
-  const isProd = process.env.NODE_ENV === "production" || fs2.existsSync(distPath) && process.env.VITE_DEV !== "true" && process.argv[1]?.endsWith("server.ts") === false;
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ error: "API endpoint not found" });
+  });
+  const candidateDistPaths = [
+    path2.resolve(appRoot, "dist"),
+    path2.resolve(appRoot, "cpanel_dist"),
+    path2.resolve(process.cwd(), "dist"),
+    path2.resolve(process.cwd(), "cpanel_dist")
+  ];
+  const distPath = candidateDistPaths.find((p) => fs2.existsSync(path2.join(p, "index.html"))) || candidateDistPaths[0];
+  const isProd = process.env.NODE_ENV === "production" || fs2.existsSync(path2.join(distPath, "index.html")) && process.env.VITE_DEV !== "true" && process.argv[1]?.endsWith("server.ts") === false;
   if (!isProd && process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
@@ -3140,9 +3547,26 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith(`${path2.sep}index.html`) || filePath.endsWith(`${path2.sep}sw.js`) || filePath.endsWith(`${path2.sep}manifest.webmanifest`)) {
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+          }
+        }
+      })
+    );
+    app.use("/assets", (_req, res) => {
+      res.status(404).type("text/plain").send("Asset not found");
+    });
     app.get("*", (_req, res) => {
-      res.sendFile(path2.join(distPath, "index.html"));
+      const indexFile = path2.join(distPath, "index.html");
+      if (!fs2.existsSync(indexFile)) {
+        res.status(500).type("text/plain").send("Frontend build not found (dist/index.html missing). Run npm run build.");
+        return;
+      }
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.sendFile(indexFile);
     });
   }
   const onListen = () => {

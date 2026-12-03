@@ -185,7 +185,9 @@ function AppContent() {
   const loadInitialPublic = useCallback(async () => {
     try {
       const pubSettings = await api.getPublicSettings();
-      setSettings(pubSettings.settings);
+      if (pubSettings?.settings && typeof pubSettings.settings === 'object') {
+        setSettings({ ...DEFAULT_SETTINGS, ...pubSettings.settings });
+      }
     } catch {
       // keep defaults if offline
     }
@@ -199,8 +201,8 @@ function AppContent() {
     }
     try {
       const res = await api.getMyLinks();
-      setMyLinks(res.links);
-      setLinkAnalytics(res.analytics ?? null);
+      setMyLinks(Array.isArray(res?.links) ? res.links : []);
+      setLinkAnalytics(res?.analytics ?? null);
     } catch {
       setMyLinks([]);
       setLinkAnalytics(null);
@@ -213,8 +215,12 @@ function AppContent() {
       void api
         .getMe()
         .then((res) => {
-          setUser(res.user);
-          void loadUserLinks(res.user);
+          if (res?.user) {
+            setUser(res.user);
+            void loadUserLinks(res.user);
+          } else {
+            setAuthToken(null);
+          }
         })
         .catch(() => {
           setAuthToken(null);
@@ -227,8 +233,8 @@ function AppContent() {
     if (showSpinner) setLoadingNotif(true);
     try {
       const res = await api.getNotifications();
-      setNotifications(res.notifications);
-      setUnreadCount(res.unreadCount);
+      setNotifications(Array.isArray(res?.notifications) ? res.notifications : []);
+      setUnreadCount(typeof res?.unreadCount === 'number' ? res.unreadCount : 0);
     } catch {
       // ignore background poll errors
     } finally {

@@ -33,14 +33,14 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
     setError(null);
     try {
       const res = await api.getLeaderboard();
-      setTodayLabel(res.today);
-      setWeekLabel(res.week);
-      setMonthLabel(res.month);
-      setDaily(res.daily);
-      setWeekly(res.weekly);
-      setMonthly(res.monthly);
-      setWeeklyPrizes(res.weeklyPrizes);
-      setLastWinners(res.lastWinners);
+      setTodayLabel(typeof res?.today === 'string' ? res.today : '');
+      setWeekLabel(typeof res?.week === 'string' ? res.week : '');
+      setMonthLabel(typeof res?.month === 'string' ? res.month : '');
+      setDaily(Array.isArray(res?.daily) ? res.daily : []);
+      setWeekly(Array.isArray(res?.weekly) ? res.weekly : []);
+      setMonthly(Array.isArray(res?.monthly) ? res.monthly : []);
+      setWeeklyPrizes(res?.weeklyPrizes ?? null);
+      setLastWinners(res?.lastWinners ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'লিডারবোর্ড লোড করা যায়নি।');
     } finally {

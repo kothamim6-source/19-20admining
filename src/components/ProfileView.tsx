@@ -155,8 +155,14 @@ export function ProfileView({
     nextTargetAds: Number.parseInt(settings.vip_silver_ads, 10) || 50,
     nextTargetRefs: Number.parseInt(settings.vip_silver_refs, 10) || 3,
   };
+  const basePath =
+    typeof window !== 'undefined'
+      ? window.location.pathname.replace(/\/index\.html$/i, '').replace(/\/+$/, '')
+      : '';
   const referralLink =
-    typeof window !== 'undefined' ? `${window.location.origin}/?ref=${user.uid}` : `/?ref=${user.uid}`;
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${basePath}/?ref=${user.uid}`
+      : `/?ref=${user.uid}`;
 
   const handleCopyRefLink = async () => {
     const ok = await copyToClipboard(referralLink);

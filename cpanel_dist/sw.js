@@ -87,7 +87,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "52a2b822a53974ab9c4fa7160d522bc0"
   }, {
     "url": "index.html",
-    "revision": "108ada0e18c379763d09e4e3bf3ef9d3"
+    "revision": "4503ad3c424dba0521a6eb2b81ea7b9a"
   }, {
     "url": "icon.svg",
     "revision": "2b3f16584a8f5bd145f6197df8a0379e"
@@ -98,34 +98,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "assets/index-WHhFUCmG.js",
+    "url": "assets/index-DwKQkHIe.css",
     "revision": null
   }, {
-    "url": "assets/index-Bv_jxHgU.css",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_20261202-193218_c4bfa415.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_20261202-192718_7582f4ca.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_20261202-192321_598892ee.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_20261202-192051_a81dbf54.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_20261202-175805_a0992f46.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_20261202-171928_a55561c8.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_20261202-151743_337bb66b.png",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_20261202-151733_9e2e907d.png",
+    "url": "assets/index-BmMwuDF3.js",
     "revision": null
   }, {
     "url": "apple-touch-icon.png",
@@ -148,7 +124,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
-    denylist: [/^\/api\//]
+    denylist: [/^\/api\//, /^\/assets\//]
   }));
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-stylesheets",

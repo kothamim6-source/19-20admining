@@ -166,11 +166,32 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers,
   });
 
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
-  if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  const rawText = await res.text();
+
+  let parsed: ({ error?: string } & T) | null = null;
+  if (rawText) {
+    const trimmed = rawText.trim();
+    if (contentType.includes('application/json') || trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        parsed = JSON.parse(rawText) as { error?: string } & T;
+      } catch {
+        parsed = null;
+      }
+    }
   }
-  return data;
+
+  if (!res.ok) {
+    throw new Error(parsed?.error || `Request failed (${res.status})`);
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error(
+      'API সার্ভার থেকে সঠিক JSON ডেটা পাওয়া যায়নি। cPanel-এ Node.js ব্যাকএন্ড চালু আছে কি না নিশ্চিত করুন।'
+    );
+  }
+
+  return parsed;
 }
 
 export const api = {
@@ -316,6 +337,14 @@ export const api = {
       raffleHistory?: RaffleRoundInfo[];
       settings: AppSettings;
     }>('/api/admin/overview'),
+
+  downloadAdminBackup: () =>
+    request<{
+      exportedAt: string;
+      engine: string;
+      stats: Record<string, number>;
+      data: Record<string, unknown>;
+    }>('/api/admin/backup'),
 
   redeemCode: (code: string) =>
     request<{ code: string; coinsAwarded: number; user: UserProfile }>('/api/redeem', {

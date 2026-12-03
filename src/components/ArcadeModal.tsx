@@ -142,6 +142,7 @@ export function ArcadeModal({
   tapCountRef.current = tapCount;
   const tapSessionRef = useRef<string | null>(null);
   tapSessionRef.current = tapSessionId;
+  const tapBurstTimerRef = useRef<number | null>(null);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -174,7 +175,13 @@ export function ArcadeModal({
   useEffect(() => {
     if (!isOpen) return;
     const id = window.setInterval(() => setNowMs(Date.now()), 500);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      if (tapBurstTimerRef.current) {
+        window.clearTimeout(tapBurstTimerRef.current);
+        tapBurstTimerRef.current = null;
+      }
+    };
   }, [isOpen]);
 
   const submitTapResult = useCallback(
@@ -338,7 +345,13 @@ export function ArcadeModal({
       return next;
     });
     setTapBurstScale(true);
-    window.setTimeout(() => setTapBurstScale(false), 75);
+    if (tapBurstTimerRef.current) {
+      window.clearTimeout(tapBurstTimerRef.current);
+    }
+    tapBurstTimerRef.current = window.setTimeout(() => {
+      tapBurstTimerRef.current = null;
+      setTapBurstScale(false);
+    }, 75);
   };
 
   const raffle = overview?.raffle;
@@ -349,7 +362,7 @@ export function ArcadeModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
-      onClick={() => tapPhase !== 'playing' && onClose()}
+      onClick={() => tapPhase !== 'playing' && tapPhase !== 'claiming' && onClose()}
     >
       <div
         className="game-panel relative w-full max-w-lg overflow-hidden p-4 sm:p-5 text-[#F8FAFC] my-auto"
@@ -385,7 +398,7 @@ export function ArcadeModal({
         <div className="grid grid-cols-3 gap-2 p-1.5 game-subpanel mb-4">
           <button
             type="button"
-            disabled={tapPhase === 'playing'}
+            disabled={tapPhase === 'playing' || tapPhase === 'claiming'}
             onClick={() => {
               setErrorMsg(null);
               setActiveTab('raffle');
@@ -399,7 +412,7 @@ export function ArcadeModal({
           </button>
           <button
             type="button"
-            disabled={tapPhase === 'playing'}
+            disabled={tapPhase === 'playing' || tapPhase === 'claiming'}
             onClick={() => {
               setErrorMsg(null);
               setActiveTab('quiz');
@@ -413,6 +426,7 @@ export function ArcadeModal({
           </button>
           <button
             type="button"
+            disabled={tapPhase === 'playing' || tapPhase === 'claiming'}
             onClick={() => {
               setErrorMsg(null);
               setActiveTab('tap');
@@ -434,6 +448,19 @@ export function ArcadeModal({
 
         {loading && !overview ? (
           <div className="h-56 rounded-xl bg-[#111A2E] animate-pulse" />
+        ) : !overview ? (
+          <div className="game-subpanel p-6 text-center space-y-3">
+            <p className="text-xs text-[#CBD5E1]">
+              গেম ডেটা লোড করা যায়নি। ইন্টারনেট বা সার্ভার সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadOverview()}
+              className="game-btn game-btn-blue h-10 px-4 text-xs font-bold"
+            >
+              আবার চেষ্টা করুন
+            </button>
+          </div>
         ) : (
           <>
             {/* TAB 1: Coin Raffle Jackpot */}

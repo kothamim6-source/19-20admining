@@ -8,6 +8,7 @@ import {
   Coins,
   Copy,
   Crown,
+  Download,
   ExternalLink,
   Globe,
   Hammer,
@@ -32,7 +33,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
-import { api } from '../api';
+import { api, copyToClipboard } from '../api';
 import { useLanguage } from '../i18n';
 import type {
   AdminSpecialTaskItem,
@@ -119,6 +120,7 @@ export function AdminPanel({
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [sendingBroadcast, setSendingBroadcast] = useState(false);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -385,12 +387,10 @@ export function AdminPanel({
   };
 
   const handleCopyRedeemCode = async (item: RedeemCodeItem) => {
-    try {
-      await navigator.clipboard.writeText(item.code);
+    const ok = await copyToClipboard(item.code);
+    if (ok) {
       setCopiedRedeemId(item.id);
       window.setTimeout(() => setCopiedRedeemId(null), 1500);
-    } catch {
-      // ignore
     }
   };
 
@@ -612,6 +612,112 @@ export function AdminPanel({
     }
   };
 
+  const escapeCsvCell = (val: string | number | null | undefined): string => {
+    const raw = String(val ?? '');
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+
+  const triggerDownload = (content: string, filename: string, mimeType: string) => {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportWithdrawalsCsv = () => {
+    const headers = ['ID', 'UID', 'Name', 'Gateway', 'Account', 'Coins', 'BDT', 'Status', 'Created'];
+    const rows = withdrawals.map((w) =>
+      [
+        w.id,
+        w.user_uid,
+        w.user_name,
+        w.gateway,
+        w.account_number,
+        w.coins_amount,
+        w.bdt_amount,
+        w.status,
+        new Date(w.created_at).toISOString(),
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+    triggerDownload(
+      '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\n'),
+      `withdrawals-${new Date().toISOString().slice(0, 10)}.csv`,
+      'text/csv;charset=utf-8;'
+    );
+  };
+
+  const handleExportPaymentsCsv = () => {
+    const headers = [
+      'ID',
+      'UID',
+      'Name',
+      'Type',
+      'PlanDays',
+      'Coins',
+      'BDT',
+      'Gateway',
+      'Sender',
+      'TrxID',
+      'Status',
+      'Created',
+    ];
+    const rows = payments.map((p) =>
+      [
+        p.id,
+        p.user_uid,
+        p.user_name,
+        p.type,
+        p.plan_days,
+        p.coins_amount,
+        p.bdt_amount,
+        p.gateway,
+        p.sender_number,
+        p.trx_id,
+        p.status,
+        new Date(p.created_at).toISOString(),
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+    triggerDownload(
+      '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\n'),
+      `payments-${new Date().toISOString().slice(0, 10)}.csv`,
+      'text/csv;charset=utf-8;'
+    );
+  };
+
+  const handleDownloadBackup = async () => {
+    setNotice(null);
+    setDownloadingBackup(true);
+    try {
+      const snapshot = await api.downloadAdminBackup();
+      triggerDownload(
+        JSON.stringify(snapshot, null, 2),
+        `admint-sqlite-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        'application/json;charset=utf-8;'
+      );
+      setNotice({
+        type: 'success',
+        text: 'SQLite ডেটাবেস ব্যাকআপ ফাইল সফলভাবে ডাউনলোড হয়েছে।',
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'ব্যাকআপ ডাউনলোড করা যায়নি।',
+      });
+    } finally {
+      setDownloadingBackup(false);
+    }
+  };
+
   return (
     <div className="space-y-5 pb-24 lg:pb-8">
       {/* Top KPI Row */}
@@ -696,10 +802,20 @@ export function AdminPanel({
           {/* 1. Withdrawals */}
           {subTab === 'withdrawals' && (
             <div className="game-panel overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E]">
+              <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E] flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-white">
                   বিকাশ ও নগদ উইথড্র রিকুয়েস্ট
                 </h2>
+                {withdrawals.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportWithdrawalsCsv}
+                    className="game-btn game-btn-slate h-9 px-3 text-xs"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV এক্সপোর্ট
+                  </button>
+                )}
               </div>
               {withdrawals.length === 0 ? (
                 <p className="p-6 text-xs text-[#CBD5E1]">কোনো উইথড্র রিকুয়েস্ট নেই।</p>
@@ -784,10 +900,20 @@ export function AdminPanel({
           {/* 2. Payments (Recharges & Subscriptions) */}
           {subTab === 'payments' && (
             <div className="game-panel overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E]">
+              <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E] flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-white">
                   কয়েন রিচার্জ ও সাবস্ক্রিপশন রিকুয়েস্ট
                 </h2>
+                {payments.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportPaymentsCsv}
+                    className="game-btn game-btn-slate h-9 px-3 text-xs"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV এক্সপোর্ট
+                  </button>
+                )}
               </div>
               {payments.length === 0 ? (
                 <p className="p-6 text-xs text-[#CBD5E1]">কোনো পেমেন্ট রিকুয়েস্ট নেই।</p>
@@ -3237,21 +3363,32 @@ export function AdminPanel({
                   </button>
                 </form>
 
-                {/* cPanel Guide Card */}
+                {/* cPanel Guide & Backup Card */}
                 <div className="game-panel p-5 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Server className="w-4 h-4 text-[#4ADE80]" />
-                    <h2 className="text-sm font-bold text-white">
-                      cPanel হোস্টিং গাইড (১০০% সেলফ-হোস্টেড)
-                    </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Server className="w-4 h-4 text-[#4ADE80]" />
+                      <h2 className="text-sm font-bold text-white">
+                        cPanel হোস্টিং গাইড ও SQLite ব্যাকআপ
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={downloadingBackup}
+                      onClick={() => void handleDownloadBackup()}
+                      className="game-btn game-btn-green h-9 px-3 text-xs"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      {downloadingBackup ? 'তৈরি হচ্ছে...' : 'ব্যাকআপ ডাউনলোড'}
+                    </button>
                   </div>
                   <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    এই প্রজেক্টের কোনো এক্সটার্নাল ডাটাবেস বা Firebase প্রয়োজন নেই। সব ইউজার, এড,
-                    বিকাশ/নগদ রিকুয়েস্ট ও সেটিংস সরাসরি আপনার cPanel ফোল্ডারের{' '}
+                    cPanel-এ আলাদা কোনো MySQL বা এক্সটার্নাল ডাটাবেস খুলতে হবে না। সব ইউজার, এড,
+                    বিকাশ/নগদ রিকুয়েস্ট ও সেটিংস সরাসরি আপনার অ্যাপ ফোল্ডারের{' '}
                     <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
-                      data/admint-db.json
+                      data/admint.db
                     </code>{' '}
-                    ফাইলে সংরক্ষিত থাকে।
+                    SQLite ডাটাবেস ফাইলে (WAL মোডে) নিরাপদভাবে সংরক্ষিত থাকে।
                   </p>
                   <ol className="text-xs text-[#E2E8F0] space-y-2 list-decimal pl-4">
                     <li>
@@ -3259,7 +3396,11 @@ export function AdminPanel({
                       <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
                         admint
                       </code>
-                      ) আপলোড করুন।
+                      ) আপলোড করুন। আপডেটের সময় আগের{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
+                        data/
+                      </code>{' '}
+                      ফোল্ডারটি রেখে দেবেন।
                     </li>
                     <li>
                       cPanel → <strong className="text-white">Setup Node.js App</strong> এ গিয়ে Node.js 20 বা 22 নির্বাচন করুন।
@@ -3283,8 +3424,8 @@ export function AdminPanel({
                       ও{' '}
                       <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
                         SESSION_SECRET
-                      </code>
-                      ।
+                      </code>{' '}
+                      (কমপক্ষে ১৬ অক্ষরের গোপন কী, যাতে সার্ভার রিস্টার্টে লগইন না যায়)।
                     </li>
                     <li>
                       টার্মিনালে{' '}

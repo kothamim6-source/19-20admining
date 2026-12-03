@@ -85,8 +85,8 @@ export function WalletView({
   const loadWallet = useCallback(async () => {
     try {
       const res = await api.getWallet();
-      setWithdrawals(res.withdrawals);
-      setPayments(res.payments);
+      setWithdrawals(Array.isArray(res?.withdrawals) ? res.withdrawals : []);
+      setPayments(Array.isArray(res?.payments) ? res.payments : []);
     } catch {
       // handled cleanly
     } finally {

@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import {
+  appRoot,
+  getDatabaseBackupSnapshot,
   saveDatabase,
   store,
   type AppSettings,
@@ -22,6 +24,60 @@ const SESSION_SECRET =
   process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
     ? process.env.SESSION_SECRET.trim()
     : crypto.randomBytes(32).toString('hex');
+
+interface RateLimitBucket {
+  count: number;
+  resetAt: number;
+}
+
+function createRateLimiter(options: { windowMs: number; max: number; message: string }) {
+  const buckets = new Map<string, RateLimitBucket>();
+  let lastPrune = Date.now();
+  return (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    if (now - lastPrune > options.windowMs) {
+      for (const [key, val] of buckets.entries()) {
+        if (val.resetAt <= now) {
+          buckets.delete(key);
+        }
+      }
+      lastPrune = now;
+    }
+    const clientKey = req.ip || req.socket.remoteAddress || 'unknown';
+    const existing = buckets.get(clientKey);
+    if (!existing || existing.resetAt <= now) {
+      buckets.set(clientKey, { count: 1, resetAt: now + options.windowMs });
+      next();
+      return;
+    }
+    if (existing.count >= options.max) {
+      const retrySec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retrySec));
+      res.status(429).json({ error: options.message });
+      return;
+    }
+    existing.count += 1;
+    next();
+  };
+}
+
+const authLoginLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  message: 'অনেকবার লগইন চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+});
+
+const authRegisterLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'অনেকবার রেজিস্ট্রেশন চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+});
+
+const sensitiveActionLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 25,
+  message: 'অল্প সময়ে অনেক রিকুয়েস্ট পাঠানো হয়েছে। দয়া করে একটু অপেক্ষা করুন।',
+});
 
 const VALID_DURATIONS = [10, 15, 20, 30, 45, 60];
 const BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
@@ -906,6 +962,20 @@ function ensureDefaultAdminSeeded(): void {
     monthly_ads_month: '',
     monthly_ads_count: 0,
     monthly_coins_earned: 0,
+    weekly_ads_week: '',
+    weekly_ads_count: 0,
+    weekly_coins_earned: 0,
+    spin_tickets: 0,
+    spin_ads_progress: 0,
+    total_spins_used: 0,
+    claimed_badges: [],
+    xp: 0,
+    avatar_id: 'gold_crown',
+    last_mystery_box_at: 0,
+    quiz_date: '',
+    quiz_count: 0,
+    quiz_answered_ids: [],
+    last_tap_game_at: 0,
     created_at: Date.now(),
   });
   saveDatabase();
@@ -915,17 +985,32 @@ async function startServer() {
   ensureDefaultAdminSeeded();
   const app = express();
   app.set('trust proxy', true);
+
+  const basePrefixRaw = (process.env.PASSENGER_BASE_URI || process.env.BASE_PATH || '').trim();
+  const basePrefix =
+    basePrefixRaw && basePrefixRaw !== '/'
+      ? '/' + basePrefixRaw.replace(/^\/+|\/+$/g, '')
+      : '';
+  if (basePrefix) {
+    app.use((req, _res, next) => {
+      if (req.url === basePrefix || req.url.startsWith(`${basePrefix}/`)) {
+        req.url = req.url.slice(basePrefix.length) || '/';
+      }
+      next();
+    });
+  }
+
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, timestamp: Date.now() });
+    res.json({ ok: true, db: 'sqlite', timestamp: Date.now() });
   });
 
   app.get('/api/public/settings', (_req, res) => {
     res.json({ settings: store.settings });
   });
 
-  app.post('/api/auth/register', (req, res) => {
+  app.post('/api/auth/register', authRegisterLimiter, (req, res) => {
     const { name, email, password, referralCode, deviceId: bodyDeviceId } = req.body as {
       name?: unknown;
       email?: unknown;
@@ -1090,7 +1175,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', authLoginLimiter, (req, res) => {
     const { email, password, deviceId: bodyDeviceId } = req.body as {
       email?: unknown;
       password?: unknown;
@@ -1155,7 +1240,7 @@ async function startServer() {
     res.json({ user: sanitizeUser(user) });
   });
 
-  app.post('/api/auth/change-password', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/auth/change-password', requireAuth, sensitiveActionLimiter, (req: AuthenticatedRequest, res) => {
     const user = req.authUser!;
     const { currentPassword, newPassword } = req.body as {
       currentPassword?: unknown;
@@ -2436,7 +2521,7 @@ async function startServer() {
     res.json({ withdrawals, payments });
   });
 
-  app.post('/api/wallet/withdraw', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/wallet/withdraw', requireAuth, sensitiveActionLimiter, (req: AuthenticatedRequest, res) => {
     const user = req.authUser!;
     const { gateway, accountNumber, coinsAmount } = req.body as {
       gateway?: unknown;
@@ -2504,7 +2589,7 @@ async function startServer() {
     res.status(201).json({ withdrawal, user: sanitizeUser(user) });
   });
 
-  app.post('/api/wallet/payment', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/wallet/payment', requireAuth, sensitiveActionLimiter, (req: AuthenticatedRequest, res) => {
     const user = req.authUser!;
     const { type, planDays, bdtAmount, gateway, senderNumber, trxId } = req.body as {
       type?: unknown;
@@ -2634,7 +2719,7 @@ async function startServer() {
   });
 
   // User Redeem Code Claim
-  app.post('/api/redeem', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/redeem', requireAuth, sensitiveActionLimiter, (req: AuthenticatedRequest, res) => {
     const user = req.authUser!;
     const { code } = req.body as { code?: unknown };
 
@@ -2687,6 +2772,13 @@ async function startServer() {
   });
 
   // Admin Panel APIs
+  app.get('/api/admin/backup', requireAdmin, (_req, res) => {
+    const snapshot = getDatabaseBackupSnapshot();
+    const dateTag = snapshot.exportedAt.slice(0, 10);
+    res.setHeader('Content-Disposition', `attachment; filename="admint-backup-${dateTag}.json"`);
+    res.json(snapshot);
+  });
+
   app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     const users = store.users
       .map((u) => ({
@@ -3319,7 +3411,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/admin/change-password', requireAdmin, (req: AuthenticatedRequest, res) => {
+  app.post('/api/admin/change-password', requireAdmin, sensitiveActionLimiter, (req: AuthenticatedRequest, res) => {
     const admin = req.authUser!;
     const { currentPassword, newPassword, newEmail } = req.body as {
       currentPassword?: unknown;
@@ -3455,11 +3547,26 @@ async function startServer() {
     res.json({ settings: store.settings });
   });
 
+  // Always return JSON 404 for unknown /api routes instead of falling through to SPA HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found' });
+  });
+
   // Serve Vite middleware in development, or static dist/ (or cpanel_dist/) in production (including cPanel)
-  const rawDistPath = path.resolve(process.cwd(), 'dist');
-  const cpanelDistPath = path.resolve(process.cwd(), 'cpanel_dist');
-  const distPath = fs.existsSync(rawDistPath) ? rawDistPath : cpanelDistPath;
-  const isProd = process.env.NODE_ENV === 'production' || (fs.existsSync(distPath) && process.env.VITE_DEV !== 'true' && process.argv[1]?.endsWith('server.ts') === false);
+  const candidateDistPaths = [
+    path.resolve(appRoot, 'dist'),
+    path.resolve(appRoot, 'cpanel_dist'),
+    path.resolve(process.cwd(), 'dist'),
+    path.resolve(process.cwd(), 'cpanel_dist'),
+  ];
+  const distPath =
+    candidateDistPaths.find((p) => fs.existsSync(path.join(p, 'index.html'))) ||
+    candidateDistPaths[0];
+  const isProd =
+    process.env.NODE_ENV === 'production' ||
+    (fs.existsSync(path.join(distPath, 'index.html')) &&
+      process.env.VITE_DEV !== 'true' &&
+      process.argv[1]?.endsWith('server.ts') === false);
 
   if (!isProd && process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -3469,9 +3576,33 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          if (
+            filePath.endsWith(`${path.sep}index.html`) ||
+            filePath.endsWith(`${path.sep}sw.js`) ||
+            filePath.endsWith(`${path.sep}manifest.webmanifest`)
+          ) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          }
+        },
+      })
+    );
+    app.use('/assets', (_req, res) => {
+      res.status(404).type('text/plain').send('Asset not found');
+    });
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      const indexFile = path.join(distPath, 'index.html');
+      if (!fs.existsSync(indexFile)) {
+        res
+          .status(500)
+          .type('text/plain')
+          .send('Frontend build not found (dist/index.html missing). Run npm run build.');
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.sendFile(indexFile);
     });
   }
 

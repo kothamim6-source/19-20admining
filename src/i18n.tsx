@@ -766,8 +766,12 @@ const STORAGE_KEY = 'admint_lang';
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() => {
     if (typeof window === 'undefined') return 'bn';
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === 'bn' || saved === 'en' || saved === 'hi') return saved;
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved === 'bn' || saved === 'en' || saved === 'hi') return saved;
+    } catch {
+      // ignore storage errors in restricted contexts
+    }
     return 'bn';
   });
 
@@ -776,7 +780,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       document.documentElement.lang = lang;
     }
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(STORAGE_KEY, lang);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, lang);
+      } catch {
+        // ignore storage errors in restricted contexts
+      }
     }
   }, [lang]);
 
