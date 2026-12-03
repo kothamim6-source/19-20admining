@@ -178,7 +178,7 @@ export default function App() {
 }
 
 function AppContent() {
-  const { lang, setLang, t } = useLanguage();
+  const { lang, setLang, t, L } = useLanguage();
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [walletInitialSection, setWalletInitialSection] = useState<
     'withdraw' | 'recharge' | 'subscribe'
@@ -224,12 +224,32 @@ function AppContent() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const REF_STORAGE_KEY = 'admint_pending_ref';
     const params = new URLSearchParams(window.location.search);
-    const ref = params.get('ref')?.trim().toUpperCase();
-    if (ref) {
-      setInitialReferralCode(ref);
+    const urlRef = params.get('ref')?.trim().toUpperCase() || '';
+    const validUrlRef = /^[A-Z0-9]{2,16}$/.test(urlRef) ? urlRef : '';
+
+    if (validUrlRef) {
+      try {
+        window.localStorage.setItem(REF_STORAGE_KEY, validUrlRef);
+      } catch {
+        // ignore storage errors
+      }
       if (!getAuthToken()) {
+        setInitialReferralCode(validUrlRef);
         setAuthModalOpen(true);
+      }
+      return;
+    }
+
+    if (!getAuthToken()) {
+      try {
+        const storedRef = (window.localStorage.getItem(REF_STORAGE_KEY) || '').trim().toUpperCase();
+        if (/^[A-Z0-9]{2,16}$/.test(storedRef)) {
+          setInitialReferralCode(storedRef);
+        }
+      } catch {
+        // ignore storage errors
       }
     }
   }, []);
@@ -313,11 +333,27 @@ function AppContent() {
     return () => window.clearInterval(intervalId);
   }, [user?.id, loadNotifications]);
 
+  const notificationsRef = useRef<UserNotification[]>([]);
+  notificationsRef.current = notifications;
+
+  const dismissViewedNotifications = useCallback((ids?: number[]) => {
+    const targetIds =
+      ids && ids.length > 0
+        ? ids
+        : notificationsRef.current.map((n) => n.id);
+    if (targetIds.length === 0) return;
+    setNotifications((prev) => prev.filter((n) => !targetIds.includes(n.id)));
+    setUnreadCount(0);
+    setUser((prev) => (prev ? { ...prev, unread_notifications: 0 } : prev));
+    void api.clearNotifications({ ids: targetIds }).catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (!notifOpen && !langMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
       if (notifOpen && notifPanelRef.current && !notifPanelRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
+        dismissViewedNotifications();
       }
       if (langMenuOpen && langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
         setLangMenuOpen(false);
@@ -325,20 +361,28 @@ function AppContent() {
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [notifOpen, langMenuOpen]);
+  }, [notifOpen, langMenuOpen, dismissViewedNotifications]);
 
   const handleToggleNotif = () => {
-    const next = !notifOpen;
-    setNotifOpen(next);
-    if (next) {
-      void loadNotifications(true);
+    if (notifOpen) {
+      setNotifOpen(false);
+      dismissViewedNotifications();
+      return;
     }
+    setNotifOpen(true);
+    setUnreadCount(0);
+    setUser((prev) => (prev ? { ...prev, unread_notifications: 0 } : prev));
+    void api.markNotificationsRead().catch(() => {});
+    void loadNotifications(true).then(() => {
+      setUnreadCount(0);
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    });
   };
 
   const handleMarkAllRead = async () => {
     try {
-      await api.markNotificationsRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      await api.clearNotifications();
+      setNotifications([]);
       setUnreadCount(0);
       setUser((prev) => (prev ? { ...prev, unread_notifications: 0 } : prev));
     } catch {
@@ -346,11 +390,28 @@ function AppContent() {
     }
   };
 
+  const handleDismissSingleNotif = (id: number) => {
+    dismissViewedNotifications([id]);
+  };
+
   const handleAuthSuccess = (
     loggedInUser: UserProfile,
     notice?: { type: 'success' | 'warning'; text: string }
   ) => {
     setUser(loggedInUser);
+    setInitialReferralCode('');
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem('admint_pending_ref');
+      } catch {
+        // ignore storage errors
+      }
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('ref')) {
+        url.searchParams.delete('ref');
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+    }
     void loadUserLinks(loggedInUser);
     void loadInitialPublic();
     void loadNotifications(false);
@@ -425,6 +486,10 @@ function AppContent() {
   };
 
   if (isMaintenanceBlocking) {
+    const maintMsg = settings.maintenance_message?.trim();
+    const isDefaultMaint =
+      !maintMsg || maintMsg === 'সিস্টেম আপডেটের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
+
     return (
       <div className="min-h-screen bg-[#0E1628] text-[#F8FAFC] flex items-center justify-center p-4">
         <div className="game-panel max-w-md w-full p-6 text-center space-y-4">
@@ -432,11 +497,16 @@ function AppContent() {
             <Wrench className="w-8 h-8" />
           </div>
           <h1 className="font-display text-xl font-extrabold text-white">
-            সাইট মেইনটেন্যান্স চলছে
+            {L('সাইট মেইনটেন্যান্স চলছে', 'Site Under Maintenance', 'साइट मेंटेनेंस चल रहा है')}
           </h1>
           <p className="text-sm text-[#CBD5E1] leading-relaxed">
-            {settings.maintenance_message?.trim() ||
-              'সিস্টেম আপডেটের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।'}
+            {isDefaultMaint
+              ? L(
+                  'সিস্টেম আপডেটের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+                  'System update in progress. Please try again shortly.',
+                  'सिस्टम अपडेट चल रहा है। कृपया कुछ देर बाद फिर प्रयास करें।'
+                )
+              : maintMsg}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
             <button
@@ -445,7 +515,7 @@ function AppContent() {
               className="game-btn game-btn-green h-11 text-xs sm:text-sm"
             >
               <RefreshCw className="w-4 h-4" />
-              আবার চেষ্টা করুন
+              {L('আবার চেষ্টা করুন', 'Try Again', 'पुनः प्रयास करें')}
             </button>
             {user ? (
               <button
@@ -454,7 +524,7 @@ function AppContent() {
                 className="game-btn game-btn-slate h-11 text-xs sm:text-sm"
               >
                 <LogOut className="w-4 h-4" />
-                লগআউট
+                {t('btn_logout')}
               </button>
             ) : (
               <button
@@ -463,7 +533,7 @@ function AppContent() {
                 className="game-btn game-btn-gold h-11 text-xs sm:text-sm"
               >
                 <ShieldCheck className="w-4 h-4" />
-                অ্যাডমিন লগইন
+                {L('অ্যাডমিন লগইন', 'Admin Login', 'एडमिन लॉगिन')}
               </button>
             )}
           </div>
@@ -660,7 +730,7 @@ function AppContent() {
                   <button
                     type="button"
                     onClick={handleToggleNotif}
-                    aria-label="নোটিফিকেশন"
+                    aria-label={L('নোটিফিকেশন', 'Notifications', 'नोटिफिकेशन')}
                     className="game-btn game-btn-slate relative h-9 w-9 p-0 shrink-0"
                   >
                     <Bell className="w-4 h-4 text-[#FBBF24]" />
@@ -677,47 +747,57 @@ function AppContent() {
                         <div className="flex items-center gap-2">
                           <Bell className="w-4 h-4 text-[#FBBF24]" />
                           <span className="text-xs font-extrabold text-white">
-                            নোটিফিকেশন ({unreadCount} নতুন)
+                            {L(
+                              `নোটিফিকেশন (${notifications.length})`,
+                              `Notifications (${notifications.length})`,
+                              `नोटिफिकेशन (${notifications.length})`
+                            )}
                           </span>
                         </div>
-                        {notifications.some((n) => !n.read) && (
+                        {notifications.length > 0 && (
                           <button
                             type="button"
                             onClick={() => void handleMarkAllRead()}
                             className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4ADE80] hover:underline cursor-pointer"
                           >
                             <CheckCheck className="w-3.5 h-3.5" />
-                            সব পড়া হয়েছে
+                            {L('সব মুছুন', 'Clear all', 'सब हटाएं')}
                           </button>
                         )}
                       </div>
 
                       <div className="max-h-80 overflow-y-auto divide-y divide-[#253659]">
                         {loadingNotif && notifications.length === 0 ? (
-                          <p className="p-4 text-center text-xs text-[#94A3B8]">লোড হচ্ছে...</p>
+                          <p className="p-4 text-center text-xs text-[#94A3B8]">
+                            {L('লোড হচ্ছে...', 'Loading...', 'लोड हो रहा है...')}
+                          </p>
                         ) : notifications.length === 0 ? (
                           <p className="p-6 text-center text-xs text-[#94A3B8]">
-                            এখনো কোনো নোটিফিকেশন নেই।
+                            {L(
+                              'এখনো কোনো নোটিফিকেশন নেই।',
+                              'No new notifications.',
+                              'कोई नया नोटिफिकेशन नहीं है।'
+                            )}
                           </p>
                         ) : (
                           notifications.map((item) => (
-                            <div
+                            <button
                               key={item.id}
-                              className={`px-4 py-3 text-xs transition-colors ${
-                                item.read ? 'bg-[#162138]' : 'bg-[#1D2D4E]'
-                              }`}
+                              type="button"
+                              onClick={() => handleDismissSingleNotif(item.id)}
+                              className="w-full text-left px-4 py-3 text-xs transition-colors bg-[#1D2D4E] hover:bg-[#243760] cursor-pointer group"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <p className="font-extrabold text-white">{item.title}</p>
-                                {!item.read && (
-                                  <span className="w-2 h-2 rounded-full bg-[#38BDF8] shrink-0" />
-                                )}
+                                <span className="text-[10px] font-bold text-[#94A3B8] group-hover:text-white shrink-0">
+                                  ✕
+                                </span>
                               </div>
                               <p className="text-[#CBD5E1] mt-1 leading-relaxed">{item.message}</p>
                               <p className="text-[10px] text-[#94A3B8] mt-1 font-mono-num">
                                 {new Date(item.created_at).toLocaleString()}
                               </p>
-                            </div>
+                            </button>
                           ))
                         )}
                       </div>
@@ -766,14 +846,18 @@ function AppContent() {
           <div className="mb-4 rounded-xl bg-[#422506] border-2 border-[#F59E0B] px-4 py-2.5 text-xs font-bold text-[#FEF3C7] flex items-center justify-between gap-3">
             <span className="flex items-center gap-2">
               <Wrench className="w-4 h-4 text-[#FBBF24] shrink-0" />
-              মেইনটেন্যান্স মোড চালু আছে — সাধারণ ইউজাররা এখন সাইট ব্যবহার করতে পারছেন না।
+              {L(
+                'মেইনটেন্যান্স মোড চালু আছে — সাধারণ ইউজাররা এখন সাইট ব্যবহার করতে পারছেন না।',
+                'Maintenance mode is ON — regular users cannot access the site.',
+                'मेंटेनेंस मोड चालू है — सामान्य यूज़र अभी साइट नहीं देख सकते।'
+              )}
             </span>
             <button
               type="button"
               onClick={() => setActiveTab('admin')}
               className="game-btn game-btn-gold h-8 px-3 text-xs shrink-0"
             >
-              সেটিংসে যান
+              {L('সেটিংসে যান', 'Go to Settings', 'सेटिंग्स में जाएं')}
             </button>
           </div>
         )}
@@ -920,13 +1004,13 @@ function AppContent() {
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <h2 className="font-display text-lg font-extrabold text-white">
-                  {settings.popup_title?.trim() || 'বিশেষ ঘোষণা'}
+                  {settings.popup_title?.trim() || L('বিশেষ ঘোষণা', 'Special Announcement', 'विशेष घोषणा')}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setPromoModalOpen(false)}
-                aria-label="বন্ধ করুন"
+                aria-label={t('btn_close')}
                 className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#334155] bg-[#1E293B] text-[#CBD5E1] hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -940,7 +1024,7 @@ function AppContent() {
               onClick={() => setPromoModalOpen(false)}
               className="game-btn game-btn-gold w-full h-11 text-sm font-extrabold"
             >
-              {settings.popup_cta_text?.trim() || 'ঠিক আছে'}
+              {settings.popup_cta_text?.trim() || L('ঠিক আছে', 'Got it', 'ठीक है')}
             </button>
           </div>
         </div>

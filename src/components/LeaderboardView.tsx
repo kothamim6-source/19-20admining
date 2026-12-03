@@ -15,7 +15,7 @@ interface LeaderboardViewProps {
 }
 
 export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
-  const { t } = useLanguage();
+  const { t, L } = useLanguage();
   const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [todayLabel, setTodayLabel] = useState('');
   const [weekLabel, setWeekLabel] = useState('');
@@ -42,11 +42,15 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
       setWeeklyPrizes(res?.weeklyPrizes ?? null);
       setLastWinners(res?.lastWinners ?? null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'লিডারবোর্ড লোড করা যায়নি।');
+      setError(
+        err instanceof Error
+          ? err.message
+          : L('লিডারবোর্ড লোড করা যায়নি।', 'Failed to load leaderboard.', 'लीडरबोर्ड लोड नहीं हो सका।')
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [L]);
 
   useEffect(() => {
     void loadLeaderboard();
@@ -85,31 +89,42 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
             <div className="flex items-center gap-2">
               <Crown className="w-4 h-4 text-[#FBBF24]" />
               <h2 className="text-sm sm:text-base font-extrabold text-white">
-                সাপ্তাহিক সেরা পুরস্কার পুল ({weekLabel || 'চলতি সপ্তাহ'})
+                {L('সাপ্তাহিক সেরা পুরস্কার পুল', 'Weekly Prize Pool', 'साप्ताहिक पुरस्कार पूल')} (
+                {weekLabel || L('চলতি সপ্তাহ', 'Current Week', 'इस सप्ताह')})
               </h2>
             </div>
             <span className="text-xs font-semibold text-[#94A3B8]">
-              প্রতি সপ্তাহ শেষে শীর্ষ ৩ জন অটোমেটিক কয়েন পুরস্কার পান
+              {L(
+                'প্রতি সপ্তাহ শেষে শীর্ষ ৩ জন অটোমেটিক কয়েন পুরস্কার পান',
+                'Top 3 earners receive automatic coin prizes every week',
+                'हर सप्ताह के अंत में शीर्ष 3 को स्वचालित कॉइन पुरस्कार मिलते हैं'
+              )}
             </span>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5 text-center">
             <div className="game-subpanel p-3 border border-[#F59E0B]/50 bg-[#2A200B]">
-              <p className="text-xs font-extrabold text-[#FBBF24]">১ম স্থান</p>
+              <p className="text-xs font-extrabold text-[#FBBF24]">
+                {L('১ম স্থান', '1st Place', 'पहला स्थान')}
+              </p>
               <p className="mt-1 text-lg sm:text-xl font-extrabold text-white font-mono-num">
                 +{weeklyPrizes.prize1}
               </p>
               <p className="text-[11px] text-[#FEF3C7]">{t('coins_unit')}</p>
             </div>
             <div className="game-subpanel p-3 border border-[#94A3B8]/50 bg-[#1B263B]">
-              <p className="text-xs font-extrabold text-[#E2E8F0]">২য় স্থান</p>
+              <p className="text-xs font-extrabold text-[#E2E8F0]">
+                {L('২য় স্থান', '2nd Place', 'दूसरा स्थान')}
+              </p>
               <p className="mt-1 text-lg sm:text-xl font-extrabold text-white font-mono-num">
                 +{weeklyPrizes.prize2}
               </p>
               <p className="text-[11px] text-[#CBD5E1]">{t('coins_unit')}</p>
             </div>
             <div className="game-subpanel p-3 border border-[#D97706]/50 bg-[#26180E]">
-              <p className="text-xs font-extrabold text-[#F59E0B]">৩য় স্থান</p>
+              <p className="text-xs font-extrabold text-[#F59E0B]">
+                {L('৩য় স্থান', '3rd Place', 'तीसरा स्थान')}
+              </p>
               <p className="mt-1 text-lg sm:text-xl font-extrabold text-white font-mono-num">
                 +{weeklyPrizes.prize3}
               </p>
@@ -120,7 +135,7 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
           {lastWinners && lastWinners.winners.length > 0 && (
             <div className="pt-2 border-t border-[#2B3E66] flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#CBD5E1]">
               <span className="font-bold text-[#4ADE80]">
-                সর্বশেষ বিজয়ী ({lastWinners.week}):
+                {L('সর্বশেষ বিজয়ী', 'Latest Winners', 'पिछले विजेता')} ({lastWinners.week}):
               </span>
               {lastWinners.winners.map((w) => (
                 <span key={w.uid} className="font-mono-num">
@@ -151,7 +166,7 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
               period === 'weekly' ? 'game-btn-gold' : 'game-btn-slate'
             }`}
           >
-            সাপ্তাহিক সেরা {weekLabel ? `(${weekLabel})` : ''}
+            {L('সাপ্তাহিক সেরা', 'Weekly Top 10', 'साप्ताहिक टॉप 10')} {weekLabel ? `(${weekLabel})` : ''}
           </button>
           <button
             type="button"
@@ -172,9 +187,11 @@ export function LeaderboardView({ currentUser }: LeaderboardViewProps) {
                   ads: currentUser.daily_ads_count,
                 })
               : period === 'weekly'
-              ? `চলতি সপ্তাহ: +${currentUser.weekly_coins_earned ?? 0} কয়েন · ${
-                  currentUser.weekly_ads_count ?? 0
-                } এড`
+              ? L(
+                  `চলতি সপ্তাহ: +${currentUser.weekly_coins_earned ?? 0} কয়েন · ${currentUser.weekly_ads_count ?? 0} এড`,
+                  `This week: +${currentUser.weekly_coins_earned ?? 0} coins · ${currentUser.weekly_ads_count ?? 0} ads`,
+                  `इस सप्ताह: +${currentUser.weekly_coins_earned ?? 0} कॉइन्स · ${currentUser.weekly_ads_count ?? 0} विज्ञापन`
+                )
               : t('lb_my_monthly', {
                   coins: currentUser.monthly_coins_earned,
                   ads: currentUser.monthly_ads_count,

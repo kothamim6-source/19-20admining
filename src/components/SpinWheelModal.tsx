@@ -1,6 +1,7 @@
 import {Coins, Sparkles, Ticket, X} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {api} from '../api';
+import {useLanguage} from '../i18n';
 import type {UserProfile} from '../types';
 
 const SPIN_PRIZES = [5, 10, 15, 25, 40, 60, 100, 200] as const;
@@ -87,6 +88,7 @@ export function SpinWheelModal({
   adsPerTicket: number;
   onSpinComplete: (updatedUser: UserProfile, prizeCoins: number) => void;
 }) {
+  const {L, t} = useLanguage();
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [lastWinCoins, setLastWinCoins] = useState<number | null>(null);
@@ -138,7 +140,11 @@ export function SpinWheelModal({
       }, 3900);
     } catch (err) {
       setSpinning(false);
-      setErrorMsg(err instanceof Error ? err.message : 'স্পিন করতে সমস্যা হয়েছে');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : L('স্পিন করতে সমস্যা হয়েছে', 'Failed to spin the wheel.', 'स्पिन करने में समस्या हुई।')
+      );
     }
   };
 
@@ -158,10 +164,14 @@ export function SpinWheelModal({
             </div>
             <div>
               <h3 className="font-display text-lg font-extrabold text-white">
-                লাকি স্পিন হুইল
+                {L('লাকি স্পিন হুইল', 'Lucky Spin Wheel', 'लकी स्पिन व्हील')}
               </h3>
               <p className="text-xs text-[#94A3B8]">
-                হুইল ঘোরান, ২০০ কয়েন পর্যন্ত জিতুন!
+                {L(
+                  'হুইল ঘোরান, ২০০ কয়েন পর্যন্ত জিতুন!',
+                  'Spin the wheel & win up to 200 coins!',
+                  'व्हील घुमाएं और 200 कॉइन्स तक जीतें!'
+                )}
               </p>
             </div>
           </div>
@@ -169,7 +179,8 @@ export function SpinWheelModal({
             type="button"
             disabled={spinning}
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#334155] bg-[#1E293B] text-[#CBD5E1] hover:text-white disabled:opacity-40"
+            aria-label={t('btn_close')}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#334155] bg-[#1E293B] text-[#CBD5E1] hover:text-white disabled:opacity-40 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -179,14 +190,16 @@ export function SpinWheelModal({
         <div className="game-subpanel mb-4 flex items-center justify-between gap-3 p-3">
           <div className="flex items-center gap-2">
             <Ticket className="h-4 w-4 text-[#FCD34D]" />
-            <span className="text-xs font-semibold text-[#CBD5E1]">স্পিন টিকিট:</span>
+            <span className="text-xs font-semibold text-[#CBD5E1]">
+              {L('স্পিন টিকিট:', 'Spin Tickets:', 'स्पिन टिकट:')}
+            </span>
             <span className="font-mono text-base font-extrabold text-[#FCD34D]">{tickets}</span>
           </div>
           <div className="flex-1 max-w-[175px]">
             <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-[#94A3B8]">
-              <span>পরবর্তী টিকিট</span>
+              <span>{L('পরবর্তী টিকিট', 'Next ticket', 'अगला टिकट')}</span>
               <span className="font-mono text-[#38BDF8]">
-                {progress}/{target} এড
+                {progress}/{target} {L('এড', 'ads', 'विज्ञापन')}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-[#090D16] ring-1 ring-[#334155]">
@@ -262,7 +275,13 @@ export function SpinWheelModal({
         {lastWinCoins !== null && (
           <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-[#10B981]/50 bg-[#064E3B]/75 px-4 py-2.5 text-sm font-extrabold text-[#6EE7B7]">
             <Coins className="h-4 w-4 shrink-0 text-[#FCD34D]" />
-            <span>অভিনন্দন! +{lastWinCoins} কয়েন জিতেছেন!</span>
+            <span>
+              {L(
+                `অভিনন্দন! +${lastWinCoins} কয়েন জিতেছেন!`,
+                `Congrats! You won +${lastWinCoins} coins!`,
+                `बधाई हो! आपने +${lastWinCoins} कॉइन्स जीते!`
+              )}
+            </span>
           </div>
         )}
 
@@ -282,10 +301,14 @@ export function SpinWheelModal({
             <Sparkles className="h-4 w-4" />
             <span>
               {spinning
-                ? 'হুইল ঘুরছে...'
+                ? L('হুইল ঘুরছে...', 'Spinning...', 'व्हील घूम रहा है...')
                 : tickets < 1
-                ? `টিকিট নেই (${target - progress}টি এড দেখুন)`
-                : `স্পিন ঘোরান (১ টিকিট)`}
+                ? L(
+                    `টিকিট নেই (${target - progress}টি এড দেখুন)`,
+                    `No tickets (Watch ${target - progress} ads)`,
+                    `टिकट नहीं (${target - progress} विज्ञापन देखें)`
+                  )
+                : L('স্পিন ঘোরান (১ টিকিট)', 'Spin Now (1 Ticket)', 'स्पिन करें (1 टिकट)')}
             </span>
           </button>
         </div>

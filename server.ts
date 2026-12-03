@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import {
@@ -2157,6 +2158,29 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.post('/api/notifications/clear', requireAuth, (req: AuthenticatedRequest, res) => {
+    const user = req.authUser!;
+    const { id, ids } = req.body as { id?: unknown; ids?: unknown };
+    const before = store.notifications.length;
+    if (Array.isArray(ids) && ids.length > 0) {
+      const idSet = new Set(ids.map((v) => Number(v)).filter((v) => Number.isFinite(v)));
+      store.notifications = store.notifications.filter(
+        (n) => !(n.user_id === user.id && idSet.has(n.id))
+      );
+    } else if (id !== undefined && id !== null) {
+      const targetId = Number(id);
+      store.notifications = store.notifications.filter(
+        (n) => !(n.user_id === user.id && n.id === targetId)
+      );
+    } else {
+      store.notifications = store.notifications.filter((n) => n.user_id !== user.id);
+    }
+    if (store.notifications.length !== before) {
+      saveDatabase();
+    }
+    res.json({ ok: true });
+  });
+
   // Referrals, Daily Check-in, Daily Mission & Leaderboard APIs
   app.get('/api/referrals', requireAuth, (req: AuthenticatedRequest, res) => {
     const user = req.authUser!;
@@ -3568,10 +3592,16 @@ async function startServer() {
       process.env.VITE_DEV !== 'true' &&
       process.argv[1]?.endsWith('server.ts') === false);
 
+  const httpServer = http.createServer(app);
+
   if (!isProd && process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -3610,9 +3640,9 @@ async function startServer() {
     console.log(`AdMint server running on http://0.0.0.0:${PORT}`);
   };
   if (typeof PORT === 'number') {
-    app.listen(PORT, '0.0.0.0', onListen);
+    httpServer.listen(PORT, '0.0.0.0', onListen);
   } else {
-    app.listen(PORT, onListen);
+    httpServer.listen(PORT, onListen);
   }
 }
 

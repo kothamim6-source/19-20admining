@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 export type Lang = 'bn' | 'en' | 'hi';
 
@@ -757,23 +757,26 @@ interface LanguageContextValue {
   lang: Lang;
   setLang: (lang: Lang) => void;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
+  L: (bnText: string, enText: string, hiText: string) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 const STORAGE_KEY = 'admint_lang';
 
+export function getSavedLang(): Lang {
+  if (typeof window === 'undefined') return 'bn';
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (saved === 'bn' || saved === 'en' || saved === 'hi') return saved;
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+  return 'bn';
+}
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(() => {
-    if (typeof window === 'undefined') return 'bn';
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === 'bn' || saved === 'en' || saved === 'hi') return saved;
-    } catch {
-      // ignore storage errors in restricted contexts
-    }
-    return 'bn';
-  });
+  const [lang, setLangState] = useState<Lang>(() => getSavedLang());
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -792,19 +795,31 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     setLangState(next);
   };
 
-  const t = (key: TranslationKey, vars?: Record<string, string | number>): string => {
-    const dict = dictionaries[lang] || bn;
-    let text = dict[key] ?? bn[key] ?? key;
-    if (vars) {
-      for (const [k, v] of Object.entries(vars)) {
-        text = text.replaceAll(`{${k}}`, String(v));
+  const t = useCallback(
+    (key: TranslationKey, vars?: Record<string, string | number>): string => {
+      const dict = dictionaries[lang] || bn;
+      let text = dict[key] ?? bn[key] ?? key;
+      if (vars) {
+        for (const [k, v] of Object.entries(vars)) {
+          text = text.replaceAll(`{${k}}`, String(v));
+        }
       }
-    }
-    return text;
-  };
+      return text;
+    },
+    [lang]
+  );
+
+  const L = useCallback(
+    (bnText: string, enText: string, hiText: string): string => {
+      if (lang === 'en') return enText;
+      if (lang === 'hi') return hiText;
+      return bnText;
+    },
+    [lang]
+  );
 
   return (
-    <LanguageContext.Provider value={{ lang, setLang, t }}>
+    <LanguageContext.Provider value={{ lang, setLang, t, L }}>
       {children}
     </LanguageContext.Provider>
   );

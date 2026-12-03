@@ -58,7 +58,7 @@ export function AdminPanel({
   onSettingsUpdated,
   onCurrentUserUpdated,
 }: AdminPanelProps) {
-  const { t } = useLanguage();
+  const { t, L } = useLanguage();
   const [subTab, setSubTab] = useState<
     'withdrawals' | 'payments' | 'ads' | 'redeem' | 'tasks' | 'users' | 'settings'
   >('withdrawals');
@@ -139,12 +139,19 @@ export function AdminPanel({
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'অ্যাডমিন ডেটা লোড করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L(
+                'অ্যাডমিন ডেটা লোড করা যায়নি।',
+                'Failed to load admin data.',
+                'एडमिन डेटा लोड नहीं हो सका।'
+              ),
       });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [L]);
 
   useEffect(() => {
     void loadOverview();
@@ -183,13 +190,24 @@ export function AdminPanel({
         type: 'success',
         text:
           action === 'approve'
-            ? 'উইথড্র রিকুয়েস্ট অ্যাপ্রুভ করা হয়েছে।'
-            : 'রিকুয়েস্ট বাতিল করে ইউজারের কয়েন ফেরত দেওয়া হয়েছে।',
+            ? L(
+                'উইথড্র রিকুয়েস্ট অ্যাপ্রুভ করা হয়েছে।',
+                'Withdrawal request approved.',
+                'निकासी अनुरोध स्वीकृत किया गया।'
+              )
+            : L(
+                'রিকুয়েস্ট বাতিল করে ইউজারের কয়েন ফেরত দেওয়া হয়েছে।',
+                'Request rejected and coins refunded to user.',
+                'अनुरोध अस्वीकृत करके कॉइन्स वापस कर दिए गए।'
+              ),
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'প্রসেস করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('প্রসেস করা যায়নি।', 'Could not process request.', 'प्रोसेस नहीं हो सका।'),
       });
     }
   };
@@ -210,13 +228,20 @@ export function AdminPanel({
         type: 'success',
         text:
           action === 'approve'
-            ? 'পেমেন্ট অ্যাপ্রুভ করা হয়েছে ও ইউজারের একাউন্ট আপডেট হয়েছে।'
-            : 'পেমেন্ট রিকুয়েস্ট বাতিল করা হয়েছে।',
+            ? L(
+                'পেমেন্ট অ্যাপ্রুভ করা হয়েছে ও ইউজারের একাউন্ট আপডেট হয়েছে।',
+                'Payment approved and user account updated.',
+                'पेमेंट स्वीकृत हो गया और यूज़र अकाउंट अपडेट हो गया।'
+              )
+            : L('পেমেন্ট রিকুয়েস্ট বাতিল করা হয়েছে।', 'Payment request rejected.', 'पेमेंट अनुरोध अस्वीकृत किया गया।'),
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'প্রসেস করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('প্রসেস করা যায়নি।', 'Could not process request.', 'प्रोसेस नहीं हो सका।'),
       });
     }
   };
@@ -243,11 +268,17 @@ export function AdminPanel({
       setAdUrl('');
       setAdCode('');
       setAdPinned(false);
-      setNotice({ type: 'success', text: 'নতুন অ্যাডমিন এড সফলভাবে যোগ হয়েছে!' });
+      setNotice({
+        type: 'success',
+        text: L('নতুন অ্যাডমিন এড সফলভাবে যোগ হয়েছে!', 'New admin ad added successfully!', 'नया एडमिन विज्ञापन सफलतापूर्वक जोड़ा गया!'),
+      });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'এড যোগ করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('এড যোগ করা যায়নি।', 'Failed to create ad.', 'विज्ञापन जोड़ा नहीं जा सका।'),
       });
     } finally {
       setCreatingAd(false);
@@ -263,7 +294,10 @@ export function AdminPanel({
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'এড আপডেট করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('এড আপডেট করা যায়নি।', 'Failed to update ad.', 'विज्ञापन अपडेट नहीं हो सका।'),
       });
     }
   };
@@ -283,13 +317,24 @@ export function AdminPanel({
       setNotice({
         type: 'success',
         text: nextPinned
-          ? `"${ad.code}" সবার উপরে পিন করা হয়েছে।`
-          : `"${ad.code}" থেকে পিন সরানো হয়েছে।`,
+          ? L(
+              `"${ad.code}" সবার উপরে পিন করা হয়েছে।`,
+              `"${ad.code}" pinned to top of feed.`,
+              `"${ad.code}" को फ़ीड के शीर्ष पर पिन किया गया।`
+            )
+          : L(
+              `"${ad.code}" থেকে পিন সরানো হয়েছে।`,
+              `Removed pin from "${ad.code}".`,
+              `"${ad.code}" से पिन हटाया गया।`
+            ),
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'পিন আপডেট করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('পিন আপডেট করা যায়নি।', 'Failed to update pin.', 'पिन अपडेट नहीं हो सका।'),
       });
     }
   };
@@ -307,13 +352,24 @@ export function AdminPanel({
       setNotice({
         type: 'success',
         text: isBoosted
-          ? `"${ad.code}" এডের Boost বাতিল করা হয়েছে।`
-          : `"${ad.code}" এডটি ${hours} ঘন্টার জন্য Boost করা হয়েছে।`,
+          ? L(
+              `"${ad.code}" এডের Boost বাতিল করা হয়েছে।`,
+              `Boost cancelled for "${ad.code}".`,
+              `"${ad.code}" का Boost रद्द किया गया।`
+            )
+          : L(
+              `"${ad.code}" এডটি ${hours} ঘন্টার জন্য Boost করা হয়েছে।`,
+              `"${ad.code}" boosted for ${hours} hours.`,
+              `"${ad.code}" को ${hours} घंटे के लिए Boost किया गया।`
+            ),
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'বুস্ট আপডেট করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('বুস্ট আপডেট করা যায়নি।', 'Failed to update boost.', 'Boost अपडेट नहीं हो सका।'),
       });
     }
   };
@@ -322,11 +378,17 @@ export function AdminPanel({
     try {
       await api.deleteAdminAd(id);
       setAds((prev) => prev.filter((a) => a.id !== id));
-      setNotice({ type: 'success', text: 'এড ডিলিট করা হয়েছে।' });
+      setNotice({
+        type: 'success',
+        text: L('এড ডিলিট করা হয়েছে।', 'Ad deleted.', 'विज्ञापन हटाया गया।'),
+      });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'এড ডিলিট করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('এড ডিলিট করা যায়নি।', 'Failed to delete ad.', 'विज्ञापन हटाया नहीं जा सका।'),
       });
     }
   };
@@ -407,11 +469,21 @@ export function AdminPanel({
       if (targetUser.id === currentUser.id) {
         onCurrentUserUpdated(res.user);
       }
-      setNotice({ type: 'success', text: `${targetUser.name} এর তথ্য আপডেট হয়েছে।` });
+      setNotice({
+        type: 'success',
+        text: L(
+          `${targetUser.name} এর তথ্য আপডেট হয়েছে।`,
+          `Updated ${targetUser.name}'s account.`,
+          `${targetUser.name} की जानकारी अपडेट हो गई।`
+        ),
+      });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'ইউজার আপডেট ব্যর্থ হয়েছে।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('ইউজার আপডেট ব্যর্থ হয়েছে।', 'Failed to update user.', 'यूज़र अपडेट विफल रहा।'),
       });
     }
   };
@@ -424,11 +496,21 @@ export function AdminPanel({
       const res = await api.updateSettings(settingsForm);
       setSettingsForm(res.settings);
       onSettingsUpdated(res.settings);
-      setNotice({ type: 'success', text: 'সিস্টেম সেটিংস সফলভাবে সেভ হয়েছে।' });
+      setNotice({
+        type: 'success',
+        text: L(
+          'সিস্টেম সেটিংস সফলভাবে সেভ হয়েছে।',
+          'System settings saved successfully.',
+          'सिस्टम सेटिंग्स सफलतापूर्वक सेव हो गईं।'
+        ),
+      });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'সেটিংস সেভ করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('সেটিংস সেভ করা যায়নি।', 'Failed to save settings.', 'सेटिंग्स सेव नहीं हो सकीं।'),
       });
     }
   };
@@ -437,7 +519,14 @@ export function AdminPanel({
     e.preventDefault();
     setNotice(null);
     if (newPassword !== confirmPassword) {
-      setNotice({ type: 'error', text: 'নতুন পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মেলেনি।' });
+      setNotice({
+        type: 'error',
+        text: L(
+          'নতুন পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মেলেনি।',
+          'New password and confirm password do not match.',
+          'नया पासवर्ड और कन्फर्म पासवर्ड मेल नहीं खाते।'
+        ),
+      });
       return;
     }
     setChangingPass(true);
@@ -451,11 +540,21 @@ export function AdminPanel({
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setNotice({ type: 'success', text: 'অ্যাডমিন পাসওয়ার্ড ও তথ্য সফলভাবে পরিবর্তন হয়েছে!' });
+      setNotice({
+        type: 'success',
+        text: L(
+          'অ্যাডমিন পাসওয়ার্ড ও তথ্য সফলভাবে পরিবর্তন হয়েছে!',
+          'Admin password & details updated successfully!',
+          'एडमिन पासवर्ड और जानकारी सफलतापूर्वक बदल गई!'
+        ),
+      });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'পাসওয়ার্ড পরিবর্তন করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('পাসওয়ার্ড পরিবর্তন করা যায়নি।', 'Failed to update password.', 'पासवर्ड बदला नहीं जा सका।'),
       });
     } finally {
       setChangingPass(false);
@@ -472,12 +571,19 @@ export function AdminPanel({
       setBroadcastMessage('');
       setNotice({
         type: 'success',
-        text: `${res.sentCount} জন সক্রিয় ইউজারের কাছে নোটিফিকেশন পাঠানো হয়েছে!`,
+        text: L(
+          `${res.sentCount} জন সক্রিয় ইউজারের কাছে নোটিফিকেশন পাঠানো হয়েছে!`,
+          `Notification sent to ${res.sentCount} active user(s)!`,
+          `${res.sentCount} सक्रिय यूज़र्स को नोटिफिकेशन भेजा गया!`
+        ),
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'নোটিফিকেশন পাঠানো যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('নোটিফিকেশন পাঠানো যায়নি।', 'Failed to send notification.', 'नोटिफिकेशन भेजा नहीं जा सका।'),
       });
     } finally {
       setSendingBroadcast(false);
@@ -503,12 +609,19 @@ export function AdminPanel({
       setTReward('25');
       setNotice({
         type: 'success',
-        text: `"${res.task.title}" স্পেশাল টাস্ক সফলভাবে যোগ করা হয়েছে!`,
+        text: L(
+          `"${res.task.title}" স্পেশাল টাস্ক সফলভাবে যোগ করা হয়েছে!`,
+          `Special task "${res.task.title}" created successfully!`,
+          `स्पेशल टास्क "${res.task.title}" सफलतापूर्वक जोड़ा गया!`
+        ),
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'টাস্ক যোগ করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('টাস্ক যোগ করা যায়নি।', 'Failed to add task.', 'टास्क जोड़ा नहीं जा सका।'),
       });
     } finally {
       setCreatingTask(false);
@@ -525,7 +638,10 @@ export function AdminPanel({
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'টাস্ক আপডেট করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('টাস্ক আপডেট করা যায়নি।', 'Failed to update task.', 'टास्क अपडेट नहीं हो सका।'),
       });
     }
   };
@@ -535,11 +651,17 @@ export function AdminPanel({
     try {
       await api.deleteAdminTask(id);
       setSpecialTasks((prev) => prev.filter((item) => item.id !== id));
-      setNotice({ type: 'success', text: 'স্পেশাল টাস্ক ডিলিট করা হয়েছে।' });
+      setNotice({
+        type: 'success',
+        text: L('স্পেশাল টাস্ক ডিলিট করা হয়েছে।', 'Special task deleted.', 'स्पेशल टास्क हटाया गया।'),
+      });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'টাস্ক ডিলিট করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('টাস্ক ডিলিট করা যায়নি।', 'Failed to delete task.', 'टास्क हटाया नहीं जा सका।'),
       });
     }
   };
@@ -553,12 +675,23 @@ export function AdminPanel({
       void loadOverview();
       setNotice({
         type: 'success',
-        text: `সাপ্তাহিক পুরস্কার (${res.record.week}) টপ ${res.record.winners.length} বিজয়ীকে বিতরণ করা হয়েছে!`,
+        text: L(
+          `সাপ্তাহিক পুরস্কার (${res.record.week}) টপ ${res.record.winners.length} বিজয়ীকে বিতরণ করা হয়েছে!`,
+          `Weekly prizes (${res.record.week}) distributed to top ${res.record.winners.length} winners!`,
+          `साप्ताहिक पुरस्कार (${res.record.week}) शीर्ष ${res.record.winners.length} विजेताओं को वितरित किए गए!`
+        ),
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'সাপ্তাহিক পুরস্কার বিতরণ করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L(
+                'সাপ্তাহিক পুরস্কার বিতরণ করা যায়নি।',
+                'Failed to distribute weekly prizes.',
+                'साप्ताहिक पुरस्कार वितरित नहीं किए जा सके।'
+              ),
       });
     } finally {
       setAwardingWeekly(false);
@@ -577,13 +710,20 @@ export function AdminPanel({
       setNotice({
         type: 'success',
         text: res.active
-          ? `হ্যাপি আওয়ার ${res.multiplier}x বোনাস ${hours} ঘন্টার জন্য চালু করা হয়েছে!`
-          : 'হ্যাপি আওয়ার বোনাস বন্ধ করা হয়েছে।',
+          ? L(
+              `হ্যাপি আওয়ার ${res.multiplier}x বোনাস ${hours} ঘন্টার জন্য চালু করা হয়েছে!`,
+              `Happy Hour ${res.multiplier}x bonus activated for ${hours} hours!`,
+              `हैप्पी आवर ${res.multiplier}x बोनस ${hours} घंटे के लिए सक्रिय किया गया!`
+            )
+          : L('হ্যাপি আওয়ার বোনাস বন্ধ করা হয়েছে।', 'Happy Hour bonus turned off.', 'हैप्पी आवर बोनस बंद कर दिया गया।'),
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'হ্যাপি আওয়ার আপডেট করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('হ্যাপি আওয়ার আপডেট করা যায়নি।', 'Failed to update Happy Hour.', 'हैप्पी आवर अपडेट नहीं हो सका।'),
       });
     } finally {
       setTogglingHappy(false);
@@ -600,12 +740,19 @@ export function AdminPanel({
       void loadOverview();
       setNotice({
         type: 'success',
-        text: `${res.drawnRound.title} বিজয়ী: ${res.drawnRound.winner_name} (${res.drawnRound.winner_uid}) — +${res.drawnRound.winner_prize} কয়েন পাঠানো হয়েছে!`,
+        text: L(
+          `${res.drawnRound.title} বিজয়ী: ${res.drawnRound.winner_name} (${res.drawnRound.winner_uid}) — +${res.drawnRound.winner_prize} কয়েন পাঠানো হয়েছে!`,
+          `${res.drawnRound.title} winner: ${res.drawnRound.winner_name} (${res.drawnRound.winner_uid}) — +${res.drawnRound.winner_prize} coins sent!`,
+          `${res.drawnRound.title} विजेता: ${res.drawnRound.winner_name} (${res.drawnRound.winner_uid}) — +${res.drawnRound.winner_prize} कॉइन्स भेजे गए!`
+        ),
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'র‍্যাফেল ড্র সম্পন্ন করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('র‍্যাফেল ড্র সম্পন্ন করা যায়নি।', 'Failed to draw raffle.', 'रैफ़ल ड्रॉ पूरा नहीं हो सका।'),
       });
     } finally {
       setDrawingRaffle(false);
@@ -706,12 +853,19 @@ export function AdminPanel({
       );
       setNotice({
         type: 'success',
-        text: 'SQLite ডেটাবেস ব্যাকআপ ফাইল সফলভাবে ডাউনলোড হয়েছে।',
+        text: L(
+          'SQLite ডেটাবেস ব্যাকআপ ফাইল সফলভাবে ডাউনলোড হয়েছে।',
+          'SQLite database backup downloaded successfully.',
+          'SQLite डेटाबेस बैकअप फ़ाइल डाउनलोड हो गई।'
+        ),
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'ব্যাকআপ ডাউনলোড করা যায়নি।',
+        text:
+          err instanceof Error
+            ? err.message
+            : L('ব্যাকআপ ডাউনলোড করা যায়নি।', 'Failed to download backup.', 'बैकअप डाउनलोड नहीं हो सका।'),
       });
     } finally {
       setDownloadingBackup(false);
@@ -755,7 +909,14 @@ export function AdminPanel({
               { id: 'payments', label: t('adm_tab_pay', { count: pendingPayments }) },
               { id: 'ads', label: t('adm_tab_ads') },
               { id: 'redeem', label: t('adm_tab_redeem', { count: activeRedeemCount }) },
-              { id: 'tasks', label: `স্পেশাল টাস্ক (${activeTasksCount})` },
+              {
+                id: 'tasks',
+                label: L(
+                  `স্পেশাল টাস্ক (${activeTasksCount})`,
+                  `Special Tasks (${activeTasksCount})`,
+                  `स्पेशल टास्क (${activeTasksCount})`
+                ),
+              },
               { id: 'users', label: t('adm_tab_users') },
               { id: 'settings', label: t('adm_tab_settings') },
             ] as const
@@ -804,7 +965,11 @@ export function AdminPanel({
             <div className="game-panel overflow-hidden">
               <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E] flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-white">
-                  বিকাশ ও নগদ উইথড্র রিকুয়েস্ট
+                  {L(
+                    'বিকাশ ও নগদ উইথড্র রিকুয়েস্ট',
+                    'bKash & Nagad Withdrawal Requests',
+                    'bKash और Nagad निकासी अनुरोध'
+                  )}
                 </h2>
                 {withdrawals.length > 0 && (
                   <button
@@ -813,23 +978,25 @@ export function AdminPanel({
                     className="game-btn game-btn-slate h-9 px-3 text-xs"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    CSV এক্সপোর্ট
+                    {L('CSV এক্সপোর্ট', 'Export CSV', 'CSV निर्यात')}
                   </button>
                 )}
               </div>
               {withdrawals.length === 0 ? (
-                <p className="p-6 text-xs text-[#CBD5E1]">কোনো উইথড্র রিকুয়েস্ট নেই।</p>
+                <p className="p-6 text-xs text-[#CBD5E1]">
+                  {L('কোনো উইথড্র রিকুয়েস্ট নেই।', 'No withdrawal requests yet.', 'अभी कोई निकासी अनुरोध नहीं है।')}
+                </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-[#111A2E] text-[#CBD5E1] border-b border-[#2B3E66]">
                       <tr>
-                        <th className="py-3 px-4 font-bold">ইউজার</th>
-                        <th className="py-3 px-4 font-bold">গেটওয়ে ও নম্বর</th>
-                        <th className="py-3 px-4 font-bold text-right">কয়েন</th>
-                        <th className="py-3 px-4 font-bold text-right">টাকা (BDT)</th>
-                        <th className="py-3 px-4 font-bold">স্ট্যাটাস</th>
-                        <th className="py-3 px-4 font-bold text-right">অ্যাকশন</th>
+                        <th className="py-3 px-4 font-bold">{L('ইউজার', 'User', 'यूज़र')}</th>
+                        <th className="py-3 px-4 font-bold">{L('গেটওয়ে ও নম্বর', 'Gateway & Number', 'गेटवे व नंबर')}</th>
+                        <th className="py-3 px-4 font-bold text-right">{L('কয়েন', 'Coins', 'कॉइन्स')}</th>
+                        <th className="py-3 px-4 font-bold text-right">{L('টাকা (BDT)', 'Amount (BDT)', 'राशि (BDT)')}</th>
+                        <th className="py-3 px-4 font-bold">{L('স্ট্যাটাস', 'Status', 'स्थिति')}</th>
+                        <th className="py-3 px-4 font-bold text-right">{L('অ্যাকশন', 'Action', 'कार्रवाई')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#253659]">
@@ -902,7 +1069,11 @@ export function AdminPanel({
             <div className="game-panel overflow-hidden">
               <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E] flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-white">
-                  কয়েন রিচার্জ ও সাবস্ক্রিপশন রিকুয়েস্ট
+                  {L(
+                    'কয়েন রিচার্জ ও সাবস্ক্রিপশন রিকুয়েস্ট',
+                    'Coin Recharge & Subscription Requests',
+                    'कॉइन रिचार्ज और सब्सक्रिप्शन अनुरोध'
+                  )}
                 </h2>
                 {payments.length > 0 && (
                   <button
@@ -911,23 +1082,25 @@ export function AdminPanel({
                     className="game-btn game-btn-slate h-9 px-3 text-xs"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    CSV এক্সপোর্ট
+                    {L('CSV এক্সপোর্ট', 'Export CSV', 'CSV निर्यात')}
                   </button>
                 )}
               </div>
               {payments.length === 0 ? (
-                <p className="p-6 text-xs text-[#CBD5E1]">কোনো পেমেন্ট রিকুয়েস্ট নেই।</p>
+                <p className="p-6 text-xs text-[#CBD5E1]">
+                  {L('কোনো পেমেন্ট রিকুয়েস্ট নেই।', 'No payment requests yet.', 'अभी कोई पेमेंट अनुरोध नहीं है।')}
+                </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-[#111A2E] text-[#CBD5E1] border-b border-[#2B3E66]">
                       <tr>
-                        <th className="py-3 px-4 font-bold">ইউজার</th>
-                        <th className="py-3 px-4 font-bold">ধরন</th>
-                        <th className="py-3 px-4 font-bold">গেটওয়ে / TrxID</th>
-                        <th className="py-3 px-4 font-bold text-right">টাকা</th>
-                        <th className="py-3 px-4 font-bold">স্ট্যাটাস</th>
-                        <th className="py-3 px-4 font-bold text-right">অ্যাকশন</th>
+                        <th className="py-3 px-4 font-bold">{L('ইউজার', 'User', 'यूज़र')}</th>
+                        <th className="py-3 px-4 font-bold">{L('ধরন', 'Type', 'प्रकार')}</th>
+                        <th className="py-3 px-4 font-bold">{L('গেটওয়ে / TrxID', 'Gateway / TrxID', 'गेटवे / TrxID')}</th>
+                        <th className="py-3 px-4 font-bold text-right">{L('টাকা', 'Amount', 'राशि')}</th>
+                        <th className="py-3 px-4 font-bold">{L('স্ট্যাটাস', 'Status', 'स्थिति')}</th>
+                        <th className="py-3 px-4 font-bold text-right">{L('অ্যাকশন', 'Action', 'कार्रवाई')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#253659]">
@@ -942,11 +1115,11 @@ export function AdminPanel({
                           <td className="py-3 px-4">
                             {p.type === 'subscription' ? (
                               <span className="font-bold text-[#4ADE80]">
-                                Auto-Play ({p.plan_days} দিন)
+                                Auto-Play ({p.plan_days} {t('days_unit')})
                               </span>
                             ) : (
                               <span className="font-bold text-[#FBBF24]">
-                                Recharge (+{p.coins_amount} কয়েন)
+                                Recharge (+{p.coins_amount} {t('coins_unit')})
                               </span>
                             )}
                           </td>
@@ -1015,20 +1188,24 @@ export function AdminPanel({
                 <div className="flex items-center gap-2">
                   <Plus className="w-4 h-4 text-[#4ADE80]" />
                   <h2 className="text-sm font-bold text-white">
-                    অ্যাডমিন প্যানেল থেকে নতুন এড বসান
+                    {L(
+                      'অ্যাডমিন প্যানেল থেকে নতুন এড বসান',
+                      'Publish New Ad from Admin Panel',
+                      'एडमिन पैनल से नया विज्ञापन जोड़ें'
+                    )}
                   </h2>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
-                    এডের টাইটেল
+                    {L('এডের টাইটেল', 'Ad Title', 'विज्ञापन शीर्षक')}
                   </label>
                   <input
                     type="text"
                     required
                     value={adTitle}
                     onChange={(e) => setAdTitle(e.target.value)}
-                    placeholder="যেমন: Sponsored Offer 1"
+                    placeholder={L('যেমন: Sponsored Offer 1', 'e.g., Sponsored Offer 1', 'जैसे: Sponsored Offer 1')}
                     className="game-input w-full h-10 px-3 text-sm"
                   />
                 </div>
@@ -1050,7 +1227,7 @@ export function AdminPanel({
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
                     <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
-                      সময় (সেকেন্ড)
+                      {L('সময় (সেকেন্ড)', 'Duration (sec)', 'समय (सेकंड)')}
                     </label>
                     <input
                       type="number"
@@ -1064,7 +1241,7 @@ export function AdminPanel({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
-                      রিওয়ার্ড (কয়েন)
+                      {L('রিওয়ার্ড (কয়েন)', 'Reward (Coins)', 'रिवॉर्ड (कॉइन्स)')}
                     </label>
                     <input
                       type="number"
@@ -1078,7 +1255,7 @@ export function AdminPanel({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
-                      কোড (ঐচ্ছিক)
+                      {L('কোড (ঐচ্ছিক)', 'Code (Optional)', 'कोड (वैकल्पिक)')}
                     </label>
                     <input
                       type="text"
@@ -1106,14 +1283,16 @@ export function AdminPanel({
                   disabled={creatingAd}
                   className="game-btn game-btn-green w-full h-11 text-sm"
                 >
-                  {creatingAd ? 'যোগ হচ্ছে...' : 'হোম পেইজে এড পাবলিশ করুন'}
+                  {creatingAd
+                    ? L('যোগ হচ্ছে...', 'Publishing...', 'जोड़ा जा रहा है...')
+                    : L('হোম পেইজে এড পাবলিশ করুন', 'Publish Ad to Home Feed', 'होम फ़ीड पर विज्ञापन प्रकाशित करें')}
                 </button>
               </form>
 
               <div className="lg:col-span-7 game-panel overflow-hidden">
                 <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E]">
                   <h2 className="text-sm font-bold text-white">
-                    সকল এড লিস্ট (Admin + Users)
+                    {L('সকল এড লিস্ট (Admin + Users)', 'All Ads List (Admin + Users)', 'सभी विज्ञापन (Admin + Users)')}
                   </h2>
                 </div>
                 <div className="divide-y divide-[#253659]">
@@ -1204,7 +1383,7 @@ export function AdminPanel({
                           <button
                             type="button"
                             onClick={() => void handleDeleteAd(ad.id)}
-                            aria-label="এড ডিলিট করুন"
+                            aria-label={L('এড ডিলিট করুন', 'Delete Ad', 'विज्ञापन हटाएं')}
                             className="game-btn game-btn-red px-2.5 py-1.5 text-xs"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1426,12 +1605,18 @@ export function AdminPanel({
               >
                 <div className="flex items-center gap-2">
                   <ListChecks className="w-4 h-4 text-[#38BDF8]" />
-                  <h2 className="text-sm font-bold text-white">নতুন স্পেশাল টাস্ক / অফার যোগ করুন</h2>
+                  <h2 className="text-sm font-bold text-white">
+                    {L(
+                      'নতুন স্পেশাল টাস্ক / অফার যোগ করুন',
+                      'Add New Special Task / Offer',
+                      'नया स्पेशल टास्क / ऑफ़र जोड़ें'
+                    )}
+                  </h2>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
-                    টাস্কের নাম
+                    {L('টাস্কের নাম', 'Task Title', 'टास्क का नाम')}
                   </label>
                   <input
                     type="text"
@@ -1439,35 +1624,47 @@ export function AdminPanel({
                     maxLength={80}
                     value={tTitle}
                     onChange={(e) => setTTitle(e.target.value)}
-                    placeholder="যেমন: আমাদের টেলিগ্রাম চ্যানেলে জয়েন করুন"
+                    placeholder={L(
+                      'যেমন: আমাদের টেলিগ্রাম চ্যানেলে জয়েন করুন',
+                      'e.g., Join our Telegram channel',
+                      'जैसे: हमारे टेलीग्राम चैनल से जुड़ें'
+                    )}
                     className="game-input w-full h-10 px-3 text-sm"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
-                    সংক্ষিপ্ত নির্দেশনা (ঐচ্ছিক)
+                    {L(
+                      'সংক্ষিপ্ত নির্দেশনা (ঐচ্ছিক)',
+                      'Short Instructions (Optional)',
+                      'संक्षिप्त निर्देश (वैकल्पिक)'
+                    )}
                   </label>
                   <input
                     type="text"
                     maxLength={140}
                     value={tDesc}
                     onChange={(e) => setTDesc(e.target.value)}
-                    placeholder="যেমন: চ্যানেল ওপেন করে জয়েন বাটনে চাপ দিন"
+                    placeholder={L(
+                      'যেমন: চ্যানেল ওপেন করে জয়েন বাটনে চাপ দিন',
+                      'e.g., Open channel and tap Join',
+                      'जैसे: चैनल खोलकर Join दबाएं'
+                    )}
                     className="game-input w-full h-10 px-3 text-sm"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
-                    টাস্ক লিংক (URL)
+                    {L('টাস্ক লিংক (URL)', 'Task Link (URL)', 'टास्क लिंक (URL)')}
                   </label>
                   <input
                     type="url"
                     required
                     value={tUrl}
                     onChange={(e) => setTUrl(e.target.value)}
-                    placeholder="https://t.me/... অথবা https://youtube.com/..."
+                    placeholder="https://t.me/... / https://youtube.com/..."
                     className="game-input w-full h-10 px-3 text-sm font-mono-num"
                   />
                 </div>
@@ -1475,7 +1672,7 @@ export function AdminPanel({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
-                      প্ল্যাটফর্ম
+                      {L('প্ল্যাটফর্ম', 'Platform', 'प्लेटफ़ॉर्म')}
                     </label>
                     <select
                       value={tPlatform}
@@ -1494,7 +1691,7 @@ export function AdminPanel({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#E2E8F0] mb-1">
-                      পুরস্কার (Coins)
+                      {L('পুরস্কার (Coins)', 'Reward (Coins)', 'पुरस्कार (कॉइन्स)')}
                     </label>
                     <input
                       type="number"
@@ -1514,19 +1711,29 @@ export function AdminPanel({
                   className="game-btn game-btn-blue w-full h-11 text-sm"
                 >
                   <Plus className="w-4 h-4" />
-                  {creatingTask ? 'যোগ হচ্ছে...' : 'স্পেশাল টাস্ক পাবলিশ করুন'}
+                  {creatingTask
+                    ? L('যোগ হচ্ছে...', 'Publishing...', 'जोड़ा जा रहा है...')
+                    : L('স্পেশাল টাস্ক পাবলিশ করুন', 'Publish Special Task', 'स्पेशल टास्क प्रकाशित करें')}
                 </button>
               </form>
 
               <div className="lg:col-span-7 game-panel overflow-hidden">
                 <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E]">
                   <h2 className="text-sm font-bold text-white">
-                    সকল স্পেশাল টাস্ক ({specialTasks.length})
+                    {L(
+                      `সকল স্পেশাল টাস্ক (${specialTasks.length})`,
+                      `All Special Tasks (${specialTasks.length})`,
+                      `सभी स्पेशल टास्क (${specialTasks.length})`
+                    )}
                   </h2>
                 </div>
                 {specialTasks.length === 0 ? (
                   <p className="p-6 text-xs text-[#CBD5E1]">
-                    এখনো কোনো স্পেশাল টাস্ক যোগ করা হয়নি।
+                    {L(
+                      'এখনো কোনো স্পেশাল টাস্ক যোগ করা হয়নি।',
+                      'No special tasks added yet.',
+                      'अभी तक कोई स्पेशल टास्क नहीं जोड़ा गया है।'
+                    )}
                   </p>
                 ) : (
                   <div className="divide-y divide-[#253659]">
@@ -1580,7 +1787,9 @@ export function AdminPanel({
                                 {task.url}
                                 <ExternalLink className="w-3 h-3 shrink-0" />
                               </a>
-                              <span>সম্পন্ন: {doneCount} জন</span>
+                              <span>
+                                {L(`সম্পন্ন: ${doneCount} জন`, `Completed: ${doneCount}`, `पूर्ण: ${doneCount}`)}
+                              </span>
                               <span
                                 className={`font-bold ${
                                   task.status === 'active' ? 'text-[#4ADE80]' : 'text-[#FBBF24]'
@@ -1633,7 +1842,9 @@ export function AdminPanel({
               <div className="px-5 py-4 border-b border-[#2B3E66] bg-[#111A2E] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Users className="w-4 h-4 text-[#4ADE80]" />
-                  <h2 className="text-sm font-bold text-white">ইউজার ম্যানেজমেন্ট</h2>
+                  <h2 className="text-sm font-bold text-white">
+                    {L('ইউজার ম্যানেজমেন্ট', 'User Management', 'यूज़र प्रबंधन')}
+                  </h2>
                 </div>
                 <div className="relative w-full sm:w-64">
                   <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1641,7 +1852,11 @@ export function AdminPanel({
                     type="text"
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
-                    placeholder="UID, নাম বা ইমেইল খুঁজুন..."
+                    placeholder={L(
+                      'UID, নাম বা ইমেইল খুঁজুন...',
+                      'Search UID, name or email...',
+                      'UID, नाम या ईमेल खोजें...'
+                    )}
                     className="game-input w-full h-10 pl-9 pr-3 text-xs"
                   />
                 </div>
@@ -1688,9 +1903,12 @@ export function AdminPanel({
                           )}
                         </p>
                         <p className="mt-1 font-mono-num text-[#E2E8F0]">
-                          কয়েন: <strong className="text-[#FBBF24]">{u.coins}</strong> · লিংক:{' '}
-                          {u.links_count ?? 0}/10 · ভিউ: {u.total_ads_viewed} · রেফার:{' '}
-                          {u.referral_count ?? 0} · অটো-প্লে:{' '}
+                          {L('কয়েন:', 'Coins:', 'कॉइन्स:')}{' '}
+                          <strong className="text-[#FBBF24]">{u.coins}</strong> ·{' '}
+                          {L('লিংক:', 'Links:', 'लिंक:')} {u.links_count ?? 0}/10 ·{' '}
+                          {L('ভিউ:', 'Views:', 'व्यूज:')} {u.total_ads_viewed} ·{' '}
+                          {L('রেফার:', 'Refs:', 'रेफर:')} {u.referral_count ?? 0} ·{' '}
+                          {L('অটো-প্লে:', 'Auto:', 'ऑटो:')}{' '}
                           <strong className={hasAuto ? 'text-[#4ADE80]' : 'text-[#94A3B8]'}>
                             {hasAuto ? 'Active' : 'Off'}
                           </strong>
@@ -1716,7 +1934,7 @@ export function AdminPanel({
                             }
                             className="game-btn game-btn-green h-9 px-2.5 text-xs"
                           >
-                            <Coins className="w-3.5 h-3.5" />+ কয়েন
+                            <Coins className="w-3.5 h-3.5" />+ {L('কয়েন', 'Coins', 'कॉइन्स')}
                           </button>
                           <button
                             type="button"
@@ -1727,7 +1945,7 @@ export function AdminPanel({
                             }
                             className="game-btn game-btn-gold h-9 px-2.5 text-xs"
                           >
-                            - কয়েন
+                            - {L('কয়েন', 'Coins', 'कॉइन्स')}
                           </button>
                         </div>
 
@@ -1736,7 +1954,7 @@ export function AdminPanel({
                           onClick={() => void handleUserUpdate(u, { addAutoPlayDays: 30 })}
                           className="game-btn game-btn-blue h-9 px-3 text-xs"
                         >
-                          +৩০ দিন Auto
+                          +30d Auto
                         </button>
 
                         {u.id !== currentUser.id && (
@@ -1773,14 +1991,22 @@ export function AdminPanel({
                 <div className="flex items-center gap-2">
                   <Settings className="w-4 h-4 text-[#FBBF24]" />
                   <h2 className="text-sm font-bold text-white">
-                    গেটওয়ে, কয়েন রেট ও সাবস্ক্রিপশন সেটিংস
+                    {L(
+                      'গেটওয়ে, কয়েন রেট ও সাবস্ক্রিপশন সেটিংস',
+                      'Gateway, Coin Rate & Subscription Settings',
+                      'गेटवे, कॉइन रेट और सब्सक्रिप्शन सेटिंग्स'
+                    )}
                   </h2>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
                   <div>
                     <label className="block font-semibold text-[#E2E8F0] mb-1">
-                      বিকাশ পার্সোনাল/মার্চেন্ট নম্বর
+                      {L(
+                        'বিকাশ পার্সোনাল/মার্চেন্ট নম্বর',
+                        'bKash Personal/Merchant Number',
+                        'bKash पर्सनल/मर्चेंट नंबर'
+                      )}
                     </label>
                     <input
                       type="text"
@@ -1793,7 +2019,11 @@ export function AdminPanel({
                   </div>
                   <div>
                     <label className="block font-semibold text-[#E2E8F0] mb-1">
-                      নগদ পার্সোনাল/মার্চেন্ট নম্বর
+                      {L(
+                        'নগদ পার্সোনাল/মার্চেন্ট নম্বর',
+                        'Nagad Personal/Merchant Number',
+                        'Nagad पर्सनल/मर्चेंट नंबर'
+                      )}
                     </label>
                     <input
                       type="text"
@@ -1806,7 +2036,7 @@ export function AdminPanel({
                   </div>
                   <div>
                     <label className="block font-semibold text-[#E2E8F0] mb-1">
-                      ১০ টাকায় কত কয়েন (Rate)
+                      {L('১০ টাকায় কত কয়েন (Rate)', 'Coins per 10 BDT (Rate)', '10 BDT में कितने कॉइन्स (रेट)')}
                     </label>
                     <input
                       type="number"
@@ -1819,7 +2049,7 @@ export function AdminPanel({
                   </div>
                   <div>
                     <label className="block font-semibold text-[#E2E8F0] mb-1">
-                      সর্বনিম্ন উইথড্র (Coins)
+                      {L('সর্বনিম্ন উইথড্র (Coins)', 'Minimum Withdraw (Coins)', 'न्यूनतम निकासी (कॉइन्स)')}
                     </label>
                     <input
                       type="number"
@@ -1832,7 +2062,7 @@ export function AdminPanel({
                   </div>
                   <div>
                     <label className="block font-semibold text-[#E2E8F0] mb-1">
-                      প্রতি ভিউয়ে মালিকের কয়েন খরচ
+                      {L('প্রতি ভিউয়ে মালিকের কয়েন খরচ', 'Owner Cost Per View (Coins)', 'प्रति व्यू मालिक का खर्च (कॉइन्स)')}
                     </label>
                     <input
                       type="number"
@@ -1848,7 +2078,7 @@ export function AdminPanel({
                   </div>
                   <div>
                     <label className="block font-semibold text-[#E2E8F0] mb-1">
-                      নতুন ইউজার ওয়েলকাম বোনাস (Coins)
+                      {L('নতুন ইউজার ওয়েলকাম বোনাস (Coins)', 'Welcome Bonus (Coins)', 'नया यूज़र वेलकम बोनस (कॉइन्स)')}
                     </label>
                     <input
                       type="number"
@@ -1864,7 +2094,11 @@ export function AdminPanel({
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block font-semibold text-[#E2E8F0] mb-1">
-                      শো হওয়ার আগে মিনিমাম ৫টি লিংক শর্ত
+                      {L(
+                        'শো হওয়ার আগে মিনিমাম ৫টি লিংক শর্ত',
+                        'Require Minimum 5 Links Before Receiving Views',
+                        'व्यूज पाने से पहले न्यूनतम 5 लिंक की शर्त'
+                      )}
                     </label>
                     <select
                       value={settingsForm.require_min_5_links}
@@ -1876,20 +2110,28 @@ export function AdminPanel({
                       }
                       className="game-input w-full h-10 px-3"
                     >
-                      <option value="false">বন্ধ (১টি লিংক দিলেই শো হবে)</option>
-                      <option value="true">চালু (কমপক্ষে ৫টি লিংক লাগবে)</option>
+                      <option value="false">
+                        {L('বন্ধ (১টি লিংক দিলেই শো হবে)', 'Off (Show with just 1 link)', 'बंद (1 लिंक से ही दिखेगा)')}
+                      </option>
+                      <option value="true">
+                        {L('চালু (কমপক্ষে ৫টি লিংক লাগবে)', 'On (At least 5 links required)', 'चालू (कम से कम 5 लिंक ज़रूरी)')}
+                      </option>
                     </select>
                   </div>
 
                   {/* Auto-Play Subscription Control Section */}
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66]">
                     <p className="font-bold text-[#4ADE80] mb-2">
-                      অটো-প্লে সাবস্ক্রিপশন কন্ট্রোল ও প্রাইস
+                      {L(
+                        'অটো-প্লে সাবস্ক্রিপশন কন্ট্রোল ও প্রাইস',
+                        'Auto-Play Subscription Control & Pricing',
+                        'ऑटो-प्ले सब्सक्रिप्शन नियंत्रण और कीमतें'
+                      )}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          অটো-প্লে সাবস্ক্রিপশন সিস্টেম
+                          {L('অটো-প্লে সাবস্ক্রিপশন সিস্টেম', 'Auto-Play Subscription System', 'ऑटो-प्ले सब्सक्रिप्शन सिस्टम')}
                         </label>
                         <select
                           value={settingsForm.auto_play_enabled}
@@ -1901,13 +2143,15 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-10 px-3"
                         >
-                          <option value="true">চালু (Users কিনতে ও চালাতে পারবে)</option>
-                          <option value="false">বন্ধ (Disabled)</option>
+                          <option value="true">
+                            {L('চালু (Users কিনতে ও চালাতে পারবে)', 'Enabled (Users can buy & use)', 'सक्रिय (खरीद व उपयोग संभव)')}
+                          </option>
+                          <option value="false">{L('বন্ধ (Disabled)', 'Disabled', 'बंद (Disabled)')}</option>
                         </select>
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          কয়েন দিয়ে সাবস্ক্রিপশন কেনা
+                          {L('কয়েন দিয়ে সাবস্ক্রিপশন কেনা', 'Allow Subscription via Coins', 'कॉइन्स से सब्सक्रिप्शन खरीद')}
                         </label>
                         <select
                           value={settingsForm.allow_coin_subscription}
@@ -1919,14 +2163,18 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-10 px-3"
                         >
-                          <option value="true">চালু (কয়েন + বিকাশ/নগদ)</option>
-                          <option value="false">বন্ধ (শুধুমাত্র বিকাশ/নগদ টাকা)</option>
+                          <option value="true">
+                            {L('চালু (কয়েন + বিকাশ/নগদ)', 'Enabled (Coins + bKash/Nagad)', 'सक्रिय (कॉइन्स + bKash/Nagad)')}
+                          </option>
+                          <option value="false">
+                            {L('বন্ধ (শুধুমাত্র বিকাশ/নগদ টাকা)', 'Off (bKash/Nagad only)', 'बंद (केवल bKash/Nagad)')}
+                          </option>
                         </select>
                       </div>
 
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          প্ল্যান ১ — দিন (Days)
+                          {L('প্ল্যান ১ — দিন (Days)', 'Plan 1 — Days', 'प्लान 1 — दिन (Days)')}
                         </label>
                         <input
                           type="number"
@@ -1940,7 +2188,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          প্ল্যান ১ — প্রাইস (BDT টাকা)
+                          {L('প্ল্যান ১ — প্রাইস (BDT টাকা)', 'Plan 1 — Price (BDT)', 'प्लान 1 — कीमत (BDT)')}
                         </label>
                         <input
                           type="number"
@@ -1955,7 +2203,7 @@ export function AdminPanel({
 
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          প্ল্যান ২ — দিন (Days)
+                          {L('প্ল্যান ২ — দিন (Days)', 'Plan 2 — Days', 'प्लान 2 — दिन (Days)')}
                         </label>
                         <input
                           type="number"
@@ -1969,7 +2217,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          প্ল্যান ২ — প্রাইস (BDT টাকা)
+                          {L('প্ল্যান ২ — প্রাইস (BDT টাকা)', 'Plan 2 — Price (BDT)', 'प्लान 2 — कीमत (BDT)')}
                         </label>
                         <input
                           type="number"
@@ -1984,7 +2232,7 @@ export function AdminPanel({
 
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          প্ল্যান ৩ — দিন (Days)
+                          {L('প্ল্যান ৩ — দিন (Days)', 'Plan 3 — Days', 'प्लान 3 — दिन (Days)')}
                         </label>
                         <input
                           type="number"
@@ -1998,7 +2246,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          প্ল্যান ৩ — প্রাইস (BDT টাকা)
+                          {L('প্ল্যান ৩ — প্রাইস (BDT টাকা)', 'Plan 3 — Price (BDT)', 'प्लान 3 — कीमत (BDT)')}
                         </label>
                         <input
                           type="number"
@@ -2016,12 +2264,16 @@ export function AdminPanel({
                   {/* Referral, Check-in & Mission Rewards Control Section */}
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66]">
                     <p className="font-bold text-[#4ADE80] mb-2">
-                      রেফারেল, ডেইলি চেক-ইন ও মিশন সেটিংস
+                      {L(
+                        'রেফারেল, ডেইলি চেক-ইন ও মিশন সেটিংস',
+                        'Referral, Daily Check-in & Mission Settings',
+                        'रेफरल, डेली चेक-इन और मिशन सेटिंग्स'
+                      )}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          রেফারেল সাইনআপ বোনাস (Coins)
+                          {L('রেফারেল সাইনআপ বোনাস (Coins)', 'Referral Signup Bonus (Coins)', 'रेफरल साइनअप बोनस (कॉइन्स)')}
                         </label>
                         <input
                           type="number"
@@ -2038,7 +2290,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          রেফারেল লাইফটাইম কমিশন (%)
+                          {L('রেফারেল লাইফটাইম কমিশন (%)', 'Referral Lifetime Commission (%)', 'रेफरल लाइफटाइम कमीशन (%)')}
                         </label>
                         <input
                           type="number"
@@ -2056,7 +2308,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          ডেইলি চেক-ইন বোনাস (Coins)
+                          {L('ডেইলি চেক-ইন বোনাস (Coins)', 'Daily Check-in Bonus (Coins)', 'डेली चेक-इन बोनस (कॉइन्स)')}
                         </label>
                         <input
                           type="number"
@@ -2073,7 +2325,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          ডেইলি মিশন টার্গেট (কতটি এড)
+                          {L('ডেইলি মিশন টার্গেট (কতটি এড)', 'Daily Mission Target (Ads)', 'डेली मिशन लक्ष्य (विज्ञापन)')}
                         </label>
                         <input
                           type="number"
@@ -2090,7 +2342,7 @@ export function AdminPanel({
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          ডেইলি মিশন সম্পন্ন করলে বোনাস (Coins)
+                          {L('ডেইলি মিশন সম্পন্ন করলে বোনাস (Coins)', 'Daily Mission Reward (Coins)', 'डेली मिशन रिवॉर्ड (कॉइन्स)')}
                         </label>
                         <input
                           type="number"
@@ -2107,7 +2359,11 @@ export function AdminPanel({
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          একই ডিভাইস বা একই IP থেকে রেফারেল নিয়ন্ত্রণ
+                          {L(
+                            'একই ডিভাইস বা একই IP থেকে রেফারেল নিয়ন্ত্রণ',
+                            'Same-Device / Same-IP Anti-Fraud Referral Block',
+                            'एक ही डिवाइस या IP से रेफरल रोक'
+                          )}
                         </label>
                         <select
                           value={settingsForm.prevent_same_ip_device_referral ?? 'true'}
@@ -2120,9 +2376,15 @@ export function AdminPanel({
                           className="game-input w-full h-10 px-3"
                         >
                           <option value="true">
-                            চালু (একই ডিভাইস বা IP থেকে রেফারেল বোনাস কাউন্ট হবে না)
+                            {L(
+                              'চালু (একই ডিভাইস বা IP থেকে রেফারেল বোনাস কাউন্ট হবে না)',
+                              'On (Block same-device or same-IP referral bonus)',
+                              'चालू (एक ही डिवाइस/IP पर रेफरल बोनस नहीं मिलेगा)'
+                            )}
                           </option>
-                          <option value="false">বন্ধ (সব রেফারেল কাউন্ট হবে)</option>
+                          <option value="false">
+                            {L('বন্ধ (সব রেফারেল কাউন্ট হবে)', 'Off (Allow all referrals)', 'बंद (सभी रेफरल गिने जाएंगे)')}
+                          </option>
                         </select>
                       </div>
                     </div>
@@ -2131,12 +2393,20 @@ export function AdminPanel({
                   {/* Hourly Click Limit & Ad-Click Enforcement Section */}
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66]">
                     <p className="font-bold text-[#4ADE80] mb-2">
-                      ১ ঘন্টার ক্লিক লিমিট, কুলডাউন ও এড-ক্লিক নিয়ম
+                      {L(
+                        '১ ঘন্টার ক্লিক লিমিট, কুলডাউন ও এড-ক্লিক নিয়ম',
+                        'Hourly Click Limit, Cooldown & Ad-Click Rules',
+                        '1 घंटे की क्लिक सीमा, कूलडाउन और विज्ञापन-क्लिक नियम'
+                      )}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          ১ ঘন্টায় সর্বোচ্চ ক্লিক (0 = আনলিমিটেড)
+                          {L(
+                            '১ ঘন্টায় সর্বোচ্চ ক্লিক (0 = আনলিমিটেড)',
+                            'Max Clicks/Hour (0 = Unlimited)',
+                            '1 घंटे में अधिकतम क्लिक (0 = असीमित)'
+                          )}
                         </label>
                         <input
                           type="number"
@@ -2153,7 +2423,11 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          একই এড পুনরায় দেখার বিরতি (মিনিট)
+                          {L(
+                            'একই এড পুনরায় দেখার বিরতি (মিনিট)',
+                            'Same-Ad Cooldown (Minutes)',
+                            'एक ही विज्ञापन कूलडाउन (मिनट)'
+                          )}
                         </label>
                         <input
                           type="number"
@@ -2170,7 +2444,11 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          ম্যানুয়াল এডে ক্লিক বাধ্যতামূলক?
+                          {L(
+                            'ম্যানুয়াল এডে ক্লিক বাধ্যতামূলক?',
+                            'Require Manual Ad Click?',
+                            'मैनुअल विज्ञापन क्लिक अनिवार्य?'
+                          )}
                         </label>
                         <select
                           value={settingsForm.require_ad_click}
@@ -2182,8 +2460,12 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-10 px-3"
                         >
-                          <option value="true">হ্যাঁ (এডে ক্লিক করাই লাগবে)</option>
-                          <option value="false">না (শুধু টাইমার দেখলেই হবে)</option>
+                          <option value="true">
+                            {L('হ্যাঁ (এডে ক্লিক করাই লাগবে)', 'Yes (Click required)', 'हाँ (क्लिक ज़रूरी है)')}
+                          </option>
+                          <option value="false">
+                            {L('না (শুধু টাইমার দেখলেই হবে)', 'No (Timer only)', 'नहीं (केवल टाइमर)')}
+                          </option>
                         </select>
                       </div>
                     </div>
@@ -2192,58 +2474,72 @@ export function AdminPanel({
                   {/* Per-Duration Reward & Owner Cost Table */}
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66]">
                     <p className="font-bold text-[#4ADE80] mb-1">
-                      সেকেন্ড অনুযায়ী এড দেখা ও এড দেওয়ার কয়েন সেটিংস
+                      {L(
+                        'সেকেন্ড অনুযায়ী এড দেখা ও এড দেওয়ার কয়েন সেটিংস',
+                        'Per-Duration Viewer Reward & Owner Cost Settings',
+                        'अवधि के अनुसार दर्शक रिवॉर्ड और मालिक खर्च सेटिंग्स'
+                      )}
                     </p>
                     <p className="text-[11px] text-[#CBD5E1] mb-3">
-                      কোন সেকেন্ডের এড দেখলে ইউজার কত কয়েন পাবে এবং এড দিতে মালিকের কত কয়েন খরচ হবে তা নির্ধারণ করুন।
+                      {L(
+                        'কোন সেকেন্ডের এড দেখলে ইউজার কত কয়েন পাবে এবং এড দিতে মালিকের কত কয়েন খরচ হবে তা নির্ধারণ করুন।',
+                        'Set how many coins viewers earn and link owners spend for each ad duration.',
+                        'प्रत्येक विज्ञापन अवधि के लिए दर्शक को मिलने वाले और मालिक के खर्च होने वाले कॉइन्स तय करें।'
+                      )}
                     </p>
                     <div className="game-subpanel overflow-hidden">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-[#0D1526] text-[#CBD5E1] border-b border-[#2B3E66]">
                           <tr>
-                            <th className="py-2.5 px-3 font-bold">সময় (সেকেন্ড)</th>
-                            <th className="py-2.5 px-3 font-bold">দেখলে পাবে (Coins)</th>
-                            <th className="py-2.5 px-3 font-bold">এড দিতে খরচ (Coins/ভিউ)</th>
+                            <th className="py-2.5 px-3 font-bold">
+                              {L('সময় (সেকেন্ড)', 'Duration (sec)', 'समय (सेकंड)')}
+                            </th>
+                            <th className="py-2.5 px-3 font-bold">
+                              {L('দেখলে পাবে (Coins)', 'Viewer Reward (Coins)', 'देखने पर (कॉइन्स)')}
+                            </th>
+                            <th className="py-2.5 px-3 font-bold">
+                              {L('এড দিতে খরচ (Coins/ভিউ)', 'Owner Cost (Coins/view)', 'मालिक खर्च (कॉइन्स/व्यू)')}
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#253659]">
                           {(
                             [
                               {
-                                label: '১০ সেকেন্ড',
+                                sec: '10',
                                 rewardKey: 'reward_10s_coins',
                                 costKey: 'cost_10s_coins',
                               },
                               {
-                                label: '১৫ সেকেন্ড',
+                                sec: '15',
                                 rewardKey: 'reward_15s_coins',
                                 costKey: 'cost_15s_coins',
                               },
                               {
-                                label: '২০ সেকেন্ড',
+                                sec: '20',
                                 rewardKey: 'reward_20s_coins',
                                 costKey: 'cost_20s_coins',
                               },
                               {
-                                label: '৩০ সেকেন্ড',
+                                sec: '30',
                                 rewardKey: 'reward_30s_coins',
                                 costKey: 'cost_30s_coins',
                               },
                               {
-                                label: '৪৫ সেকেন্ড',
+                                sec: '45',
                                 rewardKey: 'reward_45s_coins',
                                 costKey: 'cost_45s_coins',
                               },
                               {
-                                label: '৬০ সেকেন্ড',
+                                sec: '60',
                                 rewardKey: 'reward_60s_coins',
                                 costKey: 'cost_60s_coins',
                               },
                             ] as const
                           ).map((row) => (
-                            <tr key={row.label}>
-                              <td className="py-2 px-3 font-bold text-white whitespace-nowrap">
-                                {row.label}
+                            <tr key={row.sec}>
+                              <td className="py-2 px-3 font-bold text-white whitespace-nowrap font-mono-num">
+                                {row.sec} {t('sec_unit')}
                               </td>
                               <td className="py-2 px-3">
                                 <input
@@ -2284,11 +2580,19 @@ export function AdminPanel({
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
                     <p className="font-bold text-[#38BDF8] flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4" />
-                      হোম পেইজ লাইভ নোটিস ও লাকি স্পিন সেটিংস
+                      {L(
+                        'হোম পেইজ লাইভ নোটিস ও লাকি স্পিন সেটিংস',
+                        'Home Live Notice & Lucky Spin Settings',
+                        'होम लाइव नोटिस और लकी स्पिन सेटिंग्स'
+                      )}
                     </p>
                     <div>
                       <label className="block font-semibold text-[#E2E8F0] mb-1">
-                        হোম পেইজ লাইভ নোটিস ব্যানার (খালি রাখলে দেখাবে না)
+                        {L(
+                          'হোম পেইজ লাইভ নোটিস ব্যানার (খালি রাখলে দেখাবে না)',
+                          'Home Live Notice Banner (leave empty to hide)',
+                          'होम लाइव नोटिस बैनर (छुपाने के लिए खाली छोड़ें)'
+                        )}
                       </label>
                       <input
                         type="text"
@@ -2300,14 +2604,18 @@ export function AdminPanel({
                             site_notice_text: e.target.value,
                           })
                         }
-                        placeholder="যেমন: আজ বিকাশ পেমেন্ট ১০০% চালু আছে — সবাই দ্রুত উইথড্র দিন!"
+                        placeholder={L(
+                          'যেমন: আজ বিকাশ পেমেন্ট ১০০% চালু আছে — সবাই দ্রুত উইথড্র দিন!',
+                          'e.g., bKash payouts active 100% today — withdraw anytime!',
+                          'जैसे: आज पेमेंट 100% चालू है — तुरंत निकासी करें!'
+                        )}
                         className="game-input w-full h-10 px-3 text-sm"
                       />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          লাকি স্পিন হুইল
+                          {L('লাকি স্পিন হুইল', 'Lucky Spin Wheel', 'लकी स्पिन व्हील')}
                         </label>
                         <select
                           value={settingsForm.spin_enabled ?? 'true'}
@@ -2319,13 +2627,13 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-10 px-3"
                         >
-                          <option value="true">চালু</option>
-                          <option value="false">বন্ধ</option>
+                          <option value="true">{L('চালু', 'Enabled', 'चालू')}</option>
+                          <option value="false">{L('বন্ধ', 'Disabled', 'बंद')}</option>
                         </select>
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          দৈনিক ফ্রি স্পিন টিকিট
+                          {L('দৈনিক ফ্রি স্পিন টিকিট', 'Daily Free Spin Tickets', 'दैनिक मुफ्त स्पिन टिकट')}
                         </label>
                         <input
                           type="number"
@@ -2343,7 +2651,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          কত এডে ১টি ফ্রি স্পিন?
+                          {L('কত এডে ১টি ফ্রি স্পিন?', 'Ads Per Free Spin', 'कितने विज्ञापन पर 1 स्पिन?')}
                         </label>
                         <input
                           type="number"
@@ -2366,12 +2674,16 @@ export function AdminPanel({
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
                     <p className="font-bold text-[#FBBF24] flex items-center gap-1.5">
                       <Package className="w-4 h-4" />
-                      ট্রেজার বক্স ও সাপ্তাহিক লিডারবোর্ড পুরস্কার পুল
+                      {L(
+                        'ট্রেজার বক্স ও সাপ্তাহিক লিডারবোর্ড পুরস্কার পুল',
+                        'Treasure Box & Weekly Leaderboard Prize Pool',
+                        'ट्रेज़र बॉक्स और साप्ताहिक लीडरबोर्ड पुरस्कार पूल'
+                      )}
                     </p>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          ট্রেজার বক্স
+                          {L('ট্রেজার বক্স', 'Treasure Box', 'ट्रेज़र बॉक्स')}
                         </label>
                         <select
                           value={settingsForm.mystery_box_enabled ?? 'true'}
@@ -2383,13 +2695,13 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-10 px-3"
                         >
-                          <option value="true">চালু</option>
-                          <option value="false">বন্ধ</option>
+                          <option value="true">{L('চালু', 'Enabled', 'चालू')}</option>
+                          <option value="false">{L('বন্ধ', 'Disabled', 'बंद')}</option>
                         </select>
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          বিরতি (মিনিট)
+                          {L('বিরতি (মিনিট)', 'Cooldown (min)', 'कूलडाउन (मिनट)')}
                         </label>
                         <input
                           type="number"
@@ -2407,7 +2719,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          সর্বনিম্ন কয়েন
+                          {L('সর্বনিম্ন কয়েন', 'Min Coins', 'न्यूनतम कॉइन्स')}
                         </label>
                         <input
                           type="number"
@@ -2424,7 +2736,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          সর্বোচ্চ কয়েন
+                          {L('সর্বোচ্চ কয়েন', 'Max Coins', 'अधिकतम कॉइन्स')}
                         </label>
                         <input
                           type="number"
@@ -2444,7 +2756,7 @@ export function AdminPanel({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          সাপ্তাহিক পুরস্কার
+                          {L('সাপ্তাহিক পুরস্কার', 'Weekly Prizes', 'साप्ताहिक पुरस्कार')}
                         </label>
                         <select
                           value={settingsForm.weekly_prize_enabled ?? 'true'}
@@ -2456,13 +2768,13 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-10 px-3"
                         >
-                          <option value="true">চালু</option>
-                          <option value="false">বন্ধ</option>
+                          <option value="true">{L('চালু', 'Enabled', 'चालू')}</option>
+                          <option value="false">{L('বন্ধ', 'Disabled', 'बंद')}</option>
                         </select>
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          ১ম স্থান পুরস্কার
+                          {L('১ম স্থান পুরস্কার', '1st Place Prize', 'प्रथम स्थान पुरस्कार')}
                         </label>
                         <input
                           type="number"
@@ -2479,7 +2791,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          ২য় স্থান পুরস্কার
+                          {L('২য় স্থান পুরস্কার', '2nd Place Prize', 'द्वितीय स्थान पुरस्कार')}
                         </label>
                         <input
                           type="number"
@@ -2496,7 +2808,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          ৩য় স্থান পুরস্কার
+                          {L('৩য় স্থান পুরস্কার', '3rd Place Prize', 'तृतीय स्थान पुरस्कार')}
                         </label>
                         <input
                           type="number"
@@ -2517,13 +2829,17 @@ export function AdminPanel({
                   {/* Ad Boost & VIP Level Settings Section */}
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
                     <p className="font-bold text-[#FBBF24]">
-                      এড বুস্ট ও VIP লেভেল সেটিংস (Bronze / Silver / Gold)
+                      {L(
+                        'এড বুস্ট ও VIP লেভেল সেটিংস (Bronze / Silver / Gold)',
+                        'Ad Boost & VIP Tier Settings (Bronze / Silver / Gold)',
+                        'विज्ञापन Boost और VIP लेवल सेटिंग्स (Bronze / Silver / Gold)'
+                      )}
                     </p>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          এড বুস্ট খরচ (Coins)
+                          {L('এড বুস্ট খরচ (Coins)', 'Ad Boost Cost (Coins)', 'विज्ञापन Boost खर्च (कॉइन्स)')}
                         </label>
                         <input
                           type="number"
@@ -2540,7 +2856,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          বুস্ট মেয়াদ (ঘন্টা)
+                          {L('বুস্ট মেয়াদ (ঘন্টা)', 'Boost Duration (Hours)', 'Boost अवधि (घंटे)')}
                         </label>
                         <input
                           type="number"
@@ -2557,7 +2873,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          Bronze উইথড্র ফি (%)
+                          {L('Bronze উইথড্র ফি (%)', 'Bronze Withdraw Fee (%)', 'Bronze निकासी शुल्क (%)')}
                         </label>
                         <input
                           type="number"
@@ -2577,11 +2893,13 @@ export function AdminPanel({
                     </div>
 
                     <div className="game-subpanel p-3.5 space-y-2.5">
-                      <p className="font-bold text-[#E2E8F0]">Silver VIP শর্ত ও সুবিধা</p>
+                      <p className="font-bold text-[#E2E8F0]">
+                        {L('Silver VIP শর্ত ও সুবিধা', 'Silver VIP Requirements & Perks', 'Silver VIP शर्तें और लाभ')}
+                      </p>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <div>
                           <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1">
-                            মোট এড দেখা
+                            {L('মোট এড দেখা', 'Total Ads Viewed', 'कुल विज्ञापन देखे')}
                           </label>
                           <input
                             type="number"
@@ -2595,7 +2913,7 @@ export function AdminPanel({
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1">
-                            অথবা মোট রেফার
+                            {L('অথবা মোট রেফার', 'Or Total Referrals', 'या कुल रेफरल')}
                           </label>
                           <input
                             type="number"
@@ -2609,7 +2927,7 @@ export function AdminPanel({
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1">
-                            প্রতি এডে বোনাস (%)
+                            {L('প্রতি এডে বোনাস (%)', 'Bonus Per Ad (%)', 'प्रति विज्ञापन बोनस (%)')}
                           </label>
                           <input
                             type="number"
@@ -2627,7 +2945,7 @@ export function AdminPanel({
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1">
-                            উইথড্র ফি (%)
+                            {L('উইথড্র ফি (%)', 'Withdraw Fee (%)', 'निकासी शुल्क (%)')}
                           </label>
                           <input
                             type="number"
@@ -2648,11 +2966,13 @@ export function AdminPanel({
                     </div>
 
                     <div className="rounded-xl bg-[#242017] border-2 border-[#F59E0B]/40 p-3.5 space-y-2.5">
-                      <p className="font-bold text-[#FBBF24]">Gold VIP শর্ত ও সুবিধা</p>
+                      <p className="font-bold text-[#FBBF24]">
+                        {L('Gold VIP শর্ত ও সুবিধা', 'Gold VIP Requirements & Perks', 'Gold VIP शर्तें और लाभ')}
+                      </p>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <div>
                           <label className="block text-[11px] font-semibold text-[#FEF3C7] mb-1">
-                            মোট এড দেখা
+                            {L('মোট এড দেখা', 'Total Ads Viewed', 'कुल विज्ञापन देखे')}
                           </label>
                           <input
                             type="number"
@@ -2666,7 +2986,7 @@ export function AdminPanel({
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-[#FEF3C7] mb-1">
-                            অথবা মোট রেফার
+                            {L('অথবা মোট রেফার', 'Or Total Referrals', 'या कुल रेफरल')}
                           </label>
                           <input
                             type="number"
@@ -2680,7 +3000,7 @@ export function AdminPanel({
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-[#FEF3C7] mb-1">
-                            প্রতি এডে বোনাস (%)
+                            {L('প্রতি এডে বোনাস (%)', 'Bonus Per Ad (%)', 'प्रति विज्ञापन बोनस (%)')}
                           </label>
                           <input
                             type="number"
@@ -2698,7 +3018,7 @@ export function AdminPanel({
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-[#FEF3C7] mb-1">
-                            উইথড্র ফি (%)
+                            {L('উইথড্র ফি (%)', 'Withdraw Fee (%)', 'निकासी शुल्क (%)')}
                           </label>
                           <input
                             type="number"
@@ -2723,12 +3043,16 @@ export function AdminPanel({
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
                     <p className="font-bold text-[#FBBF24] flex items-center gap-1.5">
                       <Brain className="w-4 h-4" />
-                      র‍্যাফেল জ্যাকপট, কুইজ ও ট্যাপ মাইনার সেটিংস
+                      {L(
+                        'র‍্যাফেল জ্যাকপট, কুইজ ও ট্যাপ মাইনার সেটিংস',
+                        'Raffle Jackpot, Quiz & Tap Miner Settings',
+                        'रैफ़ल जैकपॉट, क्विज़ और टैप माइनर सेटिंग्स'
+                      )}
                     </p>
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          র‍্যাফেল ড্র
+                          {L('র‍্যাফেল ড্র', 'Raffle Draw', 'रैफ़ल ड्रॉ')}
                         </label>
                         <select
                           value={settingsForm.raffle_enabled ?? 'true'}
@@ -2737,13 +3061,13 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-9 px-2"
                         >
-                          <option value="true">চালু</option>
-                          <option value="false">বন্ধ</option>
+                          <option value="true">{L('চালু', 'Enabled', 'चालू')}</option>
+                          <option value="false">{L('বন্ধ', 'Disabled', 'बंद')}</option>
                         </select>
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          টিকিট মূল্য
+                          {L('টিকিট মূল্য', 'Ticket Cost', 'टिकट मूल्य')}
                         </label>
                         <input
                           type="number"
@@ -2757,7 +3081,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          বেস পুল
+                          {L('বেস পুল', 'Base Pool', 'बेस पूल')}
                         </label>
                         <input
                           type="number"
@@ -2771,7 +3095,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          হাউস কাট (%)
+                          {L('হাউস কাট (%)', 'House Cut (%)', 'हाउस कट (%)')}
                         </label>
                         <input
                           type="number"
@@ -2786,7 +3110,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          সর্বোচ্চ টিকিট
+                          {L('সর্বোচ্চ টিকিট', 'Max Tickets', 'अधिकतम टिकट')}
                         </label>
                         <input
                           type="number"
@@ -2806,7 +3130,7 @@ export function AdminPanel({
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          ডেইলি কুইজ
+                          {L('ডেইলি কুইজ', 'Daily Quiz', 'डेली क्विज़')}
                         </label>
                         <select
                           value={settingsForm.quiz_enabled ?? 'true'}
@@ -2815,13 +3139,13 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-9 px-2.5"
                         >
-                          <option value="true">চালু</option>
-                          <option value="false">বন্ধ</option>
+                          <option value="true">{L('চালু', 'Enabled', 'चालू')}</option>
+                          <option value="false">{L('বন্ধ', 'Disabled', 'बंद')}</option>
                         </select>
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          দৈনিক প্রশ্ন লিমিট
+                          {L('দৈনিক প্রশ্ন লিমিট', 'Daily Questions Limit', 'दैनिक प्रश्न सीमा')}
                         </label>
                         <input
                           type="number"
@@ -2836,7 +3160,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          সঠিক উত্তরে কয়েন
+                          {L('সঠিক উত্তরে কয়েন', 'Coins Per Answer', 'सही उत्तर पर कॉइन्स')}
                         </label>
                         <input
                           type="number"
@@ -2850,7 +3174,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          ট্যাপ মাইনিং গেম
+                          {L('ট্যাপ মাইনিং গেম', 'Tap Miner Game', 'टैप माइनिंग गेम')}
                         </label>
                         <select
                           value={settingsForm.tap_game_enabled ?? 'true'}
@@ -2859,13 +3183,13 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-9 px-2.5"
                         >
-                          <option value="true">চালু</option>
-                          <option value="false">বন্ধ</option>
+                          <option value="true">{L('চালু', 'Enabled', 'चालू')}</option>
+                          <option value="false">{L('বন্ধ', 'Disabled', 'बंद')}</option>
                         </select>
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          বিরতি (মিনিট)
+                          {L('বিরতি (মিনিট)', 'Cooldown (min)', 'कूलडाउन (मिनट)')}
                         </label>
                         <input
                           type="number"
@@ -2882,7 +3206,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[#E2E8F0] mb-1">
-                          সর্বোচ্চ কয়েন
+                          {L('সর্বোচ্চ কয়েন', 'Max Coins', 'अधिकतम कॉइन्स')}
                         </label>
                         <input
                           type="number"
@@ -2901,12 +3225,16 @@ export function AdminPanel({
                   <div className="sm:col-span-2 pt-3 border-t border-[#2B3E66] space-y-3">
                     <p className="font-bold text-[#38BDF8] flex items-center gap-1.5">
                       <Wrench className="w-4 h-4" />
-                      মেইনটেন্যান্স মোড ও প্রোমো পপ-আপ ব্যানার
+                      {L(
+                        'মেইনটেন্যান্স মোড ও প্রোমো পপ-আপ ব্যানার',
+                        'Maintenance Mode & Promo Popup Banner',
+                        'मेंटेनेंस मोड और प्रोमो पॉप-अप बैनर'
+                      )}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          মেইনটেন্যান্স মোড
+                          {L('মেইনটেন্যান্স মোড', 'Maintenance Mode', 'मेंटेनेंस मोड')}
                         </label>
                         <select
                           value={settingsForm.maintenance_mode ?? 'false'}
@@ -2915,13 +3243,15 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-10 px-3"
                         >
-                          <option value="false">বন্ধ (সাইট লাইভ)</option>
-                          <option value="true">চালু (শুধু অ্যাডমিন ঢুকতে পারবে)</option>
+                          <option value="false">{L('বন্ধ (সাইট লাইভ)', 'Off (Site Live)', 'बंद (साइट लाइव)')}</option>
+                          <option value="true">
+                            {L('চালু (শুধু অ্যাডমিন ঢুকতে পারবে)', 'On (Admin Only)', 'चालू (केवल एडमिन के लिए)')}
+                          </option>
                         </select>
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          মেইনটেন্যান্স বার্তা
+                          {L('মেইনটেন্যান্স বার্তা', 'Maintenance Message', 'मेंटेनेंस संदेश')}
                         </label>
                         <input
                           type="text"
@@ -2941,7 +3271,7 @@ export function AdminPanel({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          ওয়েলকাম / প্রোমো পপ-আপ
+                          {L('ওয়েলকাম / প্রোমো পপ-আপ', 'Welcome / Promo Popup', 'वेलकम / प्रोमो पॉप-अप')}
                         </label>
                         <select
                           value={settingsForm.popup_enabled ?? 'false'}
@@ -2950,13 +3280,15 @@ export function AdminPanel({
                           }
                           className="game-input w-full h-10 px-3"
                         >
-                          <option value="false">বন্ধ</option>
-                          <option value="true">চালু (১০ সেকেন্ড পর দেখাবে)</option>
+                          <option value="false">{L('বন্ধ', 'Off', 'बंद')}</option>
+                          <option value="true">
+                            {L('চালু (১০ সেকেন্ড পর দেখাবে)', 'On (Shows after 10s)', 'चालू (10 सेकंड बाद दिखेगा)')}
+                          </option>
                         </select>
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          পপ-আপ টাইটেল
+                          {L('পপ-আপ টাইটেল', 'Popup Title', 'पॉप-अप शीर्षक')}
                         </label>
                         <input
                           type="text"
@@ -2970,7 +3302,7 @@ export function AdminPanel({
                       </div>
                       <div>
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          বাটনের লেখা (CTA)
+                          {L('বাটনের লেখা (CTA)', 'Button Label (CTA)', 'बटन का टेक्स्ट (CTA)')}
                         </label>
                         <input
                           type="text"
@@ -2984,7 +3316,7 @@ export function AdminPanel({
                       </div>
                       <div className="sm:col-span-3">
                         <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          পপ-আপ বিস্তারিত মেসেজ
+                          {L('পপ-আপ বিস্তারিত মেসেজ', 'Popup Message Details', 'पॉप-अप विस्तृत संदेश')}
                         </label>
                         <input
                           type="text"
@@ -3015,7 +3347,7 @@ export function AdminPanel({
                     <div className="flex items-center gap-2">
                       <Zap className="w-4 h-4 text-[#FBBF24] fill-[#FBBF24]" />
                       <h2 className="text-sm font-bold text-white">
-                        হ্যাপি আওয়ার (2x বোনাস টাইম)
+                        {L('হ্যাপি আওয়ার (2x বোনাস টাইম)', 'Happy Hour (Bonus Multiplier)', 'हैप्पी आवर (बोनस समय)')}
                       </h2>
                     </div>
                     {(() => {
@@ -3028,47 +3360,51 @@ export function AdminPanel({
                           }`}
                         >
                           {active
-                            ? `${settingsForm.happy_hour_multiplier || '2'}x চালু`
-                            : 'বন্ধ আছে'}
+                            ? `${settingsForm.happy_hour_multiplier || '2'}x ${L('চালু', 'Live', 'चालू')}`
+                            : L('বন্ধ আছে', 'Inactive', 'बंद है')}
                         </span>
                       );
                     })()}
                   </div>
 
                   <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    চালু করলে নির্ধারিত সময়ের জন্য হোম পেইজের সব এড দেখলে ইউজাররা গুণিতক কয়েন বোনাস পাবেন এবং সবার কাছে নোটিফিকেশন যাবে।
+                    {L(
+                      'চালু করলে নির্ধারিত সময়ের জন্য হোম পেইজের সব এড দেখলে ইউজাররা গুণিতক কয়েন বোনাস পাবেন এবং সবার কাছে নোটিফিকেশন যাবে।',
+                      'When active, viewers earn multiplied coins on every ad for the selected hours and receive a live notification.',
+                      'सक्रिय करने पर चुने हुए समय के लिए सभी विज्ञापनों पर गुणित कॉइन बोनस मिलेगा और सभी यूज़र्स को नोटिफिकेशन जाएगा।'
+                    )}
                   </p>
 
                   <div className="grid grid-cols-2 gap-2.5 text-xs">
                     <div>
                       <label className="block font-semibold text-[#E2E8F0] mb-1">
-                        বোনাস গুণিতক
+                        {L('বোনাস গুণিতক', 'Bonus Multiplier', 'बोनस गुणक')}
                       </label>
                       <select
                         value={happyMultInput}
                         onChange={(e) => setHappyMultInput(e.target.value)}
                         className="game-input w-full h-10 px-3 font-mono-num"
                       >
-                        <option value="1.5">1.5x বোনাস</option>
-                        <option value="2">2x (ডাবল)</option>
-                        <option value="3">3x (ট্রিপল)</option>
-                        <option value="5">5x (মেগা)</option>
+                        <option value="1.5">1.5x {L('বোনাস', 'Bonus', 'बोनस')}</option>
+                        <option value="2">2x (Double)</option>
+                        <option value="3">3x (Triple)</option>
+                        <option value="5">5x (Mega)</option>
                       </select>
                     </div>
                     <div>
                       <label className="block font-semibold text-[#E2E8F0] mb-1">
-                        সময়সীমা (ঘন্টা)
+                        {L('সময়সীমা (ঘন্টা)', 'Duration (Hours)', 'अवधि (घंटे)')}
                       </label>
                       <select
                         value={happyHoursInput}
                         onChange={(e) => setHappyHoursInput(e.target.value)}
                         className="game-input w-full h-10 px-3 font-mono-num"
                       >
-                        <option value="1">১ ঘন্টা</option>
-                        <option value="2">২ ঘন্টা</option>
-                        <option value="6">৬ ঘন্টা</option>
-                        <option value="12">১২ ঘন্টা</option>
-                        <option value="24">২৪ ঘন্টা</option>
+                        <option value="1">1 {L('ঘন্টা', 'Hour', 'घंटा')}</option>
+                        <option value="2">2 {L('ঘন্টা', 'Hours', 'घंटे')}</option>
+                        <option value="6">6 {L('ঘন্টা', 'Hours', 'घंटे')}</option>
+                        <option value="12">12 {L('ঘন্টা', 'Hours', 'घंटे')}</option>
+                        <option value="24">24 {L('ঘন্টা', 'Hours', 'घंटे')}</option>
                       </select>
                     </div>
                   </div>
@@ -3081,7 +3417,7 @@ export function AdminPanel({
                       className="game-btn game-btn-gold h-10 text-xs"
                     >
                       <Zap className="w-3.5 h-3.5" />
-                      {togglingHappy ? '...' : 'হ্যাপি আওয়ার চালু'}
+                      {togglingHappy ? '...' : L('হ্যাপি আওয়ার চালু', 'Start Happy Hour', 'हैप्पी आवर शुरू करें')}
                     </button>
                     <button
                       type="button"
@@ -3089,7 +3425,7 @@ export function AdminPanel({
                       onClick={() => void handleSetHappyHour(0)}
                       className="game-btn game-btn-red h-10 text-xs"
                     >
-                      বন্ধ করুন
+                      {t('btn_close')}
                     </button>
                   </div>
                 </div>
@@ -3101,7 +3437,7 @@ export function AdminPanel({
                       <div className="flex items-center gap-2">
                         <Ticket className="w-4 h-4 text-[#FBBF24]" />
                         <h2 className="text-sm font-bold text-white">
-                          র‍্যাফেল জ্যাকপট ড্র কন্ট্রোল
+                          {L('র‍্যাফেল জ্যাকপট ড্র কন্ট্রোল', 'Raffle Jackpot Draw Control', 'रैफ़ल जैकपॉट ड्रॉ नियंत्रण')}
                         </h2>
                       </div>
                       <span className="text-[11px] font-mono-num font-bold text-[#38BDF8]">
@@ -3111,19 +3447,25 @@ export function AdminPanel({
 
                     <div className="grid grid-cols-3 gap-2 text-center text-xs">
                       <div className="game-subpanel p-2.5">
-                        <p className="text-[10px] text-[#94A3B8]">জ্যাকপট পুল</p>
+                        <p className="text-[10px] text-[#94A3B8]">
+                          {L('জ্যাকপট পুল', 'Jackpot Pool', 'जैकपॉट पूल')}
+                        </p>
                         <p className="font-extrabold text-[#FBBF24] font-mono-num">
                           {activeRaffle.jackpot_pool}
                         </p>
                       </div>
                       <div className="game-subpanel p-2.5">
-                        <p className="text-[10px] text-[#94A3B8]">বিক্রিত টিকিট</p>
+                        <p className="text-[10px] text-[#94A3B8]">
+                          {L('বিক্রিত টিকিট', 'Tickets Sold', 'बिके टिकट')}
+                        </p>
                         <p className="font-extrabold text-white font-mono-num">
                           {activeRaffle.total_tickets}
                         </p>
                       </div>
                       <div className="game-subpanel p-2.5">
-                        <p className="text-[10px] text-[#94A3B8]">অংশগ্রহণকারী</p>
+                        <p className="text-[10px] text-[#94A3B8]">
+                          {L('অংশগ্রহণকারী', 'Participants', 'प्रतिभागी')}
+                        </p>
                         <p className="font-extrabold text-[#4ADE80] font-mono-num">
                           {activeRaffle.participants_count}
                         </p>
@@ -3138,15 +3480,21 @@ export function AdminPanel({
                     >
                       <Crown className="w-4 h-4" />
                       {drawingRaffle
-                        ? 'ড্র হচ্ছে...'
+                        ? L('ড্র হচ্ছে...', 'Drawing...', 'ड्रॉ हो रहा है...')
                         : activeRaffle.total_tickets < 1
-                        ? 'এখনো কোনো টিকিট বিক্রি হয়নি'
-                        : 'লটারি ড্র করুন ও বিজয়ী ঘোষণা দিন'}
+                        ? L('এখনো কোনো টিকিট বিক্রি হয়নি', 'No tickets sold yet', 'अभी तक कोई टिकट नहीं बिका')
+                        : L(
+                            'লটারি ড্র করুন ও বিজয়ী ঘোষণা দিন',
+                            'Draw Raffle & Announce Winner',
+                            'रैफ़ल ड्रॉ करें व विजेता घोषित करें'
+                          )}
                     </button>
 
                     {raffleHistory.length > 0 && (
                       <div className="pt-2 border-t border-[#2B3E66] space-y-1.5 text-[11px]">
-                        <p className="font-bold text-[#94A3B8]">সর্বশেষ র‍্যাফেল বিজয়ী</p>
+                        <p className="font-bold text-[#94A3B8]">
+                          {L('সর্বশেষ র‍্যাফেল বিজয়ী', 'Latest Raffle Winners', 'हाल के रैफ़ल विजेता')}
+                        </p>
                         {raffleHistory.slice(0, 3).map((rec) => (
                           <div
                             key={rec.id}
@@ -3171,7 +3519,11 @@ export function AdminPanel({
                     <div className="flex items-center gap-2">
                       <Crown className="w-4 h-4 text-[#FBBF24]" />
                       <h2 className="text-sm font-bold text-white">
-                        সাপ্তাহিক লিডারবোর্ড পুরস্কার বিতরণ
+                        {L(
+                          'সাপ্তাহিক লিডারবোর্ড পুরস্কার বিতরণ',
+                          'Weekly Leaderboard Prize Payout',
+                          'साप्ताहिक लीडरबोर्ड पुरस्कार वितरण'
+                        )}
                       </h2>
                     </div>
                     {currentUser.current_week && (
@@ -3181,7 +3533,11 @@ export function AdminPanel({
                     )}
                   </div>
                   <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    সপ্তাহ শেষ হলে অটোমেটিক পুরস্কার দেওয়া হয়, অথবা চাইলে নিচের বাটনে ক্লিক করে চলতি সপ্তাহের টপ ৩ বিজয়ীকে এখনি পুরস্কার পাঠাতে পারবেন।
+                    {L(
+                      'সপ্তাহ শেষ হলে অটোমেটিক পুরস্কার দেওয়া হয়, অথবা চাইলে নিচের বাটনে ক্লিক করে চলতি সপ্তাহের টপ ৩ বিজয়ীকে এখনি পুরস্কার পাঠাতে পারবেন।',
+                      'Prizes are distributed automatically at the end of the week, or click below to send prizes to the current Top 3 winners now.',
+                      'सप्ताह समाप्त होने पर पुरस्कार अपने आप मिलते हैं, या आप नीचे क्लिक करके इस सप्ताह के शीर्ष 3 विजेताओं को अभी पुरस्कार भेज सकते हैं।'
+                    )}
                   </p>
                   {(() => {
                     const alreadyAwardedCurrent = Boolean(
@@ -3197,17 +3553,27 @@ export function AdminPanel({
                       >
                         <Crown className="w-4 h-4" />
                         {alreadyAwardedCurrent
-                          ? 'চলতি সপ্তাহের পুরস্কার দেওয়া হয়েছে'
+                          ? L(
+                              'চলতি সপ্তাহের পুরস্কার দেওয়া হয়েছে',
+                              'Current Week Already Awarded',
+                              'इस सप्ताह के पुरस्कार दिए जा चुके हैं'
+                            )
                           : awardingWeekly
-                          ? 'বিতরণ হচ্ছে...'
-                          : 'চলতি সপ্তাহের পুরস্কার এখনি দিন'}
+                          ? L('বিতরণ হচ্ছে...', 'Distributing...', 'वितरण हो रहा है...')
+                          : L(
+                              'চলতি সপ্তাহের পুরস্কার এখনি দিন',
+                              'Distribute Weekly Prizes Now',
+                              'साप्ताहिक पुरस्कार अभी भेजें'
+                            )}
                       </button>
                     );
                   })()}
 
                   {weeklyPrizeHistory.length > 0 && (
                     <div className="pt-2 border-t border-[#2B3E66] space-y-2">
-                      <p className="text-[11px] font-bold text-[#94A3B8]">সাম্প্রতিক পুরস্কার ইতিহাস</p>
+                      <p className="text-[11px] font-bold text-[#94A3B8]">
+                        {L('সাম্প্রতিক পুরস্কার ইতিহাস', 'Recent Prize History', 'हाल का पुरस्कार इतिहास')}
+                      </p>
                       {weeklyPrizeHistory.slice(0, 3).map((rec) => (
                         <div
                           key={rec.week}
@@ -3215,7 +3581,9 @@ export function AdminPanel({
                         >
                           <div className="flex items-center justify-between font-mono-num text-[#FBBF24] font-bold">
                             <span>{rec.week}</span>
-                            <span>{rec.winners.length} বিজয়ী</span>
+                            <span>
+                              {rec.winners.length} {L('বিজয়ী', 'winners', 'विजेता')}
+                            </span>
                           </div>
                           <div className="mt-1 space-y-0.5 text-[#CBD5E1]">
                             {rec.winners.map((w) => (
@@ -3224,7 +3592,7 @@ export function AdminPanel({
                                   #{w.rank} {w.name}
                                 </span>
                                 <span className="font-mono-num text-[#4ADE80] shrink-0">
-                                  +{w.prize_coins} কয়েন
+                                  +{w.prize_coins} {t('coins_unit')}
                                 </span>
                               </div>
                             ))}
@@ -3243,13 +3611,17 @@ export function AdminPanel({
                   <div className="flex items-center gap-2">
                     <Bell className="w-4 h-4 text-[#38BDF8]" />
                     <h2 className="text-sm font-bold text-white">
-                      সকল ইউজারকে লাইভ নোটিফিকেশন পাঠান (🔔)
+                      {L(
+                        'সকল ইউজারকে লাইভ নোটিফিকেশন পাঠান (🔔)',
+                        'Send Live Notification to All Users (🔔)',
+                        'सभी यूज़र्स को लाइव नोटिफिकेशन भेजें (🔔)'
+                      )}
                     </h2>
                   </div>
                   <div className="space-y-2.5 text-xs">
                     <div>
                       <label className="block font-semibold text-[#E2E8F0] mb-1">
-                        নোটিফিকেশন শিরোনাম
+                        {L('নোটিফিকেশন শিরোনাম', 'Notification Title', 'नोटिफिकेशन शीर्षक')}
                       </label>
                       <input
                         type="text"
@@ -3257,13 +3629,17 @@ export function AdminPanel({
                         maxLength={80}
                         value={broadcastTitle}
                         onChange={(e) => setBroadcastTitle(e.target.value)}
-                        placeholder="যেমন: নতুন প্রোমো কোড এসেছে!"
+                        placeholder={L(
+                          'যেমন: নতুন প্রোমো কোড এসেছে!',
+                          'e.g., New Promo Code Available!',
+                          'जैसे: नया प्रोमो कोड आ गया है!'
+                        )}
                         className="game-input w-full h-10 px-3"
                       />
                     </div>
                     <div>
                       <label className="block font-semibold text-[#E2E8F0] mb-1">
-                        বিস্তারিত বার্তা
+                        {L('বিস্তারিত বার্তা', 'Message Details', 'संदेश विवरण')}
                       </label>
                       <textarea
                         required
@@ -3271,7 +3647,11 @@ export function AdminPanel({
                         maxLength={240}
                         value={broadcastMessage}
                         onChange={(e) => setBroadcastMessage(e.target.value)}
-                        placeholder="সকল ইউজারদের বেল আইকনে এই বার্তা পৌঁছে যাবে..."
+                        placeholder={L(
+                          'সকল ইউজারদের বেল আইকনে এই বার্তা পৌঁছে যাবে...',
+                          'This message will appear in every user bell inbox...',
+                          'यह संदेश सभी यूज़र्स के बेल आइकन में दिखाई देगा...'
+                        )}
                         className="game-input w-full p-3 resize-none"
                       />
                     </div>
@@ -3282,7 +3662,9 @@ export function AdminPanel({
                     className="game-btn game-btn-blue w-full h-11 text-sm"
                   >
                     <Send className="w-4 h-4" />
-                    {sendingBroadcast ? 'পাঠানো হচ্ছে...' : 'সকলকে নোটিফিকেশন পাঠান'}
+                    {sendingBroadcast
+                      ? L('পাঠানো হচ্ছে...', 'Sending...', 'भेजा जा रहा है...')
+                      : L('সকলকে নোটিফিকেশন পাঠান', 'Send Notification to All', 'सभी को नोटिफिकेशन भेजें')}
                   </button>
                 </form>
 
@@ -3294,14 +3676,18 @@ export function AdminPanel({
                   <div className="flex items-center gap-2">
                     <KeyRound className="w-4 h-4 text-[#FBBF24]" />
                     <h2 className="text-sm font-bold text-white">
-                      অ্যাডমিন পাসওয়ার্ড ও ইমেইল পরিবর্তন
+                      {L(
+                        'অ্যাডমিন পাসওয়ার্ড ও ইমেইল পরিবর্তন',
+                        'Change Admin Email & Password',
+                        'एडमिन ईमेल और पासवर्ड बदलें'
+                      )}
                     </h2>
                   </div>
 
                   <div className="space-y-2.5 text-xs">
                     <div>
                       <label className="block font-semibold text-[#E2E8F0] mb-1">
-                        অ্যাডমিন ইমেইল
+                        {L('অ্যাডমিন ইমেইল', 'Admin Email', 'एडमिन ईमेल')}
                       </label>
                       <input
                         type="email"
@@ -3313,20 +3699,24 @@ export function AdminPanel({
                     </div>
                     <div>
                       <label className="block font-semibold text-[#E2E8F0] mb-1">
-                        বর্তমান পাসওয়ার্ড
+                        {L('বর্তমান পাসওয়ার্ড', 'Current Password', 'वर्तमान पासवर्ड')}
                       </label>
                       <input
                         type="password"
                         required
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
-                        placeholder="বর্তমান পাসওয়ার্ড দিন"
+                        placeholder={L('বর্তমান পাসওয়ার্ড দিন', 'Enter current password', 'वर्तमान पासवर्ड दर्ज करें')}
                         className="game-input w-full h-10 px-3"
                       />
                     </div>
                     <div>
                       <label className="block font-semibold text-[#E2E8F0] mb-1">
-                        নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)
+                        {L(
+                          'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)',
+                          'New Password (min 6 chars)',
+                          'नया पासवर्ड (कम से कम 6 अक्षर)'
+                        )}
                       </label>
                       <input
                         type="password"
@@ -3334,13 +3724,13 @@ export function AdminPanel({
                         minLength={6}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="নতুন পাসওয়ার্ড দিন"
+                        placeholder={L('নতুন পাসওয়ার্ড দিন', 'Enter new password', 'नया पासवर्ड दर्ज करें')}
                         className="game-input w-full h-10 px-3"
                       />
                     </div>
                     <div>
                       <label className="block font-semibold text-[#E2E8F0] mb-1">
-                        নতুন পাসওয়ার্ড আবার দিন
+                        {L('নতুন পাসওয়ার্ড আবার দিন', 'Confirm New Password', 'नया पासवर्ड दोबारा दर्ज करें')}
                       </label>
                       <input
                         type="password"
@@ -3348,7 +3738,7 @@ export function AdminPanel({
                         minLength={6}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="পাসওয়ার্ড নিশ্চিত করুন"
+                        placeholder={L('পাসওয়ার্ড নিশ্চিত করুন', 'Confirm password', 'पासवर्ड की पुष्टि करें')}
                         className="game-input w-full h-10 px-3"
                       />
                     </div>
@@ -3359,7 +3749,9 @@ export function AdminPanel({
                     disabled={changingPass}
                     className="game-btn game-btn-gold w-full h-11 text-sm"
                   >
-                    {changingPass ? 'আপডেট হচ্ছে...' : 'পাসওয়ার্ড পরিবর্তন করুন'}
+                    {changingPass
+                      ? L('আপডেট হচ্ছে...', 'Updating...', 'अपडेट हो रहा है...')
+                      : L('পাসওয়ার্ড পরিবর্তন করুন', 'Update Password', 'पासवर्ड बदलें')}
                   </button>
                 </form>
 
@@ -3369,7 +3761,11 @@ export function AdminPanel({
                     <div className="flex items-center gap-2">
                       <Server className="w-4 h-4 text-[#4ADE80]" />
                       <h2 className="text-sm font-bold text-white">
-                        cPanel হোস্টিং গাইড ও SQLite ব্যাকআপ
+                        {L(
+                          'cPanel হোস্টিং গাইড ও SQLite ব্যাকআপ',
+                          'cPanel Hosting Guide & SQLite Backup',
+                          'cPanel होस्टिंग गाइड और SQLite बैकअप'
+                        )}
                       </h2>
                     </div>
                     <button
@@ -3379,60 +3775,53 @@ export function AdminPanel({
                       className="game-btn game-btn-green h-9 px-3 text-xs"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      {downloadingBackup ? 'তৈরি হচ্ছে...' : 'ব্যাকআপ ডাউনলোড'}
+                      {downloadingBackup
+                        ? L('তৈরি হচ্ছে...', 'Preparing...', 'तैयार हो रहा है...')
+                        : L('ব্যাকআপ ডাউনলোড', 'Download Backup', 'बैकअप डाउनलोड')}
                     </button>
                   </div>
                   <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    cPanel-এ আলাদা কোনো MySQL বা এক্সটার্নাল ডাটাবেস খুলতে হবে না। সব ইউজার, এড,
-                    বিকাশ/নগদ রিকুয়েস্ট ও সেটিংস সরাসরি আপনার অ্যাপ ফোল্ডারের{' '}
-                    <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
-                      data/admint.db
-                    </code>{' '}
-                    SQLite ডাটাবেস ফাইলে (WAL মোডে) নিরাপদভাবে সংরক্ষিত থাকে।
+                    {L(
+                      'cPanel-এ আলাদা কোনো MySQL বা এক্সটার্নাল ডাটাবেস খুলতে হবে না। সব ইউজার, এড, বিকাশ/নগদ রিকুয়েস্ট ও সেটিংস সরাসরি আপনার অ্যাপ ফোল্ডারের data/admint.db SQLite ডাটাবেস ফাইলে নিরাপদভাবে সংরক্ষিত থাকে।',
+                      'No separate MySQL or external database setup is required in cPanel. All users, ads, payment requests, and settings are stored automatically in data/admint.db inside your app folder.',
+                      'cPanel में अलग से MySQL या बाहरी डेटाबेस बनाने की ज़रूरत नहीं है। सभी यूज़र, विज्ञापन, पेमेंट और सेटिंग्स आपके ऐप फ़ोल्डर के data/admint.db में सुरक्षित रहते हैं।'
+                    )}
                   </p>
                   <ol className="text-xs text-[#E2E8F0] space-y-2 list-decimal pl-4">
                     <li>
-                      ফাইলগুলো cPanel-এর একটি ফোল্ডারে (যেমন{' '}
-                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
-                        admint
-                      </code>
-                      ) আপলোড করুন। আপডেটের সময় আগের{' '}
-                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
-                        data/
-                      </code>{' '}
-                      ফোল্ডারটি রেখে দেবেন।
+                      {L(
+                        'ফাইলগুলো cPanel-এর একটি ফোল্ডারে (যেমন admint) আপলোড করুন। আপডেটের সময় আগের data/ ফোল্ডারটি রেখে দেবেন।',
+                        'Upload project files into a cPanel folder (e.g., admint). Keep your existing data/ folder when updating.',
+                        'फ़ाइलें cPanel के किसी फ़ोल्डर (जैसे admint) में अपलोड करें। अपडेट करते समय पुराना data/ फ़ोल्डर सुरक्षित रखें।'
+                      )}
                     </li>
                     <li>
-                      cPanel → <strong className="text-white">Setup Node.js App</strong> এ গিয়ে Node.js 20 বা 22 নির্বাচন করুন।
+                      {L(
+                        'cPanel → Setup Node.js App এ গিয়ে Node.js 20 বা 22 নির্বাচন করুন।',
+                        'Open cPanel → Setup Node.js App and select Node.js 20 or 22.',
+                        'cPanel → Setup Node.js App में जाकर Node.js 20 या 22 चुनें।'
+                      )}
                     </li>
                     <li>
-                      Application Startup File দিন:{' '}
-                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num font-bold">
-                        server.mjs
-                      </code>{' '}
-                      (বা Node 22 হলে{' '}
-                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num font-bold">
-                        server.ts
-                      </code>
-                      )।
+                      {L(
+                        'Application Startup File দিন: server.mjs (বা Node 22 হলে server.ts)।',
+                        'Set Application Startup File to: server.mjs (or server.ts on Node 22+).',
+                        'Application Startup File सेट करें: server.mjs (या Node 22+ पर server.ts)।'
+                      )}
                     </li>
                     <li>
-                      Environment Variable যোগ করুন:{' '}
-                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
-                        NODE_ENV=production
-                      </code>{' '}
-                      ও{' '}
-                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
-                        SESSION_SECRET
-                      </code>{' '}
-                      (কমপক্ষে ১৬ অক্ষরের গোপন কী, যাতে সার্ভার রিস্টার্টে লগইন না যায়)।
+                      {L(
+                        'Environment Variable যোগ করুন: NODE_ENV=production ও SESSION_SECRET (কমপক্ষে ১৬ অক্ষরের গোপন কী)।',
+                        'Add Environment Variables: NODE_ENV=production and SESSION_SECRET (at least 16 secret characters).',
+                        'Environment Variables जोड़ें: NODE_ENV=production और SESSION_SECRET (कम से कम 16 अक्षरों की गुप्त कुंजी)।'
+                      )}
                     </li>
                     <li>
-                      টার্মিনালে{' '}
-                      <code className="px-1.5 py-0.5 rounded bg-[#0D1526] border border-[#2D416B] text-[#FBBF24] font-mono-num">
-                        npm install && npm run build:cpanel
-                      </code>{' '}
-                      রান করে অ্যাপটি Start করুন।
+                      {L(
+                        'টার্মিনালে npm install && npm run build:cpanel রান করে অ্যাপটি Start করুন।',
+                        'Run npm install && npm run build:cpanel in terminal and Start the app.',
+                        'टर्मिनल में npm install && npm run build:cpanel चलाकर ऐप Start करें।'
+                      )}
                     </li>
                   </ol>
                 </div>

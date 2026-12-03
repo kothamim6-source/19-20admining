@@ -20,6 +20,7 @@ import type {
   WeeklyPrizesConfig,
   WithdrawalItem,
 } from './types';
+import { getSavedLang } from './i18n';
 
 const TOKEN_STORAGE_KEY = 'admint_auth_token';
 const DEVICE_ID_STORAGE_KEY = 'admint_device_id';
@@ -186,8 +187,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   if (!parsed || typeof parsed !== 'object') {
+    const lang = getSavedLang();
     throw new Error(
-      'API সার্ভার থেকে সঠিক JSON ডেটা পাওয়া যায়নি। cPanel-এ Node.js ব্যাকএন্ড চালু আছে কি না নিশ্চিত করুন।'
+      lang === 'en'
+        ? 'Invalid JSON response from API server. Make sure the Node.js backend is running.'
+        : lang === 'hi'
+        ? 'API सर्वर से सही JSON डेटा नहीं मिला। सुनिश्चित करें कि Node.js बैकएंड चालू है।'
+        : 'API সার্ভার থেকে সঠিক JSON ডেটা পাওয়া যায়নি। cPanel-এ Node.js ব্যাকএন্ড চালু আছে কি না নিশ্চিত করুন।'
     );
   }
 
@@ -547,6 +553,12 @@ export const api = {
     request<{ ok: boolean }>('/api/notifications/read', {
       method: 'POST',
       body: JSON.stringify(id !== undefined ? { id } : {}),
+    }),
+
+  clearNotifications: (payload?: { id?: number; ids?: number[] }) =>
+    request<{ ok: boolean }>('/api/notifications/clear', {
+      method: 'POST',
+      body: JSON.stringify(payload ?? {}),
     }),
 
   adminBroadcast: (title: string, message: string) =>

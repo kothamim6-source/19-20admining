@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../api';
+import { useLanguage } from '../i18n';
 import type {
   AppSettings,
   GamesOverviewResponse,
@@ -111,6 +112,7 @@ export function ArcadeModal({
   onUserUpdated,
   onNotify,
 }: ArcadeModalProps) {
+  const { t, L } = useLanguage();
   const [activeTab, setActiveTab] = useState<ArcadeTab>(initialTab);
   const [overview, setOverview] = useState<GamesOverviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -152,11 +154,15 @@ export function ArcadeModal({
       setOverview(data);
       setQuizState(data.quiz);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'গেম ডেটা লোড করা যায়নি।');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : L('গেম ডেটা লোড করা যায়নি।', 'Failed to load game data.', 'गेम डेटा लोड नहीं हो सका।')
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [L]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -212,15 +218,27 @@ export function ArcadeModal({
           playRewardChime();
           onNotify?.(
             'success',
-            `ট্যাপ মাইনিং চ্যালেঞ্জে ${res.taps} ট্যাপ করে +${res.coinsAwarded} কয়েন জিতেছেন!`
+            L(
+              `ট্যাপ মাইনিং চ্যালেঞ্জে ${res.taps} ট্যাপ করে +${res.coinsAwarded} কয়েন জিতেছেন!`,
+              `Scored ${res.taps} taps and won +${res.coinsAwarded} coins in Tap Miner!`,
+              `टैप माइनर में ${res.taps} टैप करके +${res.coinsAwarded} कॉइन्स जीते!`
+            )
           );
         }
       } catch (err) {
         setTapPhase('idle');
-        setErrorMsg(err instanceof Error ? err.message : 'ট্যাপ রিওয়ার্ড সংগ্রহ করা যায়নি।');
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : L(
+                'ট্যাপ রিওয়ার্ড সংগ্রহ করা যায়নি।',
+                'Could not claim tap reward.',
+                'टैप रिवॉर्ड क्लेम नहीं हो सका।'
+              )
+        );
       }
     },
-    [onNotify, onUserUpdated]
+    [L, onNotify, onUserUpdated]
   );
 
   // Wall-clock 10s timer for Tap Miner
@@ -272,10 +290,17 @@ export function ArcadeModal({
       playRewardChime();
       onNotify?.(
         'success',
-        `${res.countBought}টি র‍্যাফেল টিকিট কেনা সফল হয়েছে! (${res.totalCost} কয়েন)`
+        L(
+          `${res.countBought}টি র‍্যাফেল টিকিট কেনা সফল হয়েছে! (${res.totalCost} কয়েন)`,
+          `Purchased ${res.countBought} raffle ticket(s)! (${res.totalCost} coins)`,
+          `${res.countBought} रैफ़ल टिकट खरीदे गए! (${res.totalCost} कॉइन्स)`
+        )
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'টিকিট কেনা যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L('টিকিট কেনা যায়নি।', 'Failed to buy tickets.', 'टिकट नहीं खरीदा जा सका।');
       setErrorMsg(msg);
       onNotify?.('error', msg);
     } finally {
@@ -307,10 +332,21 @@ export function ArcadeModal({
       });
       if (res.correct && res.coinsAwarded > 0) {
         playRewardChime();
-        onNotify?.('success', `সঠিক উত্তর! +${res.coinsAwarded} কয়েন পেয়েছেন।`);
+        onNotify?.(
+          'success',
+          L(
+            `সঠিক উত্তর! +${res.coinsAwarded} কয়েন পেয়েছেন।`,
+            `Correct answer! You won +${res.coinsAwarded} coins.`,
+            `सही जवाब! आपको +${res.coinsAwarded} कॉइन्स मिले।`
+          )
+        );
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'উত্তর জমা দেওয়া যায়নি।');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : L('উত্তর জমা দেওয়া যায়নি।', 'Could not submit answer.', 'उत्तर सबमिट नहीं हो सका।')
+      );
     } finally {
       setAnsweringQuiz(false);
     }
@@ -333,7 +369,11 @@ export function ArcadeModal({
       setTapEndTimeMs(Date.now() + res.durationSeconds * 1000 + 250);
       setTapPhase('playing');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'ট্যাপ গেম শুরু করা যায়নি।');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : L('ট্যাপ গেম শুরু করা যায়নি।', 'Could not start tap game.', 'टैप गेम शुरू नहीं हो सका।')
+      );
     }
   };
 
@@ -376,10 +416,14 @@ export function ArcadeModal({
             </div>
             <div>
               <h3 className="font-display text-base sm:text-lg font-extrabold text-white">
-                মাইনিং আর্কেড ও জ্যাকপট
+                {L('মাইনিং আর্কেড ও জ্যাকপট', 'Mining Arcade & Jackpot', 'माइनिंग आर्केड और जैकपॉट')}
               </h3>
               <p className="text-xs text-[#94A3B8]">
-                লটারি, ডেইলি কুইজ ও ১০ সেকেন্ড ট্যাপ চ্যালেঞ্জ
+                {L(
+                  'লটারি, ডেইলি কুইজ ও ১০ সেকেন্ড ট্যাপ চ্যালেঞ্জ',
+                  'Raffle, Daily Quiz & 10-Second Tap Challenge',
+                  'लॉटरी, डेली क्विज़ और 10-सेकंड टैप चैलेंज'
+                )}
               </p>
             </div>
           </div>
@@ -387,7 +431,7 @@ export function ArcadeModal({
             type="button"
             disabled={tapPhase === 'playing' || tapPhase === 'claiming'}
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={t('btn_close')}
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#334155] bg-[#1E293B] text-[#CBD5E1] hover:text-white disabled:opacity-40 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -408,7 +452,7 @@ export function ArcadeModal({
             }`}
           >
             <Ticket className="w-3.5 h-3.5" />
-            <span>র‍্যাফেল ড্র</span>
+            <span>{L('র‍্যাফেল ড্র', 'Raffle Draw', 'रैफ़ल ड्रॉ')}</span>
           </button>
           <button
             type="button"
@@ -422,7 +466,7 @@ export function ArcadeModal({
             }`}
           >
             <Brain className="w-3.5 h-3.5" />
-            <span>ডেইলি কুইজ</span>
+            <span>{L('ডেইলি কুইজ', 'Daily Quiz', 'डेली क्विज़')}</span>
           </button>
           <button
             type="button"
@@ -436,7 +480,7 @@ export function ArcadeModal({
             }`}
           >
             <Hammer className="w-3.5 h-3.5" />
-            <span>ট্যাপ মাইনার</span>
+            <span>{L('ট্যাপ মাইনার', 'Tap Miner', 'टैप माइनर')}</span>
           </button>
         </div>
 
@@ -451,14 +495,18 @@ export function ArcadeModal({
         ) : !overview ? (
           <div className="game-subpanel p-6 text-center space-y-3">
             <p className="text-xs text-[#CBD5E1]">
-              গেম ডেটা লোড করা যায়নি। ইন্টারনেট বা সার্ভার সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।
+              {L(
+                'গেম ডেটা লোড করা যায়নি। ইন্টারনেট বা সার্ভার সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
+                'Could not load game data. Please check your connection and try again.',
+                'गेम डेटा लोड नहीं हो सका। कृपया कनेक्शन जांचें और फिर प्रयास करें।'
+              )}
             </p>
             <button
               type="button"
               onClick={() => void loadOverview()}
               className="game-btn game-btn-blue h-10 px-4 text-xs font-bold"
             >
-              আবার চেষ্টা করুন
+              {L('আবার চেষ্টা করুন', 'Try Again', 'पुनः प्रयास करें')}
             </button>
           </div>
         ) : (
@@ -468,7 +516,11 @@ export function ArcadeModal({
               <div className="space-y-4">
                 {!raffle.enabled ? (
                   <div className="game-subpanel p-6 text-center text-xs font-bold text-[#CBD5E1]">
-                    র‍্যাফেল জ্যাকপট ড্র বর্তমানে বন্ধ রয়েছে।
+                    {L(
+                      'র‍্যাফেল জ্যাকপট ড্র বর্তমানে বন্ধ রয়েছে।',
+                      'Raffle Jackpot draw is currently paused.',
+                      'रैफ़ल जैकपॉट ड्रॉ अभी बंद है।'
+                    )}
                   </div>
                 ) : (
                   <>
@@ -479,7 +531,11 @@ export function ArcadeModal({
                             {raffle.activeRound.title}
                           </p>
                           <p className="text-[11px] text-[#CBD5E1]">
-                            অ্যাডমিন ড্র করলে বিজয়ী সরাসরি জ্যাকপট কয়েন পাবেন
+                            {L(
+                              'অ্যাডমিন ড্র করলে বিজয়ী সরাসরি জ্যাকপট কয়েন পাবেন',
+                              'Winner receives the full jackpot coins when drawn by admin',
+                              'एडमिन ड्रॉ करने पर विजेता को सीधे जैकपॉट कॉइन्स मिलेंगे'
+                            )}
                           </p>
                         </div>
                         <Crown className="w-6 h-6 text-[#FBBF24] shrink-0" />
@@ -487,19 +543,25 @@ export function ArcadeModal({
 
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <div className="rounded-xl bg-[#0D1526] border border-[#2B3E66] p-2.5">
-                          <p className="text-[11px] text-[#94A3B8] font-semibold">জ্যাকপট পুল</p>
+                          <p className="text-[11px] text-[#94A3B8] font-semibold">
+                            {L('জ্যাকপট পুল', 'Jackpot Pool', 'जैकपॉट पूल')}
+                          </p>
                           <p className="text-lg font-extrabold text-[#FBBF24] font-mono-num">
                             {raffle.activeRound.jackpot_pool}
                           </p>
                         </div>
                         <div className="rounded-xl bg-[#0D1526] border border-[#2B3E66] p-2.5">
-                          <p className="text-[11px] text-[#94A3B8] font-semibold">মোট টিকিট</p>
+                          <p className="text-[11px] text-[#94A3B8] font-semibold">
+                            {L('মোট টিকিট', 'Total Tickets', 'कुल टिकट')}
+                          </p>
                           <p className="text-lg font-extrabold text-white font-mono-num">
                             {raffle.activeRound.total_tickets}
                           </p>
                         </div>
                         <div className="rounded-xl bg-[#0D1526] border border-[#2B3E66] p-2.5">
-                          <p className="text-[11px] text-[#94A3B8] font-semibold">আপনার সুযোগ</p>
+                          <p className="text-[11px] text-[#94A3B8] font-semibold">
+                            {L('আপনার সুযোগ', 'Win Chance', 'जीतने की संभावना')}
+                          </p>
                           <p className="text-lg font-extrabold text-[#4ADE80] font-mono-num">
                             {raffle.activeRound.my_chance_pct}%
                           </p>
@@ -508,15 +570,15 @@ export function ArcadeModal({
 
                       <div className="flex items-center justify-between text-xs font-mono-num text-[#CBD5E1] pt-1">
                         <span>
-                          আপনার টিকিট:{' '}
+                          {L('আপনার টিকিট:', 'Your tickets:', 'आपके टिकट:')}{' '}
                           <strong className="text-white">
                             {raffle.activeRound.my_tickets}/{raffle.maxTicketsPerUser}
                           </strong>
                         </span>
                         <span>
-                          প্রতি টিকিট:{' '}
+                          {L('প্রতি টিকিট:', 'Per ticket:', 'प्रति टिकट:')}{' '}
                           <strong className="text-[#FBBF24]">
-                            {raffle.activeRound.ticket_cost} কয়েন
+                            {raffle.activeRound.ticket_cost} {t('coins_unit')}
                           </strong>
                         </span>
                       </div>
@@ -524,9 +586,16 @@ export function ArcadeModal({
 
                     <form onSubmit={handleBuyTickets} className="game-subpanel p-4 space-y-3">
                       <div className="flex items-center justify-between text-xs font-bold text-[#E2E8F0]">
-                        <span>কয়টি টিকিট কিনবেন?</span>
+                        <span>
+                          {L(
+                            'কয়টি টিকিট কিনবেন?',
+                            'How many tickets to buy?',
+                            'कितने टिकट खरीदें?'
+                          )}
+                        </span>
                         <span className="font-mono-num text-[#FBBF24]">
-                          মোট খরচ: {ticketCount * raffle.activeRound.ticket_cost} কয়েন
+                          {L('মোট খরচ:', 'Total cost:', 'कुल खर्च:')}{' '}
+                          {ticketCount * raffle.activeRound.ticket_cost} {t('coins_unit')}
                         </span>
                       </div>
 
@@ -542,7 +611,7 @@ export function ArcadeModal({
                               ticketCount === preset ? 'game-btn-gold' : 'game-btn-slate'
                             }`}
                           >
-                            {preset} টি
+                            {preset} {L('টি', 'x', 'टिकट')}
                           </button>
                         ))}
                       </div>
@@ -571,10 +640,14 @@ export function ArcadeModal({
                           <Ticket className="w-4 h-4" />
                           <span>
                             {buyingTickets
-                              ? 'কেনা হচ্ছে...'
+                              ? L('কেনা হচ্ছে...', 'Buying...', 'खरीद रहे हैं...')
                               : user
-                              ? `টিকিট কিনুন (${ticketCount * raffle.activeRound.ticket_cost} কয়েন)`
-                              : 'কিনতে লগইন করুন'}
+                              ? L(
+                                  `টিকিট কিনুন (${ticketCount * raffle.activeRound.ticket_cost} কয়েন)`,
+                                  `Buy Tickets (${ticketCount * raffle.activeRound.ticket_cost} coins)`,
+                                  `टिकट खरीदें (${ticketCount * raffle.activeRound.ticket_cost} कॉइन्स)`
+                                )
+                              : L('কিনতে লগইন করুন', 'Login to Buy', 'खरीदने के लिए लॉगिन करें')}
                           </span>
                         </button>
                       </div>
@@ -584,7 +657,7 @@ export function ArcadeModal({
                       <div className="game-subpanel p-3.5 space-y-2">
                         <p className="text-xs font-extrabold text-[#4ADE80] flex items-center gap-1.5">
                           <Trophy className="w-3.5 h-3.5 text-[#FBBF24]" />
-                          সাম্প্রতিক র‍্যাফেল বিজয়ী
+                          {L('সাম্প্রতিক র‍্যাফেল বিজয়ী', 'Recent Raffle Winners', 'हाल के रैफ़ल विजेता')}
                         </p>
                         <div className="divide-y divide-[#253659]">
                           {raffle.recentWinners.map((win) => (
@@ -615,20 +688,28 @@ export function ArcadeModal({
                   <div className="flex items-center gap-2 font-bold text-white">
                     <Brain className="w-4 h-4 text-[#38BDF8]" />
                     <span>
-                      আজকের কুইজ:{' '}
+                      {L('আজকের কুইজ:', "Today's Quiz:", 'आज का क्विज़:')}{' '}
                       <strong className="font-mono-num text-[#4ADE80]">
                         {quizState.answeredToday}/{quizState.dailyLimit}
                       </strong>
                     </span>
                   </div>
                   <span className="font-mono-num font-extrabold text-[#FBBF24]">
-                    প্রতি সঠিক উত্তর +{quizState.rewardCoins} কয়েন
+                    {L(
+                      `প্রতি সঠিক উত্তর +${quizState.rewardCoins} কয়েন`,
+                      `+${quizState.rewardCoins} coins / correct`,
+                      `प्रति सही उत्तर +${quizState.rewardCoins} कॉइन्स`
+                    )}
                   </span>
                 </div>
 
                 {!quizState.enabled ? (
                   <div className="game-subpanel p-6 text-center text-xs font-bold text-[#CBD5E1]">
-                    ডেইলি কুইজ বর্তমানে বন্ধ রয়েছে।
+                    {L(
+                      'ডেইলি কুইজ বর্তমানে বন্ধ রয়েছে।',
+                      'Daily Quiz is currently disabled.',
+                      'डेली क्विज़ अभी बंद है।'
+                    )}
                   </div>
                 ) : quizFeedback ? (
                   <div className="game-subpanel p-4 space-y-3 border border-[#38BDF8]/40">
@@ -646,8 +727,16 @@ export function ArcadeModal({
                       )}
                       <span>
                         {quizFeedback.correct
-                          ? `সঠিক উত্তর! +${quizFeedback.coinsAwarded} কয়েন জিতেছেন!`
-                          : `ভুল উত্তর! সঠিক উত্তর: "${quizFeedback.optionsBn[quizFeedback.correctIndex]}"`}
+                          ? L(
+                              `সঠিক উত্তর! +${quizFeedback.coinsAwarded} কয়েন জিতেছেন!`,
+                              `Correct answer! Won +${quizFeedback.coinsAwarded} coins!`,
+                              `सही जवाब! +${quizFeedback.coinsAwarded} कॉइन्स जीते!`
+                            )
+                          : L(
+                              `ভুল উত্তর! সঠিক উত্তর: "${quizFeedback.optionsBn[quizFeedback.correctIndex]}"`,
+                              `Wrong answer! Correct: "${quizFeedback.optionsBn[quizFeedback.correctIndex]}"`,
+                              `गलत जवाब! सही उत्तर: "${quizFeedback.optionsBn[quizFeedback.correctIndex]}"`
+                            )}
                       </span>
                     </div>
 
@@ -683,11 +772,19 @@ export function ArcadeModal({
                         onClick={() => setQuizFeedback(null)}
                         className="game-btn game-btn-blue w-full h-11 text-xs sm:text-sm"
                       >
-                        পরবর্তী প্রশ্ন খেলুন ({quizState.answeredToday}/{quizState.dailyLimit})
+                        {L(
+                          `পরবর্তী প্রশ্ন খেলুন (${quizState.answeredToday}/${quizState.dailyLimit})`,
+                          `Next Question (${quizState.answeredToday}/${quizState.dailyLimit})`,
+                          `अगला प्रश्न खेलें (${quizState.answeredToday}/${quizState.dailyLimit})`
+                        )}
                       </button>
                     ) : (
                       <div className="rounded-xl bg-[#0D1526] border border-[#2B3E66] p-3 text-center text-xs font-bold text-[#FBBF24]">
-                        আজকের সব {quizState.dailyLimit}টি কুইজ সম্পন্ন হয়েছে! আগামীকাল আবার আসুন।
+                        {L(
+                          `আজকের সব ${quizState.dailyLimit}টি কুইজ সম্পন্ন হয়েছে! আগামীকাল আবার আসুন।`,
+                          `All ${quizState.dailyLimit} quizzes completed today! Come back tomorrow.`,
+                          `आज के सभी ${quizState.dailyLimit} क्विज़ पूरे हो गए! कल फिर आएं।`
+                        )}
                       </div>
                     )}
                   </div>
@@ -716,9 +813,15 @@ export function ArcadeModal({
                 ) : (
                   <div className="game-subpanel p-6 text-center space-y-2">
                     <CheckCircle2 className="w-8 h-8 text-[#4ADE80] mx-auto" />
-                    <p className="text-sm font-extrabold text-white">আজকের কুইজ সম্পন্ন!</p>
+                    <p className="text-sm font-extrabold text-white">
+                      {L('আজকের কুইজ সম্পন্ন!', "Today's Quiz Completed!", 'आज का क्विज़ पूरा हुआ!')}
+                    </p>
                     <p className="text-xs text-[#CBD5E1]">
-                      আজ আপনি সব {quizState.dailyLimit}টি কুইজে অংশ নিয়েছেন। আগামীকাল আবার নতুন কুইজ পাবেন।
+                      {L(
+                        `আজ আপনি সব ${quizState.dailyLimit}টি কুইজে অংশ নিয়েছেন। আগামীকাল আবার নতুন কুইজ পাবেন।`,
+                        `You completed all ${quizState.dailyLimit} quizzes today. New questions arrive tomorrow.`,
+                        `आज आपने सभी ${quizState.dailyLimit} क्विज़ पूरे कर लिए हैं। कल नए प्रश्न मिलेंगे।`
+                      )}
                     </p>
                   </div>
                 )}
@@ -730,17 +833,31 @@ export function ArcadeModal({
               <div className="space-y-4">
                 {!tapInfo.enabled ? (
                   <div className="game-subpanel p-6 text-center text-xs font-bold text-[#CBD5E1]">
-                    ট্যাপ মাইনিং চ্যালেঞ্জ বর্তমানে বন্ধ রয়েছে।
+                    {L(
+                      'ট্যাপ মাইনিং চ্যালেঞ্জ বর্তমানে বন্ধ রয়েছে।',
+                      'Tap Miner challenge is currently paused.',
+                      'टैप माइनर चैलेंज अभी बंद है।'
+                    )}
                   </div>
                 ) : (
                   <>
                     <div className="game-subpanel p-3.5 flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2 font-bold text-white">
                         <Flame className="w-4 h-4 text-[#FBBF24]" />
-                        <span>১০ সেকেন্ডে সর্বোচ্চ ৫০+ ট্যাপ করুন</span>
+                        <span>
+                          {L(
+                            '১০ সেকেন্ডে সর্বোচ্চ ৫০+ ট্যাপ করুন',
+                            'Tap 50+ times in 10 seconds',
+                            '10 सेकंड में 50+ बार टैप करें'
+                          )}
+                        </span>
                       </div>
                       <span className="font-mono-num font-extrabold text-[#4ADE80]">
-                        সর্বোচ্চ +{tapInfo.maxCoins} কয়েন
+                        {L(
+                          `সর্বোচ্চ +${tapInfo.maxCoins} কয়েন`,
+                          `Up to +${tapInfo.maxCoins} coins`,
+                          `अधिकतम +${tapInfo.maxCoins} कॉइन्स`
+                        )}
                       </span>
                     </div>
 
@@ -751,17 +868,22 @@ export function ArcadeModal({
                         </div>
                         <div>
                           <h4 className="text-base font-extrabold text-white">
-                            ফাস্ট ট্যাপ গোল্ড মাইনিং
+                            {L('ফাস্ট ট্যাপ গোল্ড মাইনিং', 'Fast Tap Gold Mining', 'फास्ट टैप गोल्ड माइनिंग')}
                           </h4>
                           <p className="text-xs text-[#CBD5E1] mt-1 leading-relaxed">
-                            শুরু বাটনে চাপার পর ১০ সেকেন্ডের মধ্যে কয়েনে যত দ্রুত সম্ভব ট্যাপ করুন। অন্তত ৫টি ট্যাপ করলে কয়েন বোনাস পাবেন!
+                            {L(
+                              'শুরু বাটনে চাপার পর ১০ সেকেন্ডের মধ্যে কয়েনে যত দ্রুত সম্ভব ট্যাপ করুন। অন্তত ৫টি ট্যাপ করলে কয়েন বোনাস পাবেন!',
+                              'Tap the coin as fast as you can for 10 seconds after starting. Reach at least 5 taps to earn bonus coins!',
+                              'शुरू करने के बाद 10 सेकंड तक कॉइन पर तेज़ी से टैप करें। कम से कम 5 टैप करने पर बोनस कॉइन्स मिलेंगे!'
+                            )}
                           </p>
                         </div>
 
                         {user && !tapReady ? (
                           <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0D1526] border border-[#2B3E66] text-xs font-bold text-[#93C5FD] font-mono-num">
                             <Clock className="w-4 h-4" />
-                            পরবর্তী চ্যালেঞ্জ: {formatCountdown(tapRemainingMs)}
+                            {L('পরবর্তী চ্যালেঞ্জ:', 'Next challenge:', 'अगला चैलेंज:')}{' '}
+                            {formatCountdown(tapRemainingMs)}
                           </div>
                         ) : (
                           <button
@@ -770,7 +892,15 @@ export function ArcadeModal({
                             className="game-btn game-btn-green w-full h-12 text-sm font-extrabold"
                           >
                             <Hammer className="w-4 h-4" />
-                            <span>{user ? '১০ সেকেন্ড চ্যালেঞ্জ শুরু করুন' : 'খেলতে লগইন করুন'}</span>
+                            <span>
+                              {user
+                                ? L(
+                                    '১০ সেকেন্ড চ্যালেঞ্জ শুরু করুন',
+                                    'Start 10s Tap Challenge',
+                                    '10 सेकंड चैलेंज शुरू करें'
+                                  )
+                                : L('খেলতে লগইন করুন', 'Login to Play', 'खेलने के लिए लॉगिन करें')}
+                            </span>
                           </button>
                         )}
                       </div>
@@ -780,10 +910,10 @@ export function ArcadeModal({
                       <div className="game-subpanel p-5 text-center space-y-4 border-2 border-[#22C55E]/60">
                         <div className="flex items-center justify-between text-xs font-mono-num font-extrabold">
                           <span className="text-[#FBBF24] text-base">
-                            ট্যাপ: {tapCount}
+                            {L('ট্যাপ:', 'Taps:', 'टैप:')} {tapCount}
                           </span>
                           <span className="px-3 py-1 rounded-lg bg-[#0D1526] border border-[#2B3E66] text-[#38BDF8] text-base">
-                            {tapSecondsLeft}s বাকি
+                            {tapSecondsLeft}s {L('বাকি', 'left', 'बाकी')}
                           </span>
                         </div>
 
@@ -814,7 +944,9 @@ export function ArcadeModal({
                         >
                           <Coins className="w-10 h-10 mb-1" />
                           <span className="text-sm">
-                            {tapPhase === 'claiming' ? 'হিসাব হচ্ছে...' : 'ট্যাপ করুন!'}
+                            {tapPhase === 'claiming'
+                              ? L('হিসাব হচ্ছে...', 'Calculating...', 'गणना हो रही है...')
+                              : L('ট্যাপ করুন!', 'TAP NOW!', 'टैप करें!')}
                           </span>
                         </button>
                       </div>
@@ -824,17 +956,21 @@ export function ArcadeModal({
                       <div className="game-subpanel p-5 text-center space-y-3 border-2 border-[#F59E0B]/60">
                         <Trophy className="w-10 h-10 text-[#FBBF24] mx-auto" />
                         <p className="text-base font-extrabold text-white">
-                          চ্যালেঞ্জ সম্পন্ন!
+                          {L('চ্যালেঞ্জ সম্পন্ন!', 'Challenge Completed!', 'चैलेंज पूरा हुआ!')}
                         </p>
                         <p className="text-sm font-bold text-[#4ADE80] font-mono-num">
-                          মোট {tapLastResult.taps} ট্যাপ → +{tapLastResult.coinsAwarded} কয়েন অর্জিত
+                          {L(
+                            `মোট ${tapLastResult.taps} ট্যাপ → +${tapLastResult.coinsAwarded} কয়েন অর্জিত`,
+                            `Total ${tapLastResult.taps} taps → +${tapLastResult.coinsAwarded} coins earned`,
+                            `कुल ${tapLastResult.taps} टैप → +${tapLastResult.coinsAwarded} कॉइन्स कमाए`
+                          )}
                         </p>
                         <button
                           type="button"
                           onClick={onClose}
                           className="game-btn game-btn-gold w-full h-11 text-xs sm:text-sm"
                         >
-                          ঠিক আছে
+                          {L('ঠিক আছে', 'OK', 'ठीक है')}
                         </button>
                       </div>
                     )}

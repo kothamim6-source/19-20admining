@@ -90,6 +90,10 @@
   user-select: none;
 }
 
+.game-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
 .game-btn:active:not(:disabled) {
   transform: translateY(2px);
   border-bottom-width: 2px;
@@ -156,13 +160,75 @@
   }
 }
 
+@keyframes appBtnGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.42), 0 0 10px rgba(37, 99, 235, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(56, 189, 248, 0), 0 0 18px rgba(56, 189, 248, 0.55);
+  }
+}
+
+@keyframes appBtnShine {
+  0%,
+  55% {
+    transform: translateX(-140%) skewX(-24deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-24deg);
+  }
+}
+
+@keyframes appIconBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(2px);
+  }
+  65% {
+    transform: translateY(-1px);
+  }
+}
+
+.pwa-app-btn {
+  position: relative;
+  overflow: hidden;
+  animation: appBtnGlow 2.4s ease-in-out infinite;
+}
+
+.pwa-app-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.36) 50%,
+    transparent 100%
+  );
+  transform: translateX(-140%) skewX(-24deg);
+  animation: appBtnShine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.pwa-app-icon {
+  animation: appIconBob 2s ease-in-out infinite;
+}
+
 .animate-toast-in {
   animation: toastSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .game-btn,
-  .animate-toast-in {
+  .animate-toast-in,
+  .pwa-app-btn,
+  .pwa-app-btn::after,
+  .pwa-app-icon {
     transition: none;
     animation: none;
   }

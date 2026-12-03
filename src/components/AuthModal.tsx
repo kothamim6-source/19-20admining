@@ -17,29 +17,35 @@ export function AuthModal({
   onClose,
   onSuccess,
 }: AuthModalProps) {
-  const { t } = useLanguage();
+  const { t, L } = useLanguage();
+  const lockedRefCode = initialReferralCode.trim().toUpperCase();
+  const isReferralLocked = lockedRefCode.length > 0;
   const [mode, setMode] = useState<'login' | 'register'>(
-    initialReferralCode ? 'register' : 'login'
+    isReferralLocked ? 'register' : 'login'
   );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [referralCode, setReferralCode] = useState(initialReferralCode);
+  const [referralCode, setReferralCode] = useState(lockedRefCode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setError(null);
-      if (initialReferralCode) {
-        setReferralCode(initialReferralCode);
+      if (lockedRefCode) {
+        setReferralCode(lockedRefCode);
         setMode('register');
       }
     }
-  }, [isOpen, initialReferralCode]);
+  }, [isOpen, lockedRefCode]);
 
   if (!isOpen) return null;
+
+  const effectiveReferralCode = isReferralLocked
+    ? lockedRefCode
+    : referralCode.trim().toUpperCase();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +61,7 @@ export function AuthModal({
           name,
           email,
           password,
-          referralCode: referralCode.trim() || undefined,
+          referralCode: effectiveReferralCode || undefined,
         });
         setAuthToken(res.token);
         const notice =
@@ -68,7 +74,11 @@ export function AuthModal({
       }
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।');
+      setError(
+        err instanceof Error
+          ? err.message
+          : L('একটি সমস্যা হয়েছে।', 'Something went wrong.', 'कुछ गड़बड़ हो गई।')
+      );
     } finally {
       setLoading(false);
     }
@@ -114,6 +124,7 @@ export function AuthModal({
               type="button"
               onClick={() => {
                 setMode('register');
+                if (lockedRefCode) setReferralCode(lockedRefCode);
                 setError(null);
               }}
               className={`game-btn h-10 text-sm whitespace-nowrap ${
@@ -132,10 +143,22 @@ export function AuthModal({
             </div>
           )}
 
-          {mode === 'register' && referralCode.trim().length > 0 && (
+          {mode === 'register' && effectiveReferralCode.length > 0 && (
             <div className="rounded-xl bg-[#0F3F23] border-2 border-[#22C55E] px-3.5 py-2.5 text-xs font-bold text-[#DCFCE7] flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0" />
-              <span>{t('auth_ref_applied', { code: referralCode.trim().toUpperCase() })}</span>
+              {isReferralLocked ? (
+                <Lock className="w-4 h-4 text-[#4ADE80] shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0" />
+              )}
+              <span>
+                {isReferralLocked
+                  ? L(
+                      `রেফারেল লিংক থেকে কোড অটোমেটিক সেট ও লক হয়েছে: ${effectiveReferralCode}`,
+                      `Referral code auto-applied & locked from invite link: ${effectiveReferralCode}`,
+                      `इनवाइट लिंक से रेफरल कोड अपने आप लागू और लॉक हो गया: ${effectiveReferralCode}`
+                    )
+                  : t('auth_ref_applied', { code: effectiveReferralCode })}
+              </span>
             </div>
           )}
 
@@ -203,19 +226,46 @@ export function AuthModal({
 
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-bold text-[#E2E8F0] mb-1.5">
-                {t('auth_ref_label')}
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-bold text-[#E2E8F0]">
+                  {isReferralLocked
+                    ? L(
+                        'রেফারেল কোড (লিংক থেকে লক করা)',
+                        'Referral Code (Locked from link)',
+                        'रेफरल कोड (लिंक से लॉक)'
+                      )
+                    : t('auth_ref_label')}
+                </label>
+              </div>
               <div className="relative">
-                <Gift className="w-4 h-4 text-[#FBBF24] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Gift
+                  className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
+                    isReferralLocked ? 'text-[#4ADE80]' : 'text-[#FBBF24]'
+                  }`}
+                />
                 <input
                   type="text"
-                  maxLength={12}
-                  value={referralCode}
-                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                  maxLength={16}
+                  readOnly={isReferralLocked}
+                  aria-readonly={isReferralLocked}
+                  value={isReferralLocked ? lockedRefCode : referralCode}
+                  onChange={(e) => {
+                    if (isReferralLocked) return;
+                    setReferralCode(e.target.value.toUpperCase());
+                  }}
                   placeholder={t('auth_ref_placeholder')}
-                  className="game-input w-full h-11 pl-10 pr-3.5 text-sm font-mono-num uppercase"
+                  className={`game-input w-full h-11 pl-10 text-sm font-mono-num uppercase ${
+                    isReferralLocked
+                      ? 'pr-24 !bg-[#0F291D] !border-[#22C55E]/70 !text-[#86EFAC] font-extrabold cursor-not-allowed select-none'
+                      : 'pr-3.5'
+                  }`}
                 />
+                {isReferralLocked && (
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 text-[11px] font-extrabold text-[#4ADE80] pointer-events-none">
+                    <Lock className="w-3.5 h-3.5" />
+                    {L('লক করা', 'Locked', 'लॉक')}
+                  </span>
+                )}
               </div>
             </div>
           )}

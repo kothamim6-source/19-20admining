@@ -1,21 +1,24 @@
 import React from 'react';
+import { useLanguage } from '../i18n';
 
 export interface AvatarOption {
   id: string;
   labelBn: string;
+  labelEn: string;
+  labelHi: string;
   accent: string;
   bg: string;
 }
 
 export const AVATAR_OPTIONS: AvatarOption[] = [
-  { id: 'cyber_miner', labelBn: 'সাইবার মাইনার', accent: '#38BDF8', bg: '#0C2B48' },
-  { id: 'gold_crown', labelBn: 'গোল্ড কিং', accent: '#FBBF24', bg: '#3B2806' },
-  { id: 'robo_bot', labelBn: 'রোবো বট', accent: '#4ADE80', bg: '#0F3825' },
-  { id: 'diamond_ace', labelBn: 'ডায়মন্ড এস', accent: '#67E8F9', bg: '#0F3246' },
-  { id: 'rocket_pilot', labelBn: 'রকেট পাইলট', accent: '#FB923C', bg: '#3C1B09' },
-  { id: 'phoenix_wing', labelBn: 'ফিনিক্স স্টার', accent: '#F87171', bg: '#45121B' },
-  { id: 'emerald_shield', labelBn: 'শিল্ড গার্ড', accent: '#34D399', bg: '#0B3629' },
-  { id: 'thunder_bolt', labelBn: 'থান্ডার বোল্ট', accent: '#FACC15', bg: '#332C08' },
+  { id: 'cyber_miner', labelBn: 'সাইবার মাইনার', labelEn: 'Cyber Miner', labelHi: 'साइबर माइनर', accent: '#38BDF8', bg: '#0C2B48' },
+  { id: 'gold_crown', labelBn: 'গোল্ড কিং', labelEn: 'Gold King', labelHi: 'गोल्ड किंग', accent: '#FBBF24', bg: '#3B2806' },
+  { id: 'robo_bot', labelBn: 'রোবো বট', labelEn: 'Robo Bot', labelHi: 'रोबो बॉट', accent: '#4ADE80', bg: '#0F3825' },
+  { id: 'diamond_ace', labelBn: 'ডায়মন্ড এস', labelEn: 'Diamond Ace', labelHi: 'डायमंड ऐस', accent: '#67E8F9', bg: '#0F3246' },
+  { id: 'rocket_pilot', labelBn: 'রকেট পাইলট', labelEn: 'Rocket Pilot', labelHi: 'रॉकेट पायलट', accent: '#FB923C', bg: '#3C1B09' },
+  { id: 'phoenix_wing', labelBn: 'ফিনিক্স স্টার', labelEn: 'Phoenix Star', labelHi: 'फ़ीनिक्स स्टार', accent: '#F87171', bg: '#45121B' },
+  { id: 'emerald_shield', labelBn: 'শিল্ড গার্ড', labelEn: 'Shield Guard', labelHi: 'शील्ड गार्ड', accent: '#34D399', bg: '#0B3629' },
+  { id: 'thunder_bolt', labelBn: 'থান্ডার বোল্ট', labelEn: 'Thunder Bolt', labelHi: 'थंडर बोल्ट', accent: '#FACC15', bg: '#332C08' },
 ];
 
 interface GamingAvatarProps {
@@ -156,7 +159,9 @@ export function GamingAvatar({
   size = 'md',
   className = '',
 }: GamingAvatarProps) {
+  const { lang } = useLanguage();
   const option = AVATAR_OPTIONS.find((item) => item.id === avatarId) ?? AVATAR_OPTIONS[0];
+  const label = lang === 'en' ? option.labelEn : lang === 'hi' ? option.labelHi : option.labelBn;
 
   const sizeClass =
     size === 'sm'
@@ -178,7 +183,7 @@ export function GamingAvatar({
     <div
       className={`inline-flex items-center justify-center shrink-0 ${sizeClass} ${frameBorder} ${className}`}
       style={{ backgroundColor: option.bg }}
-      title={option.labelBn}
+      title={label}
     >
       <AvatarEmblem id={option.id} accent={option.accent} />
     </div>

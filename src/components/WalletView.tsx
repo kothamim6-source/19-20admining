@@ -28,7 +28,7 @@ export function WalletView({
   initialSection = 'withdraw',
   onNotify,
 }: WalletViewProps) {
-  const { t } = useLanguage();
+  const { t, L } = useLanguage();
   const [section, setSection] = useState<'withdraw' | 'recharge' | 'subscribe'>(initialSection);
   const [withdrawals, setWithdrawals] = useState<WithdrawalItem[]>([]);
   const [payments, setPayments] = useState<PaymentItem[]>([]);
@@ -117,7 +117,10 @@ export function WalletView({
     const ok = await copyToClipboard(num);
     if (ok) {
       setCopiedNum(num);
-      onNotify?.('success', `${num} নম্বর কপি হয়েছে!`);
+      onNotify?.(
+        'success',
+        L(`${num} নম্বর কপি হয়েছে!`, `${num} number copied!`, `${num} नंबर कॉपी हो गया!`)
+      );
       window.setTimeout(() => setCopiedNum(null), 1800);
     }
   };
@@ -136,11 +139,22 @@ export function WalletView({
       setWithdrawals((prev) => [res.withdrawal, ...prev]);
       setWCoins('');
       setWAccount('');
-      const msg = 'উইথড্র রিকুয়েস্ট সফলভাবে জমা হয়েছে! অ্যাডমিন যাচাই করে পেমেন্ট পাঠাবেন।';
+      const msg = L(
+        'উইথড্র রিকুয়েস্ট সফলভাবে জমা হয়েছে! অ্যাডমিন যাচাই করে পেমেন্ট পাঠাবেন।',
+        'Withdrawal request submitted! Admin will review and send payment soon.',
+        'निकासी अनुरोध सफलतापूर्वक सबमिट हो गया! एडमिन सत्यापन के बाद पेमेंट भेजेंगे।'
+      );
       setMessage({ type: 'success', text: msg });
       onNotify?.('success', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'উইথড্র রিকুয়েস্ট ব্যর্থ হয়েছে।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L(
+              'উইথড্র রিকুয়েস্ট ব্যর্থ হয়েছে।',
+              'Withdrawal request failed.',
+              'निकासी अनुरोध विफल रहा।'
+            );
       setMessage({ type: 'error', text: msg });
       onNotify?.('error', msg);
     } finally {
@@ -163,11 +177,18 @@ export function WalletView({
       setPayments((prev) => [res.payment, ...prev]);
       setRSender('');
       setRTrx('');
-      const msg = 'রিচার্জ রিকুয়েস্ট জমা হয়েছে! অ্যাডমিন অনুমোদন করলে কয়েন যোগ হবে।';
+      const msg = L(
+        'রিচার্জ রিকুয়েস্ট জমা হয়েছে! অ্যাডমিন অনুমোদন করলে কয়েন যোগ হবে।',
+        'Recharge request submitted! Coins will be added after admin approval.',
+        'रिचार्ज अनुरोध सबमिट हो गया! एडमिन की मंजूरी के बाद कॉइन्स जुड़ जाएंगे।'
+      );
       setMessage({ type: 'success', text: msg });
       onNotify?.('success', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'রিচার্জ জমা দেওয়া যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L('রিচার্জ জমা দেওয়া যায়নি।', 'Failed to submit recharge.', 'रिचार्ज सबमिट नहीं हो सका।');
       setMessage({ type: 'error', text: msg });
       onNotify?.('error', msg);
     } finally {
@@ -191,11 +212,22 @@ export function WalletView({
       setPayments((prev) => [res.payment, ...prev]);
       setSSender('');
       setSTrx('');
-      const msg = `${selectedPlan.days} দিনের অটো-প্লে সাবস্ক্রিপশন রিকুয়েস্ট জমা হয়েছে! অ্যাডমিন অনুমোদন করলেই চালু হবে।`;
+      const msg = L(
+        `${selectedPlan.days} দিনের অটো-প্লে সাবস্ক্রিপশন রিকুয়েস্ট জমা হয়েছে! অ্যাডমিন অনুমোদন করলেই চালু হবে।`,
+        `${selectedPlan.days}-day Auto-Play subscription request submitted! It will activate upon admin approval.`,
+        `${selectedPlan.days} दिनों के ऑटो-प्ले सब्सक्रिप्शन का अनुरोध सबमिट हो गया! एडमिन की मंजूरी पर सक्रिय होगा।`
+      );
       setMessage({ type: 'success', text: msg });
       onNotify?.('success', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'সাবস্ক্রিপশন রিকুয়েস্ট ব্যর্থ হয়েছে।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L(
+              'সাবস্ক্রিপশন রিকুয়েস্ট ব্যর্থ হয়েছে।',
+              'Subscription request failed.',
+              'सब्सक्रिप्शन अनुरोध विफल रहा।'
+            );
       setMessage({ type: 'error', text: msg });
       onNotify?.('error', msg);
     } finally {
@@ -209,11 +241,22 @@ export function WalletView({
     try {
       const res = await api.subscribeWithCoins(days);
       onUserUpdated(res.user);
-      const msg = `কয়েন দিয়ে ${days} দিনের অটো-প্লে সাবস্ক্রিপশন সাথে সাথে চালু হয়েছে!`;
+      const msg = L(
+        `কয়েন দিয়ে ${days} দিনের অটো-প্লে সাবস্ক্রিপশন সাথে সাথে চালু হয়েছে!`,
+        `${days}-day Auto-Play subscription activated instantly with coins!`,
+        `कॉइन्स से ${days} दिनों का ऑटो-प्ले सब्सक्रिप्शन तुरंत सक्रिय हो गया!`
+      );
       setMessage({ type: 'success', text: msg });
       onNotify?.('success', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'সাবস্ক্রিপশন নেওয়া যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L(
+              'সাবস্ক্রিপশন নেওয়া যায়নি।',
+              'Could not activate subscription.',
+              'सब्सक्रिप्शन सक्रिय नहीं हो सका।'
+            );
       setMessage({ type: 'error', text: msg });
       onNotify?.('error', msg);
     } finally {
@@ -489,7 +532,7 @@ export function WalletView({
                       : 'border-[#293B60] bg-[#111A2E] text-[#CBD5E1]'
                   }`}
                 >
-                  bKash দিয়ে পাঠিয়েছি
+                  {L('bKash দিয়ে পাঠিয়েছি', 'Sent via bKash', 'bKash से भेजा है')}
                 </button>
                 <button
                   type="button"
@@ -500,7 +543,7 @@ export function WalletView({
                       : 'border-[#293B60] bg-[#111A2E] text-[#CBD5E1]'
                   }`}
                 >
-                  Nagad দিয়ে পাঠিয়েছি
+                  {L('Nagad দিয়ে পাঠিয়েছি', 'Sent via Nagad', 'Nagad से भेजा है')}
                 </button>
               </div>
 
@@ -795,7 +838,7 @@ export function WalletView({
                     <div>
                       <p className="font-bold text-white font-mono-num">
                         {p.type === 'subscription'
-                          ? `${p.plan_days} ${t('days_unit')} Auto-Play`
+                          ? `${p.plan_days} ${t('days_unit')} ${L('অটো-প্লে', 'Auto-Play', 'ऑटो-प्ले')}`
                           : `+${p.coins_amount} ${t('coins_unit')}`}{' '}
                         · ৳{p.bdt_amount}
                       </p>

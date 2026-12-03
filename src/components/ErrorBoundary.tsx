@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, LogOut, RefreshCw, Trash2 } from 'lucide-react';
 import { setAuthToken } from '../api';
+import { getSavedLang } from '../i18n';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -61,6 +62,10 @@ export class ErrorBoundary extends React.Component<
       return this.props.children;
     }
 
+    const lang = getSavedLang();
+    const L = (bnText: string, enText: string, hiText: string) =>
+      lang === 'en' ? enText : lang === 'hi' ? hiText : bnText;
+
     return (
       <div className="min-h-screen bg-[#0E1628] text-[#F8FAFC] flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-2xl border-2 border-[#EF4444]/60 bg-[#162138] p-6 shadow-2xl space-y-4">
@@ -70,10 +75,14 @@ export class ErrorBoundary extends React.Component<
             </div>
             <div>
               <h1 className="text-lg font-extrabold text-white">
-                পেজ লোড হতে সমস্যা হয়েছে
+                {L('পেজ লোড হতে সমস্যা হয়েছে', 'Page Load Error', 'पेज लोड करने में समस्या')}
               </h1>
               <p className="text-xs text-[#94A3B8]">
-                অ্যাপ রেন্ডার করার সময় একটি অপ্রত্যাশিত ত্রুটি ঘটেছে
+                {L(
+                  'অ্যাপ রেন্ডার করার সময় একটি অপ্রত্যাশিত ত্রুটি ঘটেছে',
+                  'An unexpected error occurred while rendering the app',
+                  'ऐप रेंडर करते समय एक अप्रत्याशित त्रुटि हुई'
+                )}
               </p>
             </div>
           </div>
@@ -91,7 +100,7 @@ export class ErrorBoundary extends React.Component<
               className="w-full h-11 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0E1628] font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
-              আবার রিলোড করুন
+              {L('আবার রিলোড করুন', 'Reload Page', 'पेज रीलोड करें')}
             </button>
 
             <button
@@ -100,7 +109,11 @@ export class ErrorBoundary extends React.Component<
               className="w-full h-11 rounded-xl bg-[#1E293B] hover:bg-[#334155] border border-[#3B5284] text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <Trash2 className="w-4 h-4 text-[#38BDF8]" />
-              ক্যাশ ও সার্ভিস ওয়ার্কার পরিষ্কার করে রিলোড করুন
+              {L(
+                'ক্যাশ ও সার্ভিস ওয়ার্কার পরিষ্কার করে রিলোড করুন',
+                'Clear Cache & Service Worker and Reload',
+                'कैश और सर्विस वर्कर साफ़ करके रीलोड करें'
+              )}
             </button>
 
             <button
@@ -109,7 +122,11 @@ export class ErrorBoundary extends React.Component<
               className="w-full h-10 rounded-xl bg-transparent hover:bg-[#1E293B] border border-[#2B3E66] text-[#CBD5E1] font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" />
-              সেশন রিসেট (লগআউট) করে রিলোড করুন
+              {L(
+                'সেশন রিসেট (লগআউট) করে রিলোড করুন',
+                'Reset Session (Logout) & Reload',
+                'सेशन रीसेट (लॉगआउट) करके रीलोड करें'
+              )}
             </button>
           </div>
         </div>

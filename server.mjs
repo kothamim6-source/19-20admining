@@ -2,6 +2,7 @@
 import "dotenv/config";
 import crypto from "node:crypto";
 import fs2 from "node:fs";
+import http from "node:http";
 import path2 from "node:path";
 import express from "express";
 
@@ -2420,6 +2421,28 @@ async function startServer() {
     if (changed) saveDatabase();
     res.json({ ok: true });
   });
+  app.post("/api/notifications/clear", requireAuth, (req, res) => {
+    const user = req.authUser;
+    const { id, ids } = req.body;
+    const before = store.notifications.length;
+    if (Array.isArray(ids) && ids.length > 0) {
+      const idSet = new Set(ids.map((v) => Number(v)).filter((v) => Number.isFinite(v)));
+      store.notifications = store.notifications.filter(
+        (n) => !(n.user_id === user.id && idSet.has(n.id))
+      );
+    } else if (id !== void 0 && id !== null) {
+      const targetId = Number(id);
+      store.notifications = store.notifications.filter(
+        (n) => !(n.user_id === user.id && n.id === targetId)
+      );
+    } else {
+      store.notifications = store.notifications.filter((n) => n.user_id !== user.id);
+    }
+    if (store.notifications.length !== before) {
+      saveDatabase();
+    }
+    res.json({ ok: true });
+  });
   app.get("/api/referrals", requireAuth, (req, res) => {
     const user = req.authUser;
     const referrals = store.users.filter((u) => u.referred_by_id === user.id).sort((a, b) => b.created_at - a.created_at).map((u) => ({
@@ -3539,10 +3562,15 @@ async function startServer() {
   ];
   const distPath = candidateDistPaths.find((p) => fs2.existsSync(path2.join(p, "index.html"))) || candidateDistPaths[0];
   const isProd = process.env.NODE_ENV === "production" || fs2.existsSync(path2.join(distPath, "index.html")) && process.env.VITE_DEV !== "true" && process.argv[1]?.endsWith("server.ts") === false;
+  const httpServer = http.createServer(app);
   if (!isProd && process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: { server: httpServer }
+      },
       appType: "spa"
     });
     app.use(vite.middlewares);
@@ -3573,9 +3601,9 @@ async function startServer() {
     console.log(`AdMint server running on http://0.0.0.0:${PORT}`);
   };
   if (typeof PORT === "number") {
-    app.listen(PORT, "0.0.0.0", onListen);
+    httpServer.listen(PORT, "0.0.0.0", onListen);
   } else {
-    app.listen(PORT, onListen);
+    httpServer.listen(PORT, onListen);
   }
 }
 startServer().catch((err) => {

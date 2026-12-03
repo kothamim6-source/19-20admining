@@ -196,7 +196,7 @@ export function HomeFeed({
   onOpenSubscribe,
   onNotify,
 }: HomeFeedProps) {
-  const { t, lang } = useLanguage();
+  const { t, lang, L } = useLanguage();
   const [ads, setAds] = useState<PublicAd[]>([]);
   const [hourlyStats, setHourlyStats] = useState<HourlyClickStats>({
     clicksCount: 0,
@@ -280,11 +280,15 @@ export function HomeFeed({
       setTasks(Array.isArray(tasksRes?.tasks) ? tasksRes.tasks : []);
       setGamesSummary(gamesRes ?? null);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'এড লোড করা যায়নি।');
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : L('এড লোড করা যায়নি।', 'Failed to load ads.', 'विज्ञापन लोड नहीं हो सके।')
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [L]);
 
   useEffect(() => {
     void loadAds();
@@ -308,7 +312,13 @@ export function HomeFeed({
         return;
       }
       if (ad.is_own) {
-        setActionError('নিজের লিংকে ক্লিক করে কয়েন নেওয়া যাবে না।');
+        setActionError(
+          L(
+            'নিজের লিংকে ক্লিক করে কয়েন নেওয়া যাবে না।',
+            'You cannot earn coins from your own link.',
+            'आप अपने ही लिंक पर क्लिक करके कॉइन्स नहीं कमा सकते।'
+          )
+        );
         return;
       }
       setActionError(null);
@@ -326,14 +336,17 @@ export function HomeFeed({
           status: 'viewing',
         });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'এড চালু করা যায়নি।';
+        const msg =
+          err instanceof Error
+            ? err.message
+            : L('এড চালু করা যায়নি।', 'Could not start ad.', 'विज्ञापन शुरू नहीं हो सका।');
         setActionError(msg);
         if (autoPlayRef.current) {
           setAutoPlayActive(false);
         }
       }
     },
-    [user, onRequireAuth]
+    [L, user, onRequireAuth]
   );
 
   const pickNextPlayableAd = useCallback((excludeAdId?: number): PublicAd | null => {
@@ -379,6 +392,11 @@ export function HomeFeed({
               : item
           )
         );
+        const earnedMsg = L(
+          `+${res.coinsEarned} কয়েন আপনার একাউন্টে যোগ হয়েছে!`,
+          `+${res.coinsEarned} coins added to your account!`,
+          `+${res.coinsEarned} कॉइन्स आपके अकाउंट में जुड़ गए!`
+        );
         setActiveView((prev) =>
           prev && prev.sessionId === view.sessionId
             ? {
@@ -386,11 +404,11 @@ export function HomeFeed({
                 secondsLeft: 0,
                 adClicked: clickedOverride ?? prev.adClicked,
                 status: 'completed',
-                message: `+${res.coinsEarned} কয়েন আপনার একাউন্টে যোগ হয়েছে!`,
+                message: earnedMsg,
               }
             : prev
         );
-        onNotify?.('success', `+${res.coinsEarned} কয়েন আপনার একাউন্টে যোগ হয়েছে!`);
+        onNotify?.('success', earnedMsg);
 
         // Gently notify & bring focus back when ad time ends (especially helpful if user clicked into ad tab)
         playCompletionChime();
@@ -413,7 +431,13 @@ export function HomeFeed({
               void startViewingAd(nextAd);
             } else {
               setAutoPlayActive(false);
-              setActionError('সব available এড দেখা শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+              setActionError(
+                L(
+                  'সব available এড দেখা শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+                  'All available ads have been viewed. Please try again later.',
+                  'सभी उपलब्ध विज्ञापन देखे जा चुके हैं। कृपया कुछ देर बाद प्रयास करें।'
+                )
+              );
             }
           }, 1200);
         }
@@ -424,14 +448,17 @@ export function HomeFeed({
             ? {
                 ...prev,
                 status: 'error',
-                message: err instanceof Error ? err.message : 'কয়েন যোগ করা যায়নি।',
+                message:
+                  err instanceof Error
+                    ? err.message
+                    : L('কয়েন যোগ করা যায়নি।', 'Failed to add coins.', 'कॉइन्स जोड़े नहीं जा सके।'),
               }
             : prev
         );
         setAutoPlayActive(false);
       }
     },
-    [cooldownMinutes, loadAds, onUserUpdated, pickNextPlayableAd, startViewingAd, user?.vip?.tier]
+    [L, cooldownMinutes, loadAds, onNotify, onUserUpdated, pickNextPlayableAd, startViewingAd, user?.vip?.tier]
   );
 
   const handleAdClicked = useCallback(() => {
@@ -454,11 +481,15 @@ export function HomeFeed({
     if (activeView && activeView.status === 'viewing') {
       document.title = `⏱ ${activeView.secondsLeft}s | 19-20 Ad mining`;
     } else if (activeView && activeView.status === 'awaiting_click') {
-      document.title = '👆 এডে ক্লিক করুন | 19-20 Ad mining';
+      document.title = L(
+        '👆 এডে ক্লিক করুন | 19-20 Ad mining',
+        '👆 Click Ad | 19-20 Ad mining',
+        '👆 विज्ञापन पर क्लिक करें | 19-20 Ad mining'
+      );
     } else {
       document.title = defaultTitleRef.current;
     }
-  }, [activeView?.status, activeView?.secondsLeft]);
+  }, [L, activeView?.status, activeView?.secondsLeft]);
 
   // Wall-clock countdown effect (works accurately even when user visits another tab)
   useEffect(() => {
@@ -477,7 +508,7 @@ export function HomeFeed({
                   ...prev,
                   secondsLeft: 0,
                   status: 'awaiting_click',
-                  message: 'সময় শেষ! কয়েন নিতে নিচের এড লিংকে একবার ক্লিক করুন।',
+                  message: t('ad_awaiting_click'),
                 }
               : prev
           );
@@ -512,7 +543,13 @@ export function HomeFeed({
       return;
     }
     if (settings.auto_play_enabled !== 'true') {
-      setActionError('অটো-প্লে সাবস্ক্রিপশন সিস্টেম বর্তমানে অ্যাডমিন কর্তৃক বন্ধ রয়েছে।');
+      setActionError(
+        L(
+          'অটো-প্লে সাবস্ক্রিপশন সিস্টেম বর্তমানে অ্যাডমিন কর্তৃক বন্ধ রয়েছে।',
+          'Auto-Play subscription is currently disabled by Admin.',
+          'ऑटो-प्ले सब्सक्रिप्शन अभी एडमिन द्वारा बंद है।'
+        )
+      );
       return;
     }
     if (!isAutoSubscribed) {
@@ -526,7 +563,13 @@ export function HomeFeed({
 
     const firstAd = pickNextPlayableAd();
     if (!firstAd) {
-      setActionError('এই মুহূর্তে অটো-প্লে করার মতো কোনো নতুন এড নেই।');
+      setActionError(
+        L(
+          'এই মুহূর্তে অটো-প্লে করার মতো কোনো নতুন এড নেই।',
+          'No new ads available for Auto-Play right now.',
+          'अभी ऑटो-प्ले के लिए कोई नया विज्ञापन उपलब्ध नहीं है।'
+        )
+      );
       return;
     }
     setAutoEarnedCoins(0);
@@ -545,11 +588,18 @@ export function HomeFeed({
     try {
       const res = await api.dailyCheckin();
       onUserUpdated(res.user);
-      const msg = `ডেইলি চেক-ইন সফল! +${res.coinsAwarded} কয়েন যোগ হয়েছে (স্ট্রিক: ${res.streak} দিন)।`;
+      const msg = L(
+        `ডেইলি চেক-ইন সফল! +${res.coinsAwarded} কয়েন যোগ হয়েছে (স্ট্রিক: ${res.streak} দিন)।`,
+        `Daily check-in successful! +${res.coinsAwarded} coins added (${res.streak}d streak).`,
+        `डेली चेक-इन सफल! +${res.coinsAwarded} कॉइन्स जुड़े (स्ट्रीक: ${res.streak} दिन)।`
+      );
       setRewardNotice(msg);
       onNotify?.('success', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'চেক-ইন সম্পন্ন করা যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L('চেক-ইন সম্পন্ন করা যায়নি।', 'Check-in failed.', 'चेक-इन पूरा नहीं हो सका।');
       setActionError(msg);
       onNotify?.('error', msg);
     } finally {
@@ -568,11 +618,22 @@ export function HomeFeed({
     try {
       const res = await api.claimDailyMission();
       onUserUpdated(res.user);
-      const msg = `ডেইলি মিশন সম্পন্ন! +${res.coinsAwarded} বোনাস কয়েন যোগ হয়েছে।`;
+      const msg = L(
+        `ডেইলি মিশন সম্পন্ন! +${res.coinsAwarded} বোনাস কয়েন যোগ হয়েছে।`,
+        `Daily mission completed! +${res.coinsAwarded} bonus coins added.`,
+        `डेली मिशन पूरा! +${res.coinsAwarded} बोनस कॉइन्स जोड़े गए।`
+      );
       setRewardNotice(msg);
       onNotify?.('success', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'মিশন বোনাস ক্লেইম করা যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L(
+              'মিশন বোনাস ক্লেইম করা যায়নি।',
+              'Failed to claim mission bonus.',
+              'मिशन बोनस क्लेम नहीं हो सका।'
+            );
       setActionError(msg);
       onNotify?.('error', msg);
     } finally {
@@ -619,11 +680,18 @@ export function HomeFeed({
       const res = await api.openMysteryBox();
       onUserUpdated(res.user);
       playCompletionChime();
-      const msg = `মাইনিং ট্রেজার বক্স খুলে +${res.coinsAwarded} বোনাস কয়েন পেয়েছেন!`;
+      const msg = L(
+        `মাইনিং ট্রেজার বক্স খুলে +${res.coinsAwarded} বোনাস কয়েন পেয়েছেন!`,
+        `Opened Mystery Box and won +${res.coinsAwarded} bonus coins!`,
+        `ट्रेज़र बॉक्स खोलकर +${res.coinsAwarded} बोनस कॉइन्स जीते!`
+      );
       setRewardNotice(msg);
       onNotify?.('success', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'বক্স খোলা যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L('বক্স খোলা যায়নি।', 'Failed to open box.', 'बॉक्स नहीं खुल सका।');
       setActionError(msg);
       onNotify?.('error', msg);
     } finally {
@@ -665,11 +733,18 @@ export function HomeFeed({
         )
       );
       playCompletionChime();
-      const msg = `"${task.title}" টাস্ক সম্পন্ন করে +${res.coinsAwarded} কয়েন পেয়েছেন!`;
+      const msg = L(
+        `"${task.title}" টাস্ক সম্পন্ন করে +${res.coinsAwarded} কয়েন পেয়েছেন!`,
+        `Completed "${task.title}" task and earned +${res.coinsAwarded} coins!`,
+        `"${task.title}" टास्क पूरा करके +${res.coinsAwarded} कॉइन्स कमाए!`
+      );
       setRewardNotice(msg);
       onNotify?.('success', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'টাস্ক রিওয়ার্ড দাবি করা যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L('টাস্ক রিওয়ার্ড দাবি করা যায়নি।', 'Could not claim task reward.', 'टास्क रिवॉर्ड क्लेम नहीं हो सका।');
       setActionError(msg);
       onNotify?.('error', msg);
     } finally {
@@ -720,12 +795,18 @@ export function HomeFeed({
               <Zap className="w-4 h-4 fill-[#0F172A]" />
             </div>
             <span>
-              হ্যাপি আওয়ার <strong className="text-[#FDE047] font-mono-num">{liveHappyMultiplier}x</strong> বোনাস চলছে! সব এডে এখন বাড়তি কয়েন পাবেন!
+              {L('হ্যাপি আওয়ার', 'Happy Hour', 'हैप्पी आवर')}{' '}
+              <strong className="text-[#FDE047] font-mono-num">{liveHappyMultiplier}x</strong>{' '}
+              {L(
+                'বোনাস চলছে! সব এডে এখন বাড়তি কয়েন পাবেন!',
+                'Bonus Live! Earn extra coins on every ad!',
+                'बोनस चालू है! हर विज्ञापन पर अतिरिक्त कॉइन्स पाएं!'
+              )}
             </span>
           </div>
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0D1526] border border-[#FBBF24]/60 text-xs font-extrabold text-[#FDE047] font-mono-num">
             <Clock className="w-3.5 h-3.5" />
-            বাকি {happyCountdown}
+            {L('বাকি', 'Left', 'शेष')} {happyCountdown}
           </span>
         </div>
       )}
@@ -969,15 +1050,18 @@ export function HomeFeed({
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs sm:text-sm font-extrabold text-white">
-                              লাকি স্পিন হুইল
+                              {L('লাকি স্পিন হুইল', 'Lucky Spin Wheel', 'लकी स्पिन व्हील')}
                             </span>
                             <span className="text-[11px] font-extrabold text-[#FCD34D] font-mono-num">
-                              · {user.spin_tickets ?? 0} টিকিট
+                              · {user.spin_tickets ?? 0}{' '}
+                              {L('টিকিট', 'tickets', 'टिकट')}
                             </span>
                           </div>
                           <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
-                            পরবর্তী ফ্রি স্পিন: {user.spin_ads_progress ?? 0}/
-                            {Math.max(1, Number.parseInt(settings.spin_ads_per_ticket, 10) || 10)} এড
+                            {L('পরবর্তী ফ্রি স্পিন:', 'Next free spin:', 'अगला फ्री स्पिन:')}{' '}
+                            {user.spin_ads_progress ?? 0}/
+                            {Math.max(1, Number.parseInt(settings.spin_ads_per_ticket, 10) || 10)}{' '}
+                            {L('এড', 'ads', 'विज्ञापन')}
                           </p>
                         </div>
                       </div>
@@ -987,7 +1071,7 @@ export function HomeFeed({
                         className="game-btn game-btn-gold h-10 px-4 text-xs font-extrabold whitespace-nowrap shrink-0"
                       >
                         <Sparkles className="w-4 h-4" />
-                        স্পিন করুন
+                        {L('স্পিন করুন', 'Spin Now', 'स्पिन करें')}
                       </button>
                     </div>
                   )}
@@ -1022,10 +1106,10 @@ export function HomeFeed({
                             </div>
                             <div className="min-w-0">
                               <span className="text-xs sm:text-sm font-extrabold text-white block">
-                                মাইনিং ট্রেজার বক্স
+                                {L('মাইনিং ট্রেজার বক্স', 'Mining Treasure Box', 'माइनिंग ट्रेज़र बॉक्स')}
                               </span>
                               <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
-                                ফ্রি বোনাস: {minC}–{maxC} কয়েন
+                                {L('ফ্রি বোনাস:', 'Free bonus:', 'मुफ़्त बोनस:')} {minC}–{maxC} {t('coins_unit')}
                               </p>
                             </div>
                           </div>
@@ -1037,7 +1121,9 @@ export function HomeFeed({
                               className="game-btn game-btn-blue h-10 px-4 text-xs font-extrabold whitespace-nowrap shrink-0"
                             >
                               <Package className="w-4 h-4" />
-                              {boxLoading ? 'খুলছে...' : 'বক্স খুলুন'}
+                              {boxLoading
+                                ? L('খুলছে...', 'Opening...', 'खुल रहा है...')
+                                : L('বক্স খুলুন', 'Open Box', 'बॉक्स खोलें')}
                             </button>
                           ) : (
                             <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0D1526] border border-[#2B3E66] text-xs font-bold text-[#93C5FD] font-mono-num whitespace-nowrap shrink-0">
@@ -1075,14 +1161,21 @@ export function HomeFeed({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs sm:text-sm font-extrabold text-white">
-                            র‍্যাফেল জ্যাকপট ড্র
+                            {L('র‍্যাফেল জ্যাকপট ড্র', 'Raffle Jackpot Draw', 'रैफ़ल जैकपॉट ड्रॉ')}
                           </span>
                           <span className="text-[11px] font-extrabold text-[#FCD34D] font-mono-num">
-                            · পুল {gamesSummary?.raffle?.activeRound?.jackpot_pool ?? (Number.parseInt(settings.raffle_base_pool, 10) || 100)} কয়েন
+                            · {L('পুল', 'Pool', 'पूल')}{' '}
+                            {gamesSummary?.raffle?.activeRound?.jackpot_pool ??
+                              (Number.parseInt(settings.raffle_base_pool, 10) || 100)}{' '}
+                            {t('coins_unit')}
                           </span>
                         </div>
                         <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
-                          টিকিট: {gamesSummary?.raffle?.activeRound?.ticket_cost ?? (Number.parseInt(settings.raffle_ticket_cost, 10) || 20)} কয়েন · আপনার: {gamesSummary?.raffle?.activeRound?.my_tickets ?? 0}টি
+                          {L('টিকিট:', 'Ticket:', 'टिकट:')}{' '}
+                          {gamesSummary?.raffle?.activeRound?.ticket_cost ??
+                            (Number.parseInt(settings.raffle_ticket_cost, 10) || 20)}{' '}
+                          {t('coins_unit')} · {L('আপনার:', 'Yours:', 'आपके:')}{' '}
+                          {gamesSummary?.raffle?.activeRound?.my_tickets ?? 0}
                         </p>
                       </div>
                     </div>
@@ -1095,7 +1188,7 @@ export function HomeFeed({
                       className="game-btn game-btn-gold h-10 px-4 text-xs font-extrabold whitespace-nowrap shrink-0"
                     >
                       <Ticket className="w-4 h-4" />
-                      টিকিট কিনুন
+                      {L('টিকিট কিনুন', 'Buy Ticket', 'टिकट खरीदें')}
                     </button>
                   </div>
                 )}
@@ -1108,10 +1201,17 @@ export function HomeFeed({
                       </div>
                       <div className="min-w-0">
                         <span className="text-xs sm:text-sm font-extrabold text-white block">
-                          ডেইলি কুইজ ও ট্যাপ গেম
+                          {L('ডেইলি কুইজ ও ট্যাপ গেম', 'Daily Quiz & Tap Game', 'डेली क्विज़ और टैप गेम')}
                         </span>
                         <p className="text-[11px] text-[#CBD5E1] mt-0.5 font-mono-num">
-                          কুইজ: {gamesSummary?.quiz?.answeredToday ?? 0}/{gamesSummary?.quiz?.dailyLimit ?? (Number.parseInt(settings.quiz_daily_limit, 10) || 3)} · সর্বোচ্চ +{gamesSummary?.tapGame?.maxCoins ?? (Number.parseInt(settings.tap_game_max_coins, 10) || 20)} কয়েন
+                          {L('কুইজ:', 'Quiz:', 'क्विज़:')}{' '}
+                          {gamesSummary?.quiz?.answeredToday ?? 0}/
+                          {gamesSummary?.quiz?.dailyLimit ??
+                            (Number.parseInt(settings.quiz_daily_limit, 10) || 3)}{' '}
+                          · {L('সর্বোচ্চ', 'Max', 'अधिकतम')} +
+                          {gamesSummary?.tapGame?.maxCoins ??
+                            (Number.parseInt(settings.tap_game_max_coins, 10) || 20)}{' '}
+                          {t('coins_unit')}
                         </p>
                       </div>
                     </div>
@@ -1126,7 +1226,7 @@ export function HomeFeed({
                           className="game-btn game-btn-blue h-10 px-3 text-xs font-extrabold whitespace-nowrap"
                         >
                           <Brain className="w-3.5 h-3.5" />
-                          কুইজ
+                          {L('কুইজ', 'Quiz', 'क्विज़')}
                         </button>
                       )}
                       {settings.tap_game_enabled !== 'false' && (
@@ -1139,7 +1239,7 @@ export function HomeFeed({
                           className="game-btn game-btn-green h-10 px-3 text-xs font-extrabold whitespace-nowrap"
                         >
                           <Hammer className="w-3.5 h-3.5" />
-                          ট্যাপ গেম
+                          {L('ট্যাপ গেম', 'Tap Game', 'टैप गेम')}
                         </button>
                       )}
                     </div>
@@ -1156,11 +1256,12 @@ export function HomeFeed({
                 <div className="flex items-center gap-2">
                   <ListChecks className="w-4 h-4 text-[#4ADE80]" />
                   <h2 className="text-sm sm:text-base font-extrabold text-white">
-                    স্পেশাল টাস্ক ও অফার বোনাস
+                    {L('স্পেশাল টাস্ক ও অফার বোনাস', 'Special Tasks & Partner Offers', 'स्पेशल टास्क व ऑफ़र बोनस')}
                   </h2>
                 </div>
                 <span className="text-xs font-bold text-[#94A3B8] font-mono-num">
-                  {tasks.filter((item) => item.completed).length}/{tasks.length} সম্পন্ন
+                  {tasks.filter((item) => item.completed).length}/{tasks.length}{' '}
+                  {L('সম্পন্ন', 'Done', 'पूर्ण')}
                 </span>
               </div>
 
@@ -1206,7 +1307,7 @@ export function HomeFeed({
                         {task.completed ? (
                           <span className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#0F4A28] border border-[#22C55E]/50 text-xs font-bold text-[#6EE7B7] whitespace-nowrap">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            সম্পন্ন
+                            {L('সম্পন্ন', 'Completed', 'पूर्ण')}
                           </span>
                         ) : !user ? (
                           <button
@@ -1214,7 +1315,7 @@ export function HomeFeed({
                             onClick={onRequireAuth}
                             className="game-btn game-btn-blue h-10 px-3.5 text-xs whitespace-nowrap"
                           >
-                            ভিজিট করুন
+                            {L('ভিজিট করুন', 'Visit', 'विजिट करें')}
                           </button>
                         ) : canClaim ? (
                           <button
@@ -1223,7 +1324,9 @@ export function HomeFeed({
                             onClick={() => void handleClaimTask(task)}
                             className="game-btn game-btn-green h-10 px-3.5 text-xs whitespace-nowrap"
                           >
-                            {claimingTaskId === task.id ? '...' : `ক্লেইম +${task.reward_coins}`}
+                            {claimingTaskId === task.id
+                              ? '...'
+                              : `${L('ক্লেইম', 'Claim', 'क्लेम')} +${task.reward_coins}`}
                           </button>
                         ) : readyAt ? (
                           <span className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#111A2E] border border-[#2B3E66] text-xs font-bold text-[#FBBF24] font-mono-num whitespace-nowrap">
@@ -1238,7 +1341,7 @@ export function HomeFeed({
                             onClick={() => handleStartTask(task)}
                             className="game-btn game-btn-blue h-10 px-3.5 text-xs whitespace-nowrap inline-flex items-center gap-1.5"
                           >
-                            ভিজিট করুন
+                            {L('ভিজিট করুন', 'Visit', 'विजिट करें')}
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
                         )}
@@ -1741,7 +1844,11 @@ export function HomeFeed({
           adsPerTicket={Number.parseInt(settings.spin_ads_per_ticket, 10) || 10}
           onSpinComplete={(updatedUser, prizeCoins) => {
             onUserUpdated(updatedUser);
-            const msg = `লাকি স্পিনে +${prizeCoins} বোনাস কয়েন জিতেছেন!`;
+            const msg = L(
+              `লাকি স্পিনে +${prizeCoins} বোনাস কয়েন জিতেছেন!`,
+              `Won +${prizeCoins} bonus coins on Lucky Spin!`,
+              `लकी स्पिन में +${prizeCoins} बोनस कॉइन्स जीते!`
+            );
             setRewardNotice(msg);
             onNotify?.('success', msg);
           }}

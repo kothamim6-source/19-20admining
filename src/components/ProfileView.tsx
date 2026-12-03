@@ -57,6 +57,15 @@ function getCountdownParts(expiresAt: number, now: number) {
   return { days, hours, min, sec, active: diff > 0 };
 }
 
+const BADGE_HI_MAP: Record<string, { title: string; desc: string }> = {
+  first_ad: { title: 'पहला कदम', desc: 'अपना पहला विज्ञापन सफलतापूर्वक देखें' },
+  ads_25: { title: 'एड एक्सप्लोरर', desc: 'कुल 25 विज्ञापन देखें' },
+  ads_100: { title: 'एड मास्टर', desc: 'कुल 100 विज्ञापन देखें' },
+  ads_500: { title: 'गोल्डन लीजेंड', desc: 'कुल 500 विज्ञापन देखें' },
+  streak_7: { title: '7 दिन की स्ट्रीक', desc: 'लगातार 7 दिन डेली चेक-इन करें' },
+  ref_5: { title: 'टीम लीडर', desc: 'कम से कम 5 दोस्तों को रेफर करें' },
+};
+
 export function ProfileView({
   user,
   links,
@@ -68,7 +77,7 @@ export function ProfileView({
   onNavigateWallet,
   onNotify,
 }: ProfileViewProps) {
-  const { t } = useLanguage();
+  const { t, lang, L } = useLanguage();
   const [now, setNow] = useState(() => Date.now());
   const [copied, setCopied] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
@@ -229,7 +238,10 @@ export function ProfileView({
       onNotify?.('success', msg);
       window.setTimeout(() => setNewlyAddedId((prev) => (prev === res.link.id ? null : prev)), 6000);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'লিংক যোগ করা যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L('লিংক যোগ করা যায়নি।', 'Failed to add link.', 'लिंक जोड़ा नहीं जा सका।');
       setError(msg);
       onNotify?.('error', msg);
     } finally {
@@ -250,7 +262,11 @@ export function ProfileView({
       setLinkNotice(msg);
       onNotify?.('success', msg);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'স্ট্যাটাস পরিবর্তন করা যায়নি।');
+      setError(
+        err instanceof Error
+          ? err.message
+          : L('স্ট্যাটাস পরিবর্তন করা যায়নি।', 'Failed to update status.', 'स्थिति बदली नहीं जा सकी।')
+      );
     }
   };
 
@@ -263,7 +279,11 @@ export function ProfileView({
       setLinkNotice(msg);
       onNotify?.('success', msg);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'লিংক ডিলিট করা যায়নি।');
+      setError(
+        err instanceof Error
+          ? err.message
+          : L('লিংক ডিলিট করা যায়নি।', 'Failed to delete link.', 'लिंक हटाया नहीं जा सका।')
+      );
     }
   };
 
@@ -275,11 +295,18 @@ export function ProfileView({
       const res = await api.boostMyLink(link.id);
       onLinksChanged(links.map((l) => (l.id === link.id ? res.link : l)));
       onUserUpdated(res.user);
-      const msg = `"${link.title}" এডটি ${boostDurationHours} ঘন্টার জন্য হোম পেইজের টপে Boost করা হয়েছে!`;
+      const msg = L(
+        `"${link.title}" এডটি ${boostDurationHours} ঘন্টার জন্য হোম পেইজের টপে Boost করা হয়েছে!`,
+        `"${link.title}" is now boosted at the top of the feed for ${boostDurationHours}h!`,
+        `"${link.title}" को ${boostDurationHours} घंटे के लिए होम फ़ीड के शीर्ष पर Boost किया गया!`
+      );
       setLinkNotice(msg);
       onNotify?.('success', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'এড বুস্ট করা যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L('এড বুস্ট করা যায়নি।', 'Failed to boost link.', 'लिंक Boost नहीं हो सका।');
       setError(msg);
       onNotify?.('error', msg);
     } finally {
@@ -293,9 +320,19 @@ export function ProfileView({
     try {
       const res = await api.claimBadge(badgeId);
       onUserUpdated(res.user);
-      onNotify?.('success', `ব্যাজ বোনাস +${res.coinsAwarded} কয়েন যোগ হয়েছে!`);
+      onNotify?.(
+        'success',
+        L(
+          `ব্যাজ বোনাস +${res.coinsAwarded} কয়েন যোগ হয়েছে!`,
+          `Badge bonus +${res.coinsAwarded} coins added!`,
+          `बैज बोनस +${res.coinsAwarded} कॉइन्स जोड़े गए!`
+        )
+      );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'ব্যাজ ক্লেইম করা যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L('ব্যাজ ক্লেইম করা যায়নি।', 'Failed to claim badge.', 'बैज क्लेम नहीं हो सका।');
       setError(msg);
       onNotify?.('error', msg);
     } finally {
@@ -314,9 +351,19 @@ export function ProfileView({
       });
       onUserUpdated(res.user);
       setEditingProfile(false);
-      onNotify?.('success', 'প্রোফাইল নাম ও অবতার সফলভাবে আপডেট হয়েছে!');
+      onNotify?.(
+        'success',
+        L(
+          'প্রোফাইল নাম ও অবতার সফলভাবে আপডেট হয়েছে!',
+          'Profile name & avatar updated successfully!',
+          'प्रोफ़ाइल नाम और अवतार सफलतापूर्वक अपडेट हो गए!'
+        )
+      );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'প্রোফাইল আপডেট করা যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L('প্রোফাইল আপডেট করা যায়নি।', 'Failed to update profile.', 'प्रोफ़ाइल अपडेट नहीं हो सकी।');
       setError(msg);
       onNotify?.('error', msg);
     } finally {
@@ -328,7 +375,11 @@ export function ProfileView({
     e.preventDefault();
     setError(null);
     if (newPass !== confirmNewPass) {
-      const msg = 'নতুন পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মেলেনি।';
+      const msg = L(
+        'নতুন পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মেলেনি।',
+        'New password and confirm password do not match.',
+        'नया पासवर्ड और कन्फर्म पासवर्ड मेल नहीं खाते।'
+      );
       setError(msg);
       onNotify?.('error', msg);
       return;
@@ -340,9 +391,23 @@ export function ProfileView({
       setNewPass('');
       setConfirmNewPass('');
       setEditingPassword(false);
-      onNotify?.('success', 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!');
+      onNotify?.(
+        'success',
+        L(
+          'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!',
+          'Password changed successfully!',
+          'पासवर्ड सफलतापूर्वक बदल गया!'
+        )
+      );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'পাসওয়ার্ড পরিবর্তন করা যায়নি।';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : L(
+              'পাসওয়ার্ড পরিবর্তন করা যায়নি।',
+              'Failed to change password.',
+              'पासवर्ड बदला नहीं जा सका।'
+            );
       setError(msg);
       onNotify?.('error', msg);
     } finally {
@@ -407,7 +472,7 @@ export function ProfileView({
                 }`}
               >
                 <Pencil className="w-3.5 h-3.5" />
-                <span>অবতার ও নাম</span>
+                <span>{L('অবতার ও নাম', 'Avatar & Name', 'अवतार व नाम')}</span>
               </button>
               <button
                 type="button"
@@ -420,7 +485,7 @@ export function ProfileView({
                 }`}
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>পাসওয়ার্ড পরিবর্তন</span>
+                <span>{L('পাসওয়ার্ড পরিবর্তন', 'Change Password', 'पासवर्ड बदलें')}</span>
               </button>
             </div>
 
@@ -431,7 +496,7 @@ export function ProfileView({
               >
                 <div>
                   <label className="block text-xs font-bold text-[#E2E8F0] mb-1">
-                    আপনার প্রদর্শিত নাম
+                    {L('আপনার প্রদর্শিত নাম', 'Display Name', 'आपका प्रदर्शित नाम')}
                   </label>
                   <input
                     type="text"
@@ -446,11 +511,17 @@ export function ProfileView({
 
                 <div>
                   <label className="block text-xs font-bold text-[#E2E8F0] mb-1.5">
-                    গেমিং অবতার বেছে নিন
+                    {L('গেমিং অবতার বেছে নিন', 'Choose Gaming Avatar', 'गेमिंग अवतार चुनें')}
                   </label>
                   <div className="grid grid-cols-4 gap-2">
                     {AVATAR_OPTIONS.map((opt) => {
                       const selected = editAvatar === opt.id;
+                      const shortLabel =
+                        lang === 'en'
+                          ? opt.labelEn.split(' ')[0]
+                          : lang === 'hi'
+                          ? opt.labelHi.split(' ')[0]
+                          : opt.labelBn.split(' ')[0];
                       return (
                         <button
                           key={opt.id}
@@ -464,7 +535,7 @@ export function ProfileView({
                         >
                           <GamingAvatar avatarId={opt.id} size="sm" />
                           <span className="text-[10px] font-bold text-[#E2E8F0] truncate w-full text-center">
-                            {opt.labelBn.split(' ')[0]}
+                            {shortLabel}
                           </span>
                         </button>
                       );
@@ -478,14 +549,16 @@ export function ProfileView({
                     onClick={() => setEditingProfile(false)}
                     className="game-btn game-btn-slate h-9 px-3 text-xs"
                   >
-                    বাতিল
+                    {t('btn_cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={savingProfile}
                     className="game-btn game-btn-green h-9 px-4 text-xs"
                   >
-                    {savingProfile ? 'সেভ হচ্ছে...' : 'প্রোফাইল সেভ করুন'}
+                    {savingProfile
+                      ? L('সেভ হচ্ছে...', 'Saving...', 'सेव हो रहा है...')
+                      : L('প্রোফাইল সেভ করুন', 'Save Profile', 'प्रोफ़ाइल सेव करें')}
                   </button>
                 </div>
               </form>
@@ -498,20 +571,28 @@ export function ProfileView({
               >
                 <div>
                   <label className="block font-bold text-[#E2E8F0] mb-1">
-                    বর্তমান পাসওয়ার্ড
+                    {L('বর্তমান পাসওয়ার্ড', 'Current Password', 'वर्तमान पासवर्ड')}
                   </label>
                   <input
                     type="password"
                     required
                     value={currentPass}
                     onChange={(e) => setCurrentPass(e.target.value)}
-                    placeholder="বর্তমান পাসওয়ার্ড লিখুন"
+                    placeholder={L(
+                      'বর্তমান পাসওয়ার্ড লিখুন',
+                      'Enter current password',
+                      'वर्तमान पासवर्ड दर्ज करें'
+                    )}
                     className="game-input w-full h-10 px-3"
                   />
                 </div>
                 <div>
                   <label className="block font-bold text-[#E2E8F0] mb-1">
-                    নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)
+                    {L(
+                      'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)',
+                      'New Password (min 6 chars)',
+                      'नया पासवर्ड (कम से कम 6 अक्षर)'
+                    )}
                   </label>
                   <input
                     type="password"
@@ -519,13 +600,21 @@ export function ProfileView({
                     minLength={6}
                     value={newPass}
                     onChange={(e) => setNewPass(e.target.value)}
-                    placeholder="নতুন পাসওয়ার্ড দিন"
+                    placeholder={L(
+                      'নতুন পাসওয়ার্ড দিন',
+                      'Enter new password',
+                      'नया पासवर्ड दर्ज करें'
+                    )}
                     className="game-input w-full h-10 px-3"
                   />
                 </div>
                 <div>
                   <label className="block font-bold text-[#E2E8F0] mb-1">
-                    নতুন পাসওয়ার্ড নিশ্চিত করুন
+                    {L(
+                      'নতুন পাসওয়ার্ড নিশ্চিত করুন',
+                      'Confirm New Password',
+                      'नए पासवर्ड की पुष्टि करें'
+                    )}
                   </label>
                   <input
                     type="password"
@@ -533,7 +622,7 @@ export function ProfileView({
                     minLength={6}
                     value={confirmNewPass}
                     onChange={(e) => setConfirmNewPass(e.target.value)}
-                    placeholder="আবার লিখুন"
+                    placeholder={L('আবার লিখুন', 'Re-enter new password', 'दोबारा दर्ज करें')}
                     className="game-input w-full h-10 px-3"
                   />
                 </div>
@@ -543,14 +632,16 @@ export function ProfileView({
                     onClick={() => setEditingPassword(false)}
                     className="game-btn game-btn-slate h-9 px-3 text-xs"
                   >
-                    বাতিল
+                    {t('btn_cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={savingPass}
                     className="game-btn game-btn-gold h-9 px-4 text-xs"
                   >
-                    {savingPass ? 'আপডেট হচ্ছে...' : 'পাসওয়ার্ড আপডেট'}
+                    {savingPass
+                      ? L('আপডেট হচ্ছে...', 'Updating...', 'अपडेट हो रहा है...')
+                      : L('পাসওয়ার্ড আপডেট', 'Update Password', 'पासवर्ड अपडेट करें')}
                   </button>
                 </div>
               </form>
@@ -741,7 +832,9 @@ export function ProfileView({
                       Lv.{user.miner_level.level}
                     </div>
                     <div>
-                      <p className="text-[11px] font-bold text-[#94A3B8]">মাইনার র‍্যাংক (XP)</p>
+                      <p className="text-[11px] font-bold text-[#94A3B8]">
+                        {L('মাইনার র‍্যাংক (XP)', 'Miner Rank (XP)', 'माइनर रैंक (XP)')}
+                      </p>
                       <p className="text-sm font-extrabold text-white">{user.miner_level.title}</p>
                     </div>
                   </div>
@@ -750,7 +843,7 @@ export function ProfileView({
                       {user.miner_level.xp} XP
                     </p>
                     <p className="text-[11px] text-[#94A3B8]">
-                      Next: {user.miner_level.nextLevelXp} XP
+                      {L('পরবর্তী:', 'Next:', 'अगला:')} {user.miner_level.nextLevelXp} XP
                     </p>
                   </div>
                 </div>
@@ -766,7 +859,7 @@ export function ProfileView({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold text-white flex items-center gap-1.5">
                 <Trophy className="w-4 h-4 text-[#FBBF24]" />
-                অ্যাচিভমেন্ট ব্যাজ ও রিওয়ার্ড
+                {L('অ্যাচিভমেন্ট ব্যাজ ও রিওয়ার্ড', 'Achievement Badges & Rewards', 'उपलब्धि बैज व रिवॉर्ड')}
               </h3>
               <span className="text-[11px] font-bold text-[#94A3B8] font-mono-num">
                 {(user.achievements ?? []).filter((a) => a.claimed).length}/
@@ -777,6 +870,11 @@ export function ProfileView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {(user.achievements ?? []).map((badge) => {
                 const pct = Math.min(100, Math.round((badge.progress / Math.max(1, badge.target)) * 100));
+                const hiBadge = BADGE_HI_MAP[badge.id];
+                const badgeTitle =
+                  lang === 'en' ? badge.titleEn : lang === 'hi' && hiBadge ? hiBadge.title : badge.titleBn;
+                const badgeDesc =
+                  lang === 'en' ? badge.descEn : lang === 'hi' && hiBadge ? hiBadge.desc : badge.descBn;
                 return (
                   <div
                     key={badge.id}
@@ -792,18 +890,18 @@ export function ProfileView({
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-white flex items-center gap-1">
                           <Sparkles className="w-3.5 h-3.5 text-[#FBBF24] shrink-0" />
-                          {badge.titleBn}
+                          {badgeTitle}
                         </span>
                         <span className="font-mono-num font-extrabold text-[#4ADE80]">
                           +{badge.rewardCoins}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#CBD5E1] mt-1">{badge.descBn}</p>
+                      <p className="text-[11px] text-[#CBD5E1] mt-1">{badgeDesc}</p>
                     </div>
 
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-[10px] font-mono-num text-[#94A3B8]">
-                        <span>অগ্রগতি</span>
+                        <span>{L('অগ্রগতি', 'Progress', 'प्रगति')}</span>
                         <span>
                           {badge.progress}/{badge.target}
                         </span>
@@ -818,7 +916,7 @@ export function ProfileView({
                       {badge.claimed ? (
                         <div className="pt-1 flex items-center gap-1 text-[11px] font-bold text-[#6EE7B7]">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          সংগৃহীত
+                          {L('সংগৃহীত', 'Claimed', 'प्राप्त हुआ')}
                         </div>
                       ) : badge.unlocked ? (
                         <button
@@ -827,7 +925,9 @@ export function ProfileView({
                           onClick={() => void handleClaimBadge(badge.id)}
                           className="game-btn game-btn-green w-full h-8 text-xs mt-1"
                         >
-                          {claimingBadgeId === badge.id ? '...' : `ক্লেইম +${badge.rewardCoins}`}
+                          {claimingBadgeId === badge.id
+                            ? '...'
+                            : `${L('ক্লেইম', 'Claim', 'क्लेम')} +${badge.rewardCoins}`}
                         </button>
                       ) : null}
                     </div>
@@ -961,37 +1061,49 @@ export function ProfileView({
                   <div className="flex items-center gap-2">
                     <BarChart3 className="w-4 h-4 text-[#38BDF8]" />
                     <h2 className="text-sm sm:text-base font-extrabold text-white">
-                      লিংক অ্যানালিটিক্স ও ROI (গত ৭ দিন)
+                      {L(
+                        'লিংক অ্যানালিটিক্স ও ROI (গত ৭ দিন)',
+                        'Link Analytics & ROI (Last 7 Days)',
+                        'लिंक एनालिटिक्स और ROI (पिछले 7 दिन)'
+                      )}
                     </h2>
                   </div>
                   {summary.topLinkTitle && (
                     <span className="text-xs font-bold text-[#FBBF24] truncate max-w-[230px]">
-                      সেরা লিংক: {summary.topLinkTitle} ({summary.topLinkViews} ভিউ)
+                      {L('সেরা লিংক:', 'Top Link:', 'शीर्ष लिंक:')} {summary.topLinkTitle} ({summary.topLinkViews} {t('views_word')})
                     </span>
                   )}
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div className="game-subpanel p-3">
-                    <p className="text-[11px] font-bold text-[#94A3B8]">মোট ভিউ</p>
+                    <p className="text-[11px] font-bold text-[#94A3B8]">
+                      {L('মোট ভিউ', 'Total Views', 'कुल व्यूज')}
+                    </p>
                     <p className="mt-1 text-lg font-extrabold text-white font-mono-num">
                       {summary.totalViewsAllTime}
                     </p>
                   </div>
                   <div className="game-subpanel p-3">
-                    <p className="text-[11px] font-bold text-[#94A3B8]">গত ৭ দিন</p>
+                    <p className="text-[11px] font-bold text-[#94A3B8]">
+                      {L('গত ৭ দিন', 'Last 7 Days', 'पिछले 7 दिन')}
+                    </p>
                     <p className="mt-1 text-lg font-extrabold text-[#4ADE80] font-mono-num">
                       {summary.viewsLast7Days}
                     </p>
                   </div>
                   <div className="game-subpanel p-3">
-                    <p className="text-[11px] font-bold text-[#94A3B8]">মোট খরচ</p>
+                    <p className="text-[11px] font-bold text-[#94A3B8]">
+                      {L('মোট খরচ', 'Total Spent', 'कुल खर्च')}
+                    </p>
                     <p className="mt-1 text-lg font-extrabold text-[#FBBF24] font-mono-num">
                       {summary.totalCoinsSpent}
                     </p>
                   </div>
                   <div className="game-subpanel p-3">
-                    <p className="text-[11px] font-bold text-[#94A3B8]">গড় কয়েন/ভিউ</p>
+                    <p className="text-[11px] font-bold text-[#94A3B8]">
+                      {L('গড় কয়েন/ভিউ', 'Avg Coins/View', 'औसत कॉइन्स/व्यू')}
+                    </p>
                     <p className="mt-1 text-lg font-extrabold text-[#38BDF8] font-mono-num">
                       {summary.avgCostPerView}
                     </p>
@@ -1234,7 +1346,10 @@ export function ProfileView({
                                 link.status === 'active' ? 'text-[#4ADE80]' : 'text-[#FBBF24]'
                               }`}
                             >
-                              · {link.status === 'active' ? 'Active' : 'Paused'}
+                              ·{' '}
+                              {link.status === 'active'
+                                ? L('অ্যাক্টিভ', 'Active', 'सक्रिय')
+                                : L('পজড', 'Paused', 'रुका हुआ')}
                             </span>
                             {isBoosted && (
                               <span className="text-xs font-bold text-[#FBBF24] font-mono-num">
@@ -1279,7 +1394,7 @@ export function ProfileView({
                           href={link.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label="লিংক খুলুন"
+                          aria-label={L('লিংক খুলুন', 'Open link', 'लिंक खोलें')}
                           className="game-btn game-btn-slate h-9 px-2.5"
                         >
                           <ExternalLink className="w-4 h-4" />
@@ -1287,25 +1402,29 @@ export function ProfileView({
                         <button
                           type="button"
                           onClick={() => void handleToggleStatus(link)}
-                          aria-label={link.status === 'active' ? 'পজ করুন' : 'চালু করুন'}
+                          aria-label={
+                            link.status === 'active'
+                              ? L('পজ করুন', 'Pause link', 'लिंक रोकें')
+                              : L('চালু করুন', 'Resume link', 'लिंक चालू करें')
+                          }
                           className="game-btn game-btn-slate h-9 px-3 text-xs"
                         >
                           {link.status === 'active' ? (
                             <>
                               <PauseCircle className="w-4 h-4 text-[#FBBF24]" />
-                              <span>Pause</span>
+                              <span>{L('পজ', 'Pause', 'रोकें')}</span>
                             </>
                           ) : (
                             <>
                               <PlayCircle className="w-4 h-4 text-[#4ADE80]" />
-                              <span>Resume</span>
+                              <span>{L('চালু', 'Resume', 'चालू करें')}</span>
                             </>
                           )}
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleDeleteLink(link)}
-                          aria-label="লিংক মুছুন"
+                          aria-label={L('লিংক মুছুন', 'Delete link', 'लिंक हटाएं')}
                           className="game-btn game-btn-red h-9 px-2.5"
                         >
                           <Trash2 className="w-4 h-4" />
