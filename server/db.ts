@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Database from 'better-sqlite3';
 
 function resolveAppRoot(): string {
   const cwd = process.cwd();
@@ -618,351 +617,29 @@ function hydrateState(parsed: Partial<DatabaseState>): DatabaseState {
   };
 }
 
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
-}
-
-const sqliteDb = new Database(sqliteFile);
-sqliteDb.pragma('journal_mode = WAL');
-sqliteDb.pragma('synchronous = NORMAL');
-sqliteDb.pragma('busy_timeout = 5000');
-
-sqliteDb.exec(`
-  CREATE TABLE IF NOT EXISTS meta (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS settings (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY,
-    uid TEXT NOT NULL,
-    email TEXT NOT NULL,
-    role TEXT NOT NULL,
-    status TEXT NOT NULL,
-    coins INTEGER NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_users_uid ON users(uid);
-  CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
-
-  CREATE TABLE IF NOT EXISTS ads (
-    id INTEGER PRIMARY KEY,
-    owner_id INTEGER,
-    code TEXT NOT NULL,
-    status TEXT NOT NULL,
-    is_admin_ad INTEGER NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_ads_status ON ads(status);
-
-  CREATE TABLE IF NOT EXISTS view_sessions (
-    id TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    ad_id INTEGER NOT NULL,
-    started_at INTEGER NOT NULL,
-    completed_at INTEGER,
-    payload TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_view_sessions_user_ad ON view_sessions(user_id, ad_id);
-
-  CREATE TABLE IF NOT EXISTS withdrawals (
-    id INTEGER PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    status TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS payments (
-    id INTEGER PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    status TEXT NOT NULL,
-    trx_id TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS redeem_codes (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL,
-    status TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS notifications (
-    id INTEGER PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    is_read INTEGER NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
-
-  CREATE TABLE IF NOT EXISTS special_tasks (
-    id INTEGER PRIMARY KEY,
-    status TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS weekly_prize_history (
-    week TEXT PRIMARY KEY,
-    awarded_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS raffles (
-    id INTEGER PRIMARY KEY,
-    status TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    payload TEXT NOT NULL
-  );
-`);
-
-const stmtGetMeta = sqliteDb.prepare<[string], { value: string }>('SELECT value FROM meta WHERE key = ?');
-const stmtUpsertMeta = sqliteDb.prepare<[string, string]>(
-  'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-);
-
-const stmtClearSettings = sqliteDb.prepare('DELETE FROM settings');
-const stmtInsertSetting = sqliteDb.prepare<[string, string]>(
-  'INSERT INTO settings (key, value) VALUES (?, ?)'
-);
-
-const stmtClearUsers = sqliteDb.prepare('DELETE FROM users');
-const stmtInsertUser = sqliteDb.prepare<[number, string, string, string, string, number, number, string]>(
-  'INSERT INTO users (id, uid, email, role, status, coins, created_at, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-);
-
-const stmtClearAds = sqliteDb.prepare('DELETE FROM ads');
-const stmtInsertAd = sqliteDb.prepare<[number, number | null, string, string, number, number, string]>(
-  'INSERT INTO ads (id, owner_id, code, status, is_admin_ad, created_at, payload) VALUES (?, ?, ?, ?, ?, ?, ?)'
-);
-
-const stmtClearSessions = sqliteDb.prepare('DELETE FROM view_sessions');
-const stmtInsertSession = sqliteDb.prepare<[string, number, number, number, number | null, string]>(
-  'INSERT INTO view_sessions (id, user_id, ad_id, started_at, completed_at, payload) VALUES (?, ?, ?, ?, ?, ?)'
-);
-
-const stmtClearWithdrawals = sqliteDb.prepare('DELETE FROM withdrawals');
-const stmtInsertWithdrawal = sqliteDb.prepare<[number, number, string, number, string]>(
-  'INSERT INTO withdrawals (id, user_id, status, created_at, payload) VALUES (?, ?, ?, ?, ?)'
-);
-
-const stmtClearPayments = sqliteDb.prepare('DELETE FROM payments');
-const stmtInsertPayment = sqliteDb.prepare<[number, number, string, string, number, string]>(
-  'INSERT INTO payments (id, user_id, status, trx_id, created_at, payload) VALUES (?, ?, ?, ?, ?, ?)'
-);
-
-const stmtClearRedeemCodes = sqliteDb.prepare('DELETE FROM redeem_codes');
-const stmtInsertRedeemCode = sqliteDb.prepare<[number, string, string, number, string]>(
-  'INSERT INTO redeem_codes (id, code, status, created_at, payload) VALUES (?, ?, ?, ?, ?)'
-);
-
-const stmtClearNotifications = sqliteDb.prepare('DELETE FROM notifications');
-const stmtInsertNotification = sqliteDb.prepare<[number, number, number, number, string]>(
-  'INSERT INTO notifications (id, user_id, is_read, created_at, payload) VALUES (?, ?, ?, ?, ?)'
-);
-
-const stmtClearSpecialTasks = sqliteDb.prepare('DELETE FROM special_tasks');
-const stmtInsertSpecialTask = sqliteDb.prepare<[number, string, number, string]>(
-  'INSERT INTO special_tasks (id, status, created_at, payload) VALUES (?, ?, ?, ?)'
-);
-
-const stmtClearWeeklyHistory = sqliteDb.prepare('DELETE FROM weekly_prize_history');
-const stmtInsertWeeklyHistory = sqliteDb.prepare<[string, number, string]>(
-  'INSERT INTO weekly_prize_history (week, awarded_at, payload) VALUES (?, ?, ?)'
-);
-
-const stmtClearRaffles = sqliteDb.prepare('DELETE FROM raffles');
-const stmtInsertRaffle = sqliteDb.prepare<[number, string, number, string]>(
-  'INSERT INTO raffles (id, status, created_at, payload) VALUES (?, ?, ?, ?)'
-);
-
-const persistStateTx = sqliteDb.transaction((state: DatabaseState) => {
-  stmtUpsertMeta.run('counters', JSON.stringify(state.counters));
-
-  stmtClearSettings.run();
-  for (const [k, v] of Object.entries(state.settings)) {
-    stmtInsertSetting.run(k, String(v ?? ''));
-  }
-
-  stmtClearUsers.run();
-  for (const u of state.users) {
-    stmtInsertUser.run(
-      u.id,
-      u.uid,
-      u.email,
-      u.role,
-      u.status,
-      Math.trunc(u.coins),
-      u.created_at,
-      JSON.stringify(u)
-    );
-  }
-
-  stmtClearAds.run();
-  for (const a of state.ads) {
-    stmtInsertAd.run(
-      a.id,
-      a.owner_id,
-      a.code,
-      a.status,
-      a.is_admin_ad ? 1 : 0,
-      a.created_at,
-      JSON.stringify(a)
-    );
-  }
-
-  stmtClearSessions.run();
-  for (const s of state.view_sessions) {
-    stmtInsertSession.run(s.id, s.user_id, s.ad_id, s.started_at, s.completed_at, JSON.stringify(s));
-  }
-
-  stmtClearWithdrawals.run();
-  for (const w of state.withdrawals) {
-    stmtInsertWithdrawal.run(w.id, w.user_id, w.status, w.created_at, JSON.stringify(w));
-  }
-
-  stmtClearPayments.run();
-  for (const p of state.payments) {
-    stmtInsertPayment.run(p.id, p.user_id, p.status, p.trx_id, p.created_at, JSON.stringify(p));
-  }
-
-  stmtClearRedeemCodes.run();
-  for (const r of state.redeem_codes) {
-    stmtInsertRedeemCode.run(r.id, r.code, r.status, r.created_at, JSON.stringify(r));
-  }
-
-  stmtClearNotifications.run();
-  for (const n of state.notifications) {
-    stmtInsertNotification.run(n.id, n.user_id, n.read ? 1 : 0, n.created_at, JSON.stringify(n));
-  }
-
-  stmtClearSpecialTasks.run();
-  for (const t of state.special_tasks) {
-    stmtInsertSpecialTask.run(t.id, t.status, t.created_at, JSON.stringify(t));
-  }
-
-  stmtClearWeeklyHistory.run();
-  for (const w of state.weekly_prize_history) {
-    stmtInsertWeeklyHistory.run(w.week, w.awarded_at, JSON.stringify(w));
-  }
-
-  stmtClearRaffles.run();
-  for (const r of state.raffles) {
-    stmtInsertRaffle.run(r.id, r.status, r.created_at, JSON.stringify(r));
-  }
-});
-
-type PayloadTableName =
-  | 'users'
-  | 'ads'
-  | 'view_sessions'
-  | 'withdrawals'
-  | 'payments'
-  | 'redeem_codes'
-  | 'notifications'
-  | 'special_tasks'
-  | 'weekly_prize_history'
-  | 'raffles';
-
-function readAllPayloads<T>(tableName: PayloadTableName): T[] {
-  const rows = sqliteDb.prepare<[], { payload: string }>(`SELECT payload FROM ${tableName}`).all();
-  const out: T[] = [];
-  for (const row of rows) {
-    try {
-      out.push(JSON.parse(row.payload) as T);
-    } catch {
-      // skip corrupt row
-    }
-  }
-  return out;
-}
-
+// MOCKED — in-memory database store (native better-sqlite3 stripped for AI Studio compatibility)
 function loadDatabase(): DatabaseState {
-  const initializedRow = stmtGetMeta.get('db_initialized');
-  if (!initializedRow) {
-    if (fs.existsSync(legacyJsonFile)) {
-      try {
-        const raw = fs.readFileSync(legacyJsonFile, 'utf-8');
-        const parsed = JSON.parse(raw) as Partial<DatabaseState>;
-        const migrated = hydrateState(parsed);
-        persistStateTx(migrated);
-        stmtUpsertMeta.run('db_initialized', '1');
-        stmtUpsertMeta.run('migrated_from_json_at', String(Date.now()));
-        const backupFile = `${legacyJsonFile}.bak`;
-        if (!fs.existsSync(backupFile)) {
-          try {
-            fs.copyFileSync(legacyJsonFile, backupFile);
-          } catch {
-            // ignore backup copy failure
-          }
-        }
-        return migrated;
-      } catch (err) {
-        console.error('Legacy JSON migration failed, initializing fresh SQLite database:', err);
-      }
+  if (fs.existsSync(legacyJsonFile)) {
+    try {
+      const raw = fs.readFileSync(legacyJsonFile, 'utf-8');
+      const parsed = JSON.parse(raw) as Partial<DatabaseState>;
+      return hydrateState(parsed);
+    } catch (err) {
+      console.warn('[AI Studio] Legacy JSON load failed, using fresh in-memory state:', err);
     }
-
-    const initial = createInitialState();
-    persistStateTx(initial);
-    stmtUpsertMeta.run('db_initialized', '1');
-    return initial;
   }
-
-  try {
-    const countersRow = stmtGetMeta.get('counters');
-    const parsedCounters = countersRow ? (JSON.parse(countersRow.value) as Partial<DatabaseState['counters']>) : {};
-
-    const settingRows = sqliteDb.prepare<[], { key: string; value: string }>('SELECT key, value FROM settings').all();
-    const loadedSettings: Partial<AppSettings> = {};
-    for (const row of settingRows) {
-      (loadedSettings as Record<string, string>)[row.key] = row.value;
-    }
-
-    return hydrateState({
-      counters: { ...createInitialState().counters, ...parsedCounters },
-      users: readAllPayloads<DbUser>('users'),
-      ads: readAllPayloads<DbAd>('ads'),
-      view_sessions: readAllPayloads<DbViewSession>('view_sessions'),
-      withdrawals: readAllPayloads<DbWithdrawal>('withdrawals'),
-      payments: readAllPayloads<DbPayment>('payments'),
-      redeem_codes: readAllPayloads<DbRedeemCode>('redeem_codes'),
-      notifications: readAllPayloads<DbNotification>('notifications'),
-      special_tasks: readAllPayloads<DbSpecialTask>('special_tasks'),
-      weekly_prize_history: readAllPayloads<WeeklyPrizeRecord>('weekly_prize_history'),
-      raffles: readAllPayloads<DbRaffleRound>('raffles'),
-      settings: { ...defaultSettings, ...loadedSettings },
-    });
-  } catch (err) {
-    console.error('Failed to read SQLite database, falling back to defaults:', err);
-    const fallback = createInitialState();
-    persistStateTx(fallback);
-    stmtUpsertMeta.run('db_initialized', '1');
-    return fallback;
-  }
+  return createInitialState();
 }
 
 export const store: DatabaseState = loadDatabase();
 
-export function saveDatabase(state: DatabaseState = store): void {
-  try {
-    persistStateTx(state);
-  } catch (err) {
-    console.error('Failed to save SQLite database:', err);
-  }
+export function saveDatabase(_state: DatabaseState = store): void {
+  // No-op in-memory persistence
 }
 
 export function getDatabaseBackupSnapshot(): {
   exportedAt: string;
-  engine: 'sqlite';
+  engine: 'memory';
   stats: Record<string, number>;
   data: Omit<DatabaseState, 'users'> & { users: Array<Omit<DbUser, 'password_hash'>> };
 } {
@@ -972,7 +649,7 @@ export function getDatabaseBackupSnapshot(): {
   });
   return {
     exportedAt: new Date().toISOString(),
-    engine: 'sqlite',
+    engine: 'memory',
     stats: {
       users: store.users.length,
       ads: store.ads.length,
