@@ -735,7 +735,7 @@ function AppContent() {
 
           {/* Zone 3: PWA Install + Language + Bell + Coins + Account */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <PWAInstallButton compact />
+            <PWAInstallButton compact onNotify={notify} />
 
             <div className="relative" ref={langMenuRef}>
               <button

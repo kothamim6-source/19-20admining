@@ -5,28 +5,62 @@ import {useLanguage} from '../i18n';
 
 export function PWAInstallButton({
   compact = false,
+  onNotify,
 }: {
   compact?: boolean;
+  onNotify?: (type: 'success' | 'warning' | 'error', text: string) => void;
 }) {
   const {L, t} = useLanguage();
-  const {canNativeInstall, isInstalled, isIOS, promptInstall} = usePWAInstall();
-  const [showGuideModal, setShowGuideModal] = useState(false);
-
+  const {isInstalled, isIOS, inIframe, promptInstall} = usePWAInstall();
+  const [showIOSModal, setShowIOSModal] = useState(false);
   const [installing, setInstalling] = useState(false);
 
   if (isInstalled) return null;
 
   const handleClick = async () => {
-    if (canNativeInstall) {
-      setInstalling(true);
-      try {
-        await promptInstall();
-      } finally {
-        setInstalling(false);
+    setInstalling(true);
+    try {
+      const outcome = await promptInstall();
+      if (outcome === 'accepted') {
+        onNotify?.(
+          'success',
+          L(
+            'অ্যাপটি সরাসরি আপনার ডিভাইসে ইনস্টল হচ্ছে!',
+            'App is installing directly on your device!',
+            'ऐप सीधे आपके डिवाइस पर इंस्टॉल हो रहा है!'
+          )
+        );
+        return;
       }
-      return;
+      if (outcome === 'dismissed') {
+        return;
+      }
+      if (isIOS) {
+        setShowIOSModal(true);
+        return;
+      }
+      if (inIframe) {
+        onNotify?.(
+          'warning',
+          L(
+            'প্রিভিউ ফ্রেমের ভেতরে ব্রাউজার সরাসরি ইনস্টল ব্লক করে। আপনার আসল Chrome ব্রাউজারে সাইটটি খুলে ইনস্টল বাটনে ক্লিক করলে সরাসরি ইনস্টল হবে।',
+            'Browsers block direct app installation inside an embedded preview frame. Open the app directly in Chrome to install in 1 tap.',
+            'ब्राउज़र एम्बेडेड प्रीव्यू फ़्रेम के अंदर सीधे इंस्टॉल को ब्लॉक करता है। 1-टैप इंस्टॉल के लिए ऐप को सीधे Chrome में खोलें।'
+          )
+        );
+        return;
+      }
+      onNotify?.(
+        'warning',
+        L(
+          'এই ব্রাউজারে সরাসরি ইনস্টল প্রম্পট এখনো সাপোর্ট করছে না। Chrome ব্রাউজারের মেনু (⋮) থেকে "Install app" চাপুন।',
+          'Direct install prompt is unavailable in this browser. Use Chrome menu (⋮) -> "Install app".',
+          'इस ब्राउज़र में सीधा इंस्टॉल प्रॉम्प्ट उपलब्ध नहीं है। Chrome मेनू (⋮) से "Install app" चुनें।'
+        )
+      );
+    } finally {
+      setInstalling(false);
     }
-    setShowGuideModal(true);
   };
 
   return (
@@ -44,16 +78,14 @@ export function PWAInstallButton({
         <span>
           {installing
             ? L('ইনস্টল হচ্ছে...', 'Installing...', 'इंस्टॉल हो रहा है...')
-            : canNativeInstall
-            ? L('ইনস্টল', 'Install', 'इंस्टॉल')
-            : L('অ্যাপ', 'App', 'ऐप')}
+            : L('ইনস্টল', 'Install', 'इंस्टॉल')}
         </span>
       </button>
 
-      {showGuideModal && (
+      {showIOSModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setShowGuideModal(false)}
+          onClick={() => setShowIOSModal(false)}
         >
           <div
             className="game-panel w-full max-w-sm p-5 text-[#F8FAFC]"
@@ -68,98 +100,47 @@ export function PWAInstallButton({
                   <h3 className="font-display text-base font-extrabold text-white">
                     {L('অ্যাপ হিসেবে ইনস্টল করুন', 'Install as App', 'ऐप के रूप में इंस्टॉल करें')}
                   </h3>
-                  <p className="text-[11px] text-[#94A3B8]">
-                    {L(
-                      'হোম স্ক্রিনে অ্যাপ আইকন যোগ করুন',
-                      'Add the app icon to your home screen',
-                      'होम स्क्रीन पर ऐप आइकन जोड़ें'
-                    )}
-                  </p>
                 </div>
               </div>
               <button
                 type="button"
                 aria-label={t('btn_close')}
-                onClick={() => setShowGuideModal(false)}
+                onClick={() => setShowIOSModal(false)}
                 className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#334155] bg-[#1E293B] text-[#CBD5E1] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {isIOS ? (
-              <div className="game-subpanel space-y-2.5 p-3.5 text-xs text-[#CBD5E1]">
-                <p className="font-semibold text-[#FCD34D]">
-                  {L(
-                    'iPhone / iPad (Safari)-তে ইনস্টল করতে:',
-                    'To install on iPhone / iPad (Safari):',
-                    'iPhone / iPad (Safari) पर इंस्टॉल करने के लिए:'
-                  )}
-                </p>
-                <div className="flex items-center gap-2.5">
-                  <Share className="h-4 w-4 shrink-0 text-[#38BDF8]" />
-                  <span>
-                    {L('১. ব্রাউজারের নিচের ', '1. Tap the ', '1. ब्राउज़र के नीचे ')}{' '}
-                    <strong className="text-white">Share</strong>{' '}
-                    {L('বাটনে ট্যাপ করুন', 'button at the bottom', 'बटन पर टैप करें')}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <PlusSquare className="h-4 w-4 shrink-0 text-[#34D399]" />
-                  <span>
-                    {L('২. ', '2. Select ', '2. ')}{' '}
-                    <strong className="text-white">Add to Home Screen</strong>{' '}
-                    {L('নির্বাচন করুন', '', 'चुनें')}
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#94A3B8]">
-                  {L('৩. এরপর উপরের ', '3. Then tap ', '3. फिर ऊपर ')}{' '}
-                  <strong className="text-white">Add</strong>{' '}
-                  {L(
-                    'বাটনে চাপলেই অ্যাপ তৈরি হয়ে যাবে।',
-                    'at the top right to finish.',
-                    'पर टैप करके ऐप जोड़ें।'
-                  )}
-                </p>
+            <div className="game-subpanel space-y-2.5 p-3.5 text-xs text-[#CBD5E1]">
+              <p className="font-semibold text-[#FCD34D]">
+                {L(
+                  'iPhone / iPad (Safari)-তে ইনস্টল করতে:',
+                  'To install on iPhone / iPad (Safari):',
+                  'iPhone / iPad (Safari) पर इंस्टॉल करने के लिए:'
+                )}
+              </p>
+              <div className="flex items-center gap-2.5">
+                <Share className="h-4 w-4 shrink-0 text-[#38BDF8]" />
+                <span>
+                  {L('১. ব্রাউজারের নিচের ', '1. Tap the ', '1. ब्राउज़र के नीचे ')}{' '}
+                  <strong className="text-white">Share</strong>{' '}
+                  {L('বাটনে ট্যাপ করুন', 'button at the bottom', 'बटन पर टैप करें')}
+                </span>
               </div>
-            ) : (
-              <div className="game-subpanel space-y-2 p-3.5 text-xs text-[#CBD5E1]">
-                <p className="font-semibold text-[#FCD34D]">
-                  {L(
-                    'Android / Chrome-এ ইনস্টল করতে:',
-                    'To install on Android / Chrome:',
-                    'Android / Chrome पर इंस्टॉल करने के लिए:'
-                  )}
-                </p>
-                <p>
-                  {L(
-                    '১. ব্রাউজারের ডান দিকের উপরের ',
-                    '1. Tap the top-right ',
-                    '1. ब्राउज़र के ऊपर दाईं ओर '
-                  )}
-                  <strong className="text-white">⋮ (Three-dots)</strong>{' '}
-                  {L('মেনুতে ট্যাপ করুন।', 'menu in your browser.', 'मेनू पर टैप करें।')}
-                </p>
-                <p>
-                  {L('২. ', '2. Tap ', '2. ')}
-                  <strong className="text-white">Install app</strong>{' '}
-                  {L('অথবা', 'or', 'या')}{' '}
-                  <strong className="text-white">Add to Home screen</strong>{' '}
-                  {L('এ ট্যাপ করুন।', '.', 'पर टैप करें।')}
-                </p>
-                <p className="text-[11px] text-[#94A3B8]">
-                  {L(
-                    'ইনস্টল করলে মোবাইল অ্যাপের মতো ফুল-স্ক্রিন ও দ্রুত লোড হবে।',
-                    'Installing launches in full-screen like a native app and loads faster.',
-                    'इंस्टॉल करने पर यह मोबाइल ऐप की तरह फुल-स्क्रीन और तेज़ चलेगा।'
-                  )}
-                </p>
+              <div className="flex items-center gap-2.5">
+                <PlusSquare className="h-4 w-4 shrink-0 text-[#34D399]" />
+                <span>
+                  {L('২. ', '2. Select ', '2. ')}{' '}
+                  <strong className="text-white">Add to Home Screen</strong>{' '}
+                  {L('নির্বাচন করুন', '', 'चुनें')}
+                </span>
               </div>
-            )}
+            </div>
 
             <button
               type="button"
-              onClick={() => setShowGuideModal(false)}
+              onClick={() => setShowIOSModal(false)}
               className="game-btn game-btn-gold mt-4 w-full py-2.5 text-sm font-bold text-[#0F172A]"
             >
               {L('বুঝেছি', 'Got it', 'समझ गया')}

@@ -73,7 +73,15 @@ if (import.meta.env.PROD) {
     // Ignore SW registration failure in restricted environments
   }
 } else if (typeof window !== 'undefined') {
-  void clearStaleSwAndCaches();
+  if (!document.querySelector('link[rel="manifest"]')) {
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = '/manifest.webmanifest';
+    document.head.appendChild(link);
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  }
 }
 
 const rootEl = document.getElementById('root');

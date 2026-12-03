@@ -3645,6 +3645,50 @@ async function startServer() {
   const httpServer = http.createServer(app);
 
   if (!isProd && process.env.NODE_ENV !== 'production') {
+    app.get('/manifest.webmanifest', (_req, res) => {
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        name: '19-20 Ad mining',
+        short_name: '19-20 Mining',
+        description:
+          'Adsterra link exchange, timed ad viewing for coins, paid auto-play mining & bKash/Nagad rewards.',
+        start_url: '/',
+        display: 'standalone',
+        background_color: '#0E1628',
+        theme_color: '#0E1628',
+        lang: 'en',
+        scope: '/',
+        id: '/',
+        orientation: 'portrait',
+        prefer_related_applications: false,
+        icons: [
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: '/pwa-maskable-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      });
+    });
+
+    app.get('/sw.js', (_req, res) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.send(
+        `self.addEventListener('install', () => { self.skipWaiting(); });\n` +
+          `self.addEventListener('activate', (event) => {\n` +
+          `  event.waitUntil(\n` +
+          `    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => self.clients.claim())\n` +
+          `  );\n` +
+          `});\n` +
+          `self.addEventListener('fetch', () => {});\n`
+      );
+    });
+
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {

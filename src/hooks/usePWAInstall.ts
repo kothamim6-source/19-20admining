@@ -43,6 +43,15 @@ export function usePWAInstall() {
     return /iPad|iPhone|iPod/.test(navigator.userAgent) && !('MSStream' in window);
   });
 
+  const [inIframe] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.self !== window.top;
+    } catch {
+      return true;
+    }
+  });
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -86,9 +95,26 @@ export function usePWAInstall() {
     };
   }, []);
 
-  const promptInstall = useCallback(async () => {
-    const targetPrompt = globalDeferredPrompt || deferredPrompt;
-    if (!targetPrompt) return false;
+  const promptInstall = useCallback(async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
+    let targetPrompt = globalDeferredPrompt || deferredPrompt;
+    if (!targetPrompt && typeof window !== 'undefined' && !inIframe) {
+      // Wait briefly in case service worker / beforeinstallprompt is finishing initialization
+      targetPrompt = await new Promise<BeforeInstallPromptEvent | null>((resolve) => {
+        const timer = window.setTimeout(() => {
+          pwaListeners.delete(onReady);
+          resolve(globalDeferredPrompt);
+        }, 800);
+        const onReady = () => {
+          if (globalDeferredPrompt) {
+            window.clearTimeout(timer);
+            pwaListeners.delete(onReady);
+            resolve(globalDeferredPrompt);
+          }
+        };
+        pwaListeners.add(onReady);
+      });
+    }
+    if (!targetPrompt) return 'unavailable';
     try {
       await targetPrompt.prompt();
       const {outcome} = await targetPrompt.userChoice;
@@ -97,18 +123,19 @@ export function usePWAInstall() {
         globalInstalled = true;
       }
       notifyPwaListeners();
-      return outcome === 'accepted';
+      return outcome;
     } catch {
       globalDeferredPrompt = null;
       notifyPwaListeners();
-      return false;
+      return 'unavailable';
     }
-  }, [deferredPrompt]);
+  }, [deferredPrompt, inIframe]);
 
   return {
     canNativeInstall: !!(globalDeferredPrompt || deferredPrompt),
     isInstalled,
     isIOS,
+    inIframe,
     promptInstall,
   };
 }
