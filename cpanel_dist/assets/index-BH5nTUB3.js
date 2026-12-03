@@ -12200,6 +12200,32 @@ var Download = createLucideIcon("download", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var EllipsisVertical = createLucideIcon("ellipsis-vertical", [
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "1",
+		key: "41hilf"
+	}],
+	["circle", {
+		cx: "12",
+		cy: "5",
+		r: "1",
+		key: "gxeob9"
+	}],
+	["circle", {
+		cx: "12",
+		cy: "19",
+		r: "1",
+		key: "lyex9k"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var ExternalLink = createLucideIcon("external-link", [
 	["path", {
 		d: "M15 3h6v6",
@@ -17067,6 +17093,23 @@ function AdminPanel({ currentUser, onSettingsUpdated, onCurrentUserUpdated, onNo
 																popup_message: e.target.value
 															}),
 															className: "game-input w-full h-10 px-3"
+														})]
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "sm:col-span-3 pt-2 border-t border-[#2B3E66]/60",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+															className: "block font-semibold text-[#38BDF8] mb-1",
+															children: L("অ্যান্ড্রয়েড APK ডাউনলোড লিংক (ঐচ্ছিক — দিলে যেকোনো ব্রাউজার থেকে সরাসরি .apk ডাউনলোড হবে)", "Android APK Download URL (Optional — enables direct .apk download in any browser)", "एंड्रॉइड APK डाउनलोड लिंक (वैकल्पिक — किसी भी ब्राउज़र से सीधा .apk डाउनलोड)")
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+															type: "text",
+															maxLength: 320,
+															value: settingsForm.apk_download_url ?? "",
+															onChange: (e) => setSettingsForm({
+																...settingsForm,
+																apk_download_url: e.target.value
+															}),
+															placeholder: "https://hoopa.shop/app.apk অথবা /app.apk (PWABuilder থেকে তৈরি .apk)",
+															className: "game-input w-full h-10 px-3 font-mono-num"
 														})]
 													})
 												]
@@ -22316,11 +22359,51 @@ function ProfileView({ user, links, analytics, settings, onLinksChanged, onUserU
 	});
 }
 // src/components/PWAInstallButton.tsx
-function PWAInstallButton({ compact = false, onNotify }) {
+function sanitizeApkUrl(raw) {
+	const val = (raw ?? "").trim();
+	if (!val) return "";
+	if (/^https?:\/\//i.test(val) || val.startsWith("/")) return val;
+	return "";
+}
+function triggerDirectFileDownload(url) {
+	if (typeof document === "undefined") return;
+	const a = document.createElement("a");
+	a.href = url;
+	a.setAttribute("download", "19-20-Ad-mining.apk");
+	a.rel = "noopener noreferrer";
+	document.body.appendChild(a);
+	a.click();
+	document.body.removeChild(a);
+}
+function useBrowserEnv() {
+	return (0, import_react.useMemo)(() => {
+		if (typeof navigator === "undefined" || typeof window === "undefined") return {
+			isAndroid: false,
+			isMobile: false,
+			isInAppBrowser: false,
+			chromeIntentUrl: ""
+		};
+		const ua = navigator.userAgent || "";
+		const isAndroid = /Android/i.test(ua);
+		const isMobile = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(ua);
+		const isInAppBrowser = /FBAN|FBAV|Instagram|Line|Telegram|WhatsApp|Snapchat|TikTok|wv\)/i.test(ua);
+		const hostAndPath = `${window.location.host}${window.location.pathname}${window.location.search}`;
+		const scheme = window.location.protocol.replace(":", "") || "https";
+		return {
+			isAndroid,
+			isMobile,
+			isInAppBrowser,
+			chromeIntentUrl: isAndroid ? `intent://${hostAndPath}#Intent;scheme=${scheme};package=com.android.chrome;end` : ""
+		};
+	}, []);
+}
+function PWAInstallButton({ compact = false, apkUrl, onNotify }) {
 	const { L, t } = useLanguage();
 	const { isInstalled, isIOS, inIframe, promptInstall } = usePWAInstall();
-	const [showIOSModal, setShowIOSModal] = (0, import_react.useState)(false);
+	const { isAndroid, isInAppBrowser, chromeIntentUrl } = useBrowserEnv();
+	const [showGuideModal, setShowGuideModal] = (0, import_react.useState)(false);
 	const [installing, setInstalling] = (0, import_react.useState)(false);
+	const safeApkUrl = sanitizeApkUrl(apkUrl);
 	if (isInstalled) return null;
 	const handleClick = async () => {
 		setInstalling(true);
@@ -22331,15 +22414,16 @@ function PWAInstallButton({ compact = false, onNotify }) {
 				return;
 			}
 			if (outcome === "dismissed") return;
-			if (isIOS) {
-				setShowIOSModal(true);
+			if (safeApkUrl) {
+				triggerDirectFileDownload(safeApkUrl);
+				onNotify?.("success", L("অ্যান্ড্রয়েড অ্যাপ (.apk) ডাউনলোড শুরু হয়েছে!", "Android app (.apk) download started!", "एंड्रॉइड ऐप (.apk) डाउनलोड शुरू हो गया है!"));
 				return;
 			}
 			if (inIframe) {
-				onNotify?.("warning", L("প্রিভিউ ফ্রেমের ভেতরে ব্রাউজার সরাসরি ইনস্টল ব্লক করে। আপনার আসল Chrome ব্রাউজারে সাইটটি খুলে ইনস্টল বাটনে ক্লিক করলে সরাসরি ইনস্টল হবে।", "Browsers block direct app installation inside an embedded preview frame. Open the app directly in Chrome to install in 1 tap.", "ब्राउज़र एम्बेडेड प्रीव्यू फ़्रेम के अंदर सीधे इंस्टॉल को ब्लॉक करता है। 1-टैप इंस्टॉल के लिए ऐप को सीधे Chrome में खोलें।"));
+				onNotify?.("warning", L("প্রিভিউ ফ্রেমের ভেতরে ব্রাউজার সরাসরি ইনস্টল ব্লক করে। আপনার মূল সাইটে (Chrome) ওপেন করে ইনস্টল চাপুন।", "Browsers block direct app installation inside an embedded preview frame. Open your live site directly in Chrome to install.", "ब्राउज़र एम्बेडेड प्रीव्यू फ़्रेम के अंदर सीधे इंस्टॉल को ब्लॉक करता है। सीधे Chrome में खोलकर इंस्टॉल करें।"));
 				return;
 			}
-			onNotify?.("warning", L("এই ব্রাউজারে সরাসরি ইনস্টল প্রম্পট এখনো সাপোর্ট করছে না। Chrome ব্রাউজারের মেনু (⋮) থেকে \"Install app\" চাপুন।", "Direct install prompt is unavailable in this browser. Use Chrome menu (⋮) -> \"Install app\".", "इस ब्राउज़र में सीधा इंस्टॉल प्रॉम्प्ट उपलब्ध नहीं है। Chrome मेनू (⋮) से \"Install app\" चुनें।"));
+			setShowGuideModal(true);
 		} finally {
 			setInstalling(false);
 		}
@@ -22348,36 +22432,39 @@ function PWAInstallButton({ compact = false, onNotify }) {
 		type: "button",
 		disabled: installing,
 		onClick: () => void handleClick(),
-		title: L("সরাসরি অ্যাপ ইনস্টল করুন", "Install App Directly", "सीधे ऐप इंस्टॉल करें"),
+		title: L("অ্যাপ ডাউনলোড / ইনস্টল করুন", "Download / Install App", "ऐप डाउनलोड / इंस्टॉल करें"),
 		className: `game-btn game-btn-blue pwa-app-btn inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl font-bold text-white whitespace-nowrap ${compact ? "h-9 px-2.5 text-xs" : "h-10 px-3 text-xs sm:text-sm"}`,
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "h-3.5 w-3.5 shrink-0 pwa-app-icon" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: installing ? L("ইনস্টল হচ্ছে...", "Installing...", "इंस्टॉल हो रहा है...") : L("ইনস্টল", "Install", "इंस्टॉल") })]
-	}), showIOSModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+	}), showGuideModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm",
-		onClick: () => setShowIOSModal(false),
+		onClick: () => setShowGuideModal(false),
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "game-panel w-full max-w-sm p-5 text-[#F8FAFC]",
+			className: "game-panel w-full max-w-sm p-5 text-[#F8FAFC] space-y-3",
 			onClick: (e) => e.stopPropagation(),
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "mb-3 flex items-center justify-between gap-2",
+					className: "flex items-center justify-between gap-2",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex items-center gap-2.5",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "flex h-10 w-10 items-center justify-center rounded-xl border border-[#38BDF8]/40 bg-[#0EA5E9]/20 text-[#38BDF8]",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "h-5 w-5" })
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
 							className: "font-display text-base font-extrabold text-white",
 							children: L("অ্যাপ হিসেবে ইনস্টল করুন", "Install as App", "ऐप के रूप में इंस्टॉल करें")
-						}) })]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] text-[#94A3B8]",
+							children: "19-20 Ad mining"
+						})] })]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
 						"aria-label": t("btn_close"),
-						onClick: () => setShowIOSModal(false),
+						onClick: () => setShowGuideModal(false),
 						className: "flex h-9 w-9 items-center justify-center rounded-xl border border-[#334155] bg-[#1E293B] text-[#CBD5E1] hover:text-white cursor-pointer",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "h-4 w-4" })
 					})]
 				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				isIOS ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "game-subpanel space-y-2.5 p-3.5 text-xs text-[#CBD5E1]",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
@@ -22411,32 +22498,85 @@ function PWAInstallButton({ compact = false, onNotify }) {
 							] })]
 						})
 					]
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "game-subpanel space-y-2.5 p-3.5 text-xs text-[#CBD5E1]",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "font-semibold text-[#FCD34D]",
+							children: isInAppBrowser ? L("আপনি ইন-অ্যাপ ব্রাউজারে আছেন — সরাসরি অ্যাপ ইনস্টল করতে নিচের বাটনে চাপুন বা মেনু ব্যবহার করুন:", "You are inside an in-app browser. Open in Chrome for 1-tap install or use menu:", "आप इन-ऐप ब्राउज़र में हैं। 1-टैप इंस्टॉल के लिए Chrome में खोलें या मेनू का उपयोग करें:") : L("এই ব্রাউজারে সরাসরি অ্যাপ ইনস্টল করতে:", "To install directly from this browser:", "इस ब्राउज़र से सीधे इंस्टॉल करने के लिए:")
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-start gap-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(EllipsisVertical, { className: "h-4 w-4 shrink-0 text-[#38BDF8] mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+								L("১. ব্রাউজারের উপরের/নিচের ", "1. Tap the browser menu ", "1. ब्राउज़र मेनू "),
+								" ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+									className: "text-white",
+									children: "(⋮ / ≡)"
+								}),
+								" ",
+								L("বাটনে ট্যাপ করুন", "button", "बटन पर टैप करें")
+							] })]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-start gap-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SquarePlus, { className: "h-4 w-4 shrink-0 text-[#34D399] mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+								L("২. ", "2. Tap ", "2. "),
+								" ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+									className: "text-white",
+									children: L("Install app / Add to Home screen", "Install app / Add to Home screen", "Install app / Add to Home screen")
+								}),
+								" ",
+								L("চাপুন — সাথে সাথেই ফোনে অ্যাপ ইনস্টল হয়ে যাবে।", "to install directly onto your home screen.", "चुनें — ऐप सीधे होम स्क्रीन पर इंस्टॉल हो जाएगा।")
+							] })]
+						})
+					]
+				}),
+				isAndroid && chromeIntentUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+					href: chromeIntentUrl,
+					className: "game-btn game-btn-green w-full h-10 text-xs font-extrabold",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLink, { className: "w-3.5 h-3.5" }), L("Chrome-এ খুলে ১-ট্যাপ ইনস্টল করুন", "Open in Chrome (1-Tap Install)", "Chrome में खोलें (1-टैप इंस्टॉल)")]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
-					onClick: () => setShowIOSModal(false),
-					className: "game-btn game-btn-gold mt-4 w-full py-2.5 text-sm font-bold text-[#0F172A]",
+					onClick: () => setShowGuideModal(false),
+					className: "game-btn game-btn-gold w-full h-10 text-sm font-bold text-[#0F172A]",
 					children: L("বুঝেছি", "Got it", "समझ गया")
 				})
 			]
 		})
 	})] });
 }
-function PWAInstallBanner({ onNotify }) {
+function PWAInstallBanner({ apkUrl, onNotify }) {
 	const { L, t } = useLanguage();
-	const { canNativeInstall, isInstalled, promptInstall } = usePWAInstall();
+	const { canNativeInstall, isInstalled, isIOS, inIframe, promptInstall } = usePWAInstall();
+	const { isAndroid, isMobile, chromeIntentUrl } = useBrowserEnv();
 	const [dismissed, setDismissed] = (0, import_react.useState)(false);
 	const [installing, setInstalling] = (0, import_react.useState)(false);
-	if (isInstalled || !canNativeInstall || dismissed) return null;
+	const [showFallbackSheet, setShowFallbackSheet] = (0, import_react.useState)(false);
+	const safeApkUrl = sanitizeApkUrl(apkUrl);
+	if (!(!isInstalled && !dismissed && !inIframe && (canNativeInstall || Boolean(safeApkUrl) || isMobile))) return null;
 	const handleInstall = async () => {
 		setInstalling(true);
 		try {
-			if (await promptInstall() === "accepted") onNotify?.("success", L("অ্যাপটি সরাসরি আপনার ডিভাইসে ইনস্টল হচ্ছে!", "App is installing directly on your device!", "ऐप सीधे आपके डिवाइस पर इंस्टॉल हो रहा है!"));
+			const outcome = await promptInstall();
+			if (outcome === "accepted") {
+				onNotify?.("success", L("অ্যাপটি সরাসরি আপনার ডিভাইসে ইনস্টল হচ্ছে!", "App is installing directly on your device!", "ऐप सीधे आपके डिवाइस पर इंस्टॉल हो रहा है!"));
+				return;
+			}
+			if (outcome === "dismissed") return;
+			if (safeApkUrl) {
+				triggerDirectFileDownload(safeApkUrl);
+				onNotify?.("success", L("অ্যান্ড্রয়েড অ্যাপ (.apk) ডাউনলোড শুরু হয়েছে!", "Android app (.apk) download started!", "एंड्रॉइड ऐप (.apk) डाउनलोड शुरू हो गया है!"));
+				return;
+			}
+			setShowFallbackSheet(true);
 		} finally {
 			setInstalling(false);
 		}
 	};
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "mb-4 rounded-2xl bg-gradient-to-r from-[#13294B] via-[#183563] to-[#13294B] border-2 border-[#38BDF8]/65 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-lg",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "flex items-center gap-3 min-w-0",
@@ -22448,10 +22588,10 @@ function PWAInstallBanner({ onNotify }) {
 				className: "min-w-0",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "text-xs sm:text-sm font-extrabold text-white truncate",
-					children: L("19-20 Ad mining ইনবিল্ট অ্যাপ", "19-20 Ad mining App", "19-20 Ad mining ऐप")
+					children: L("19-20 Ad mining অ্যাপ", "19-20 Ad mining App", "19-20 Ad mining ऐप")
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "text-[11px] text-[#CBD5E1] truncate",
-					children: L("১ ক্লিকে সরাসরি আপনার ফোনে অ্যাপ হিসেবে ইনস্টল করুন", "Install directly on your device in 1 tap", "1 टैप में सीधे अपने डिवाइस पर इंस्टॉल करें")
+					children: safeApkUrl ? L("যেকোনো ব্রাউজার থেকে সরাসরি অ্যাপ ডাউনলোড/ইনস্টল করুন", "Download or install directly from any browser", "किसी भी ब्राउज़र से सीधे डाउनलोड या इंस्टॉल करें") : L("সরাসরি আপনার ফোনে অ্যাপ হিসেবে ইনস্টল করুন", "Install directly on your phone as an app", "सीधे अपने फ़ोन पर ऐप के रूप में इंस्टॉल करें")
 				})]
 			})]
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -22461,7 +22601,7 @@ function PWAInstallBanner({ onNotify }) {
 				disabled: installing,
 				onClick: () => void handleInstall(),
 				className: "game-btn game-btn-blue pwa-app-btn h-9 px-3 text-xs font-extrabold whitespace-nowrap",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5 pwa-app-icon" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: installing ? L("ইনস্টল হচ্ছে...", "Installing...", "इंस्टॉल हो रहा है...") : L("সরাসরি ইনস্টল", "Install App", "सीधे इंस्टॉल") })]
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5 pwa-app-icon" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: installing ? L("হচ্ছে...", "Wait...", "रुकें...") : safeApkUrl ? L("ডাউনলোড", "Download", "डाउनलोड") : L("ইনস্টল", "Install", "इंस्टॉल") })]
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				type: "button",
 				onClick: () => setDismissed(true),
@@ -22470,7 +22610,50 @@ function PWAInstallBanner({ onNotify }) {
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
 			})]
 		})]
-	});
+	}), showFallbackSheet && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm",
+		onClick: () => setShowFallbackSheet(false),
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "game-panel w-full max-w-sm p-5 text-[#F8FAFC] space-y-3",
+			onClick: (e) => e.stopPropagation(),
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-between gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "flex h-10 w-10 items-center justify-center rounded-xl border border-[#38BDF8]/40 bg-[#0EA5E9]/20 text-[#38BDF8]",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "h-5 w-5" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+							className: "font-display text-base font-extrabold text-white",
+							children: L("অ্যাপ হিসেবে ইনস্টল করুন", "Install as App", "ऐप के रूप में इंस्टॉल करें")
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						"aria-label": t("btn_close"),
+						onClick: () => setShowFallbackSheet(false),
+						className: "flex h-9 w-9 items-center justify-center rounded-xl border border-[#334155] bg-[#1E293B] text-[#CBD5E1] hover:text-white cursor-pointer",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "h-4 w-4" })
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "game-subpanel space-y-2 p-3.5 text-xs text-[#CBD5E1]",
+					children: isIOS ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: L("Safari-এর নিচের Share বাটনে চাপ দিয়ে \"Add to Home Screen\" সিলেক্ট করুন।", "Tap Share at the bottom of Safari and choose \"Add to Home Screen\".", "Safari के नीचे Share बटन पर टैप करके \"Add to Home Screen\" चुनें।") }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: L("আপনার ব্রাউজারের মেনু (⋮ বা ≡) থেকে \"Install app\" অথবা \"Add to Home screen\" চাপলেই অ্যাপটি সরাসরি ফোনে সেটআপ হয়ে যাবে।", "Open your browser menu (⋮ or ≡) and tap \"Install app\" or \"Add to Home screen\".", "अपने ब्राउज़र मेनू (⋮ या ≡) से \"Install app\" या \"Add to Home screen\" चुनें।") })
+				}),
+				isAndroid && chromeIntentUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+					href: chromeIntentUrl,
+					className: "game-btn game-btn-green w-full h-10 text-xs font-extrabold",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLink, { className: "w-3.5 h-3.5" }), L("Chrome-এ খুলে ১-ট্যাপ ইনস্টল করুন", "Open in Chrome (1-Tap Install)", "Chrome में खोलें")]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: () => setShowFallbackSheet(false),
+					className: "game-btn game-btn-gold w-full h-10 text-sm font-bold text-[#0F172A]",
+					children: L("বুঝেছি", "Got it", "समझ गया")
+				})
+			]
+		})
+	})] });
 }
 // src/components/WalletView.tsx
 function WalletView({ user, settings, onUserUpdated, initialSection = "withdraw", onNotify }) {
@@ -23299,7 +23482,8 @@ var DEFAULT_SETTINGS = {
 	popup_interval_minutes: "30",
 	popup_title: "স্বাগতম 19-20 Ad mining-এ!",
 	popup_message: "প্রতিদিন এড দেখুন, লাকি স্পিন ঘোরান এবং কুইজ ও র‍্যাফেল জ্যাকপটে অংশ নিন!",
-	popup_cta_text: "ঠিক আছে, শুরু করি"
+	popup_cta_text: "ঠিক আছে, শুরু করি",
+	apk_download_url: ""
 };
 function FlagIcon({ code }) {
 	if (code === "bn") return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
@@ -23819,6 +24003,7 @@ function AppContent() {
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PWAInstallButton, {
 									compact: true,
+									apkUrl: settings.apk_download_url,
 									onNotify: notify
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -23957,7 +24142,10 @@ function AppContent() {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
 				className: "flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-5",
 				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PWAInstallBanner, { onNotify: notify }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PWAInstallBanner, {
+						apkUrl: settings.apk_download_url,
+						onNotify: notify
+					}),
 					settings.maintenance_mode === "true" && user?.role === "admin" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "mb-4 rounded-xl bg-[#422506] border-2 border-[#F59E0B] px-4 py-2.5 text-xs font-bold text-[#FEF3C7] flex items-center justify-between gap-3",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {

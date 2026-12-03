@@ -3601,6 +3601,7 @@ async function startServer() {
       'popup_title',
       'popup_message',
       'popup_cta_text',
+      'apk_download_url',
     ];
 
     for (const key of allowedKeys) {
@@ -3608,10 +3609,18 @@ async function startServer() {
         const limit =
           key === 'site_notice_text' ||
           key === 'maintenance_message' ||
-          key === 'popup_message'
+          key === 'popup_message' ||
+          key === 'apk_download_url'
             ? 320
             : 80;
-        store.settings[key] = incoming[key].trim().slice(0, limit);
+        const val = incoming[key].trim().slice(0, limit);
+        if (key === 'apk_download_url') {
+          if (val === '' || /^https?:\/\//i.test(val) || val.startsWith('/')) {
+            store.settings[key] = val;
+          }
+        } else {
+          store.settings[key] = val;
+        }
       }
     }
 
@@ -3664,8 +3673,8 @@ async function startServer() {
         orientation: 'portrait',
         prefer_related_applications: false,
         icons: [
-          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           {
             src: '/pwa-maskable-512x512.png',
             sizes: '512x512',

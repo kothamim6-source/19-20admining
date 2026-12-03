@@ -120,6 +120,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   popup_title: 'স্বাগতম 19-20 Ad mining-এ!',
   popup_message: 'প্রতিদিন এড দেখুন, লাকি স্পিন ঘোরান এবং কুইজ ও র‍্যাফেল জ্যাকপটে অংশ নিন!',
   popup_cta_text: 'ঠিক আছে, শুরু করি',
+  apk_download_url: '',
 };
 
 type AppTab = 'home' | 'leaderboard' | 'profile' | 'wallet' | 'admin';
@@ -735,7 +736,7 @@ function AppContent() {
 
           {/* Zone 3: PWA Install + Language + Bell + Coins + Account */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <PWAInstallButton compact onNotify={notify} />
+            <PWAInstallButton compact apkUrl={settings.apk_download_url} onNotify={notify} />
 
             <div className="relative" ref={langMenuRef}>
               <button
@@ -912,7 +913,7 @@ function AppContent() {
 
       {/* Main Content Container */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-5">
-        <PWAInstallBanner onNotify={notify} />
+        <PWAInstallBanner apkUrl={settings.apk_download_url} onNotify={notify} />
 
         {settings.maintenance_mode === 'true' && user?.role === 'admin' && (
           <div className="mb-4 rounded-xl bg-[#422506] border-2 border-[#F59E0B] px-4 py-2.5 text-xs font-bold text-[#FEF3C7] flex items-center justify-between gap-3">

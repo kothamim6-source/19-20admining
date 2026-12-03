@@ -1297,6 +1297,10 @@
     border-color: #2b3e66;
   }
 
+  .border-\[\#2B3E66\]\/60 {
+    border-color: oklab(36.8191% -.00780354 -.0730573 / .6);
+  }
+
   .border-\[\#2C3F68\] {
     border-color: #2c3f68;
   }
@@ -2378,10 +2382,6 @@
     text-transform: capitalize;
   }
 
-  .lowercase {
-    text-transform: lowercase;
-  }
-
   .uppercase {
     text-transform: uppercase;
   }
@@ -2477,10 +2477,6 @@
 
   .filter {
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
-  }
-
-  .filter\! {
-    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, ) !important;
   }
 
   .backdrop-blur-md {

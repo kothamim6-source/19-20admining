@@ -3481,6 +3481,25 @@ export function AdminPanel({
                           className="game-input w-full h-10 px-3"
                         />
                       </div>
+                      <div className="sm:col-span-3 pt-2 border-t border-[#2B3E66]/60">
+                        <label className="block font-semibold text-[#38BDF8] mb-1">
+                          {L(
+                            'অ্যান্ড্রয়েড APK ডাউনলোড লিংক (ঐচ্ছিক — দিলে যেকোনো ব্রাউজার থেকে সরাসরি .apk ডাউনলোড হবে)',
+                            'Android APK Download URL (Optional — enables direct .apk download in any browser)',
+                            'एंड्रॉइड APK डाउनलोड लिंक (वैकल्पिक — किसी भी ब्राउज़र से सीधा .apk डाउनलोड)'
+                          )}
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={320}
+                          value={settingsForm.apk_download_url ?? ''}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, apk_download_url: e.target.value })
+                          }
+                          placeholder="https://hoopa.shop/app.apk অথবা /app.apk (PWABuilder থেকে তৈরি .apk)"
+                          className="game-input w-full h-10 px-3 font-mono-num"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>

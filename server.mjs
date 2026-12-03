@@ -116,7 +116,8 @@ var defaultSettings = {
   popup_interval_minutes: "30",
   popup_title: "\u09B8\u09CD\u09AA\u09C7\u09B6\u09BE\u09B2 \u09AC\u09CB\u09A8\u09BE\u09B8 \u0985\u09AB\u09BE\u09B0!",
   popup_message: "\u0986\u099C \u09AC\u09C7\u09B6\u09BF \u09AC\u09C7\u09B6\u09BF \u098F\u09A1 \u09A6\u09C7\u0996\u09C1\u09A8 \u0986\u09B0 \u09B2\u09BE\u0995\u09BF \u09B8\u09CD\u09AA\u09BF\u09A8, \u099F\u09CD\u09B0\u09C7\u099C\u09BE\u09B0 \u09AC\u0995\u09CD\u09B8 \u0993 \u09B0\u200D\u09CD\u09AF\u09BE\u09AB\u09C7\u09B2 \u099C\u09CD\u09AF\u09BE\u0995\u09AA\u099F \u09A5\u09C7\u0995\u09C7 \u09AC\u09BE\u09DC\u09A4\u09BF \u0995\u09DF\u09C7\u09A8 \u099C\u09BF\u09A4\u09C7 \u09A8\u09BF\u09A8!",
-  popup_cta_text: "\u098F\u09A1 \u09A6\u09C7\u0996\u09BE \u09B6\u09C1\u09B0\u09C1 \u0995\u09B0\u09C1\u09A8"
+  popup_cta_text: "\u098F\u09A1 \u09A6\u09C7\u0996\u09BE \u09B6\u09C1\u09B0\u09C1 \u0995\u09B0\u09C1\u09A8",
+  apk_download_url: ""
 };
 function createInitialState() {
   const now = Date.now();
@@ -3316,12 +3317,20 @@ async function startServer() {
       "popup_interval_minutes",
       "popup_title",
       "popup_message",
-      "popup_cta_text"
+      "popup_cta_text",
+      "apk_download_url"
     ];
     for (const key of allowedKeys) {
       if (typeof incoming[key] === "string") {
-        const limit = key === "site_notice_text" || key === "maintenance_message" || key === "popup_message" ? 320 : 80;
-        store.settings[key] = incoming[key].trim().slice(0, limit);
+        const limit = key === "site_notice_text" || key === "maintenance_message" || key === "popup_message" || key === "apk_download_url" ? 320 : 80;
+        const val = incoming[key].trim().slice(0, limit);
+        if (key === "apk_download_url") {
+          if (val === "" || /^https?:\/\//i.test(val) || val.startsWith("/")) {
+            store.settings[key] = val;
+          }
+        } else {
+          store.settings[key] = val;
+        }
       }
     }
     store.settings.allow_coin_subscription = "false";
@@ -3359,8 +3368,8 @@ async function startServer() {
         orientation: "portrait",
         prefer_related_applications: false,
         icons: [
-          { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
-          { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
           {
             src: "/pwa-maskable-512x512.png",
             sizes: "512x512",

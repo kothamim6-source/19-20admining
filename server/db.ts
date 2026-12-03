@@ -303,6 +303,7 @@ export interface AppSettings {
   popup_title: string;
   popup_message: string;
   popup_cta_text: string;
+  apk_download_url?: string;
 }
 
 export interface DatabaseState {
@@ -417,6 +418,7 @@ const defaultSettings: AppSettings = {
   popup_message:
     'আজ বেশি বেশি এড দেখুন আর লাকি স্পিন, ট্রেজার বক্স ও র‍্যাফেল জ্যাকপট থেকে বাড়তি কয়েন জিতে নিন!',
   popup_cta_text: 'এড দেখা শুরু করুন',
+  apk_download_url: '',
 };
 
 function createInitialState(): DatabaseState {

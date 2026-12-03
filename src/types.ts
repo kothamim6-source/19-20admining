@@ -254,6 +254,7 @@ export interface AppSettings {
   popup_title: string;
   popup_message: string;
   popup_cta_text: string;
+  apk_download_url?: string;
 }
 
 export interface ReferralMember {
