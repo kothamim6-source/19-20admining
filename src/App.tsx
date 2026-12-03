@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
+  Check,
   CheckCheck,
   CheckCircle2,
+  ChevronDown,
   Coins,
-  Globe,
   Home,
   LogIn,
   LogOut,
@@ -119,6 +120,55 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 type AppTab = 'home' | 'leaderboard' | 'profile' | 'wallet' | 'admin';
 
+function FlagIcon({ code }: { code: Lang }) {
+  if (code === 'bn') {
+    return (
+      <svg
+        viewBox="0 0 24 16"
+        className="w-4 h-3 rounded-[2px] shrink-0 border border-white/15"
+        aria-hidden="true"
+      >
+        <rect width="24" height="16" fill="#006A4E" />
+        <circle cx="10.8" cy="8" r="4.5" fill="#F42A41" />
+      </svg>
+    );
+  }
+  if (code === 'en') {
+    return (
+      <svg
+        viewBox="0 0 24 16"
+        className="w-4 h-3 rounded-[2px] shrink-0 border border-white/15"
+        aria-hidden="true"
+      >
+        <rect width="24" height="16" fill="#012169" />
+        <path d="M0 0L24 16M24 0L0 16" stroke="#FFFFFF" strokeWidth="2.8" />
+        <path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" strokeWidth="1.4" />
+        <path d="M12 0V16M0 8H24" stroke="#FFFFFF" strokeWidth="4.4" />
+        <path d="M12 0V16M0 8H24" stroke="#C8102E" strokeWidth="2.4" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      viewBox="0 0 24 16"
+      className="w-4 h-3 rounded-[2px] shrink-0 border border-white/15"
+      aria-hidden="true"
+    >
+      <rect width="24" height="5.33" y="0" fill="#FF9933" />
+      <rect width="24" height="5.34" y="5.33" fill="#FFFFFF" />
+      <rect width="24" height="5.33" y="10.67" fill="#138808" />
+      <circle cx="12" cy="8" r="2" fill="none" stroke="#000080" strokeWidth="0.8" />
+      <circle cx="12" cy="8" r="0.5" fill="#000080" />
+    </svg>
+  );
+}
+
+const LANGUAGE_OPTIONS: Array<{ code: Lang; label: string }> = [
+  { code: 'bn', label: 'বাংলা' },
+  { code: 'en', label: 'English' },
+  { code: 'hi', label: 'हिन्दी' },
+];
+
 export default function App() {
   return (
     <LanguageProvider>
@@ -141,10 +191,12 @@ function AppContent() {
   const [promoModalOpen, setPromoModalOpen] = useState(false);
   const [initialReferralCode, setInitialReferralCode] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loadingNotif, setLoadingNotif] = useState(false);
   const notifPanelRef = useRef<HTMLDivElement | null>(null);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
   const [toast, setToast] = useState<{
     id: number;
     type: 'success' | 'warning' | 'error';
@@ -262,15 +314,18 @@ function AppContent() {
   }, [user?.id, loadNotifications]);
 
   useEffect(() => {
-    if (!notifOpen) return;
+    if (!notifOpen && !langMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (notifPanelRef.current && !notifPanelRef.current.contains(e.target as Node)) {
+      if (notifOpen && notifPanelRef.current && !notifPanelRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
+      }
+      if (langMenuOpen && langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [notifOpen]);
+  }, [notifOpen, langMenuOpen]);
 
   const handleToggleNotif = () => {
     const next = !notifOpen;
@@ -542,19 +597,61 @@ function AppContent() {
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <PWAInstallButton compact />
 
-            <label className="relative inline-flex items-center">
-              <Globe className="w-3.5 h-3.5 text-[#FBBF24] absolute left-2 pointer-events-none" />
-              <select
+            <div className="relative" ref={langMenuRef}>
+              <button
+                type="button"
                 aria-label="Language"
-                value={lang}
-                onChange={(e) => setLang(e.target.value as Lang)}
-                className="h-9 pl-6 pr-1.5 rounded-xl border-2 border-[#2C3F68] bg-[#18243E] hover:border-[#3D578C] text-xs font-bold text-[#F8FAFC] cursor-pointer focus:outline-none focus:border-[#FBBF24]"
+                aria-expanded={langMenuOpen}
+                aria-haspopup="listbox"
+                onClick={() => setLangMenuOpen((prev) => !prev)}
+                className="h-9 px-2 sm:px-2.5 rounded-xl border-2 border-[#2C3F68] bg-[#18243E] hover:border-[#3D578C] text-xs font-bold text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer focus:outline-none focus:border-[#FBBF24]"
               >
-                <option value="bn">বাংলা</option>
-                <option value="en">EN</option>
-                <option value="hi">HI</option>
-              </select>
-            </label>
+                <FlagIcon code={lang} />
+                <span>
+                  {LANGUAGE_OPTIONS.find((opt) => opt.code === lang)?.label ?? 'বাংলা'}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-[#94A3B8] transition-transform ${
+                    langMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {langMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Language options"
+                  className="game-panel absolute right-0 top-11 w-36 z-50 overflow-hidden p-1 shadow-2xl"
+                >
+                  {LANGUAGE_OPTIONS.map((opt) => {
+                    const selected = opt.code === lang;
+                    return (
+                      <button
+                        key={opt.code}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          setLang(opt.code);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`w-full px-2.5 py-2 rounded-lg text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-[#26385E] text-[#FBBF24]'
+                            : 'text-[#E2E8F0] hover:bg-[#1E2E4E] hover:text-white'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <FlagIcon code={opt.code} />
+                          <span>{opt.label}</span>
+                        </span>
+                        {selected && <Check className="w-3.5 h-3.5 text-[#4ADE80] shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             {user ? (
               <>
