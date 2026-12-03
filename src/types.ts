@@ -186,6 +186,9 @@ export interface AppSettings {
   plan_7d_bdt: string;
   plan_15d_bdt: string;
   plan_30d_bdt: string;
+  plan_1_coins?: string;
+  plan_2_coins?: string;
+  plan_3_coins?: string;
   allow_coin_subscription: string;
   referral_signup_bonus_coins: string;
   referral_commission_percent: string;

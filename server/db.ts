@@ -236,6 +236,9 @@ export interface AppSettings {
   plan_7d_bdt: string;
   plan_15d_bdt: string;
   plan_30d_bdt: string;
+  plan_1_coins?: string;
+  plan_2_coins?: string;
+  plan_3_coins?: string;
   allow_coin_subscription: string;
   referral_signup_bonus_coins: string;
   referral_commission_percent: string;
@@ -345,6 +348,9 @@ const defaultSettings: AppSettings = {
   plan_7d_bdt: '150',
   plan_15d_bdt: '280',
   plan_30d_bdt: '500',
+  plan_1_coins: '0',
+  plan_2_coins: '0',
+  plan_3_coins: '0',
   allow_coin_subscription: 'true',
   referral_signup_bonus_coins: '25',
   referral_commission_percent: '10',

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ban,
   Bell,
@@ -51,12 +51,14 @@ interface AdminPanelProps {
   currentUser: UserProfile;
   onSettingsUpdated: (settings: AppSettings) => void;
   onCurrentUserUpdated: (user: UserProfile) => void;
+  onNotify?: (type: 'success' | 'warning' | 'error', text: string) => void;
 }
 
 export function AdminPanel({
   currentUser,
   onSettingsUpdated,
   onCurrentUserUpdated,
+  onNotify,
 }: AdminPanelProps) {
   const { t, L } = useLanguage();
   const [subTab, setSubTab] = useState<
@@ -105,9 +107,28 @@ export function AdminPanel({
   const [tReward, setTReward] = useState('25');
   const [creatingTask, setCreatingTask] = useState(false);
 
-  // User search & per-user coin adjustment
+  // User search & per-user coin / auto-play adjustment
   const [userSearch, setUserSearch] = useState('');
   const [coinInputs, setCoinInputs] = useState<Record<number, string>>({});
+  const [autoDaysInputs, setAutoDaysInputs] = useState<Record<number, string>>({});
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsSavedToast, setSettingsSavedToast] = useState(false);
+  const settingsSavedTimerRef = useRef<number | null>(null);
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+
+  const showNotice = useCallback((type: 'success' | 'error', text: string) => {
+    setNotice({ type, text });
+    onNotifyRef.current?.(type, text);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (settingsSavedTimerRef.current) {
+        window.clearTimeout(settingsSavedTimerRef.current);
+      }
+    };
+  }, []);
 
   // Admin password change form
   const [currentPassword, setCurrentPassword] = useState('');
@@ -137,21 +158,20 @@ export function AdminPanel({
       setRaffleHistory(data.raffleHistory ?? []);
       setSettingsForm(data.settings);
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L(
-                'অ্যাডমিন ডেটা লোড করা যায়নি।',
-                'Failed to load admin data.',
-                'एडमिन डेटा लोड नहीं हो सका।'
-              ),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L(
+              'অ্যাডমিন ডেটা লোড করা যায়নি।',
+              'Failed to load admin data.',
+              'एडमिन डेटा लोड नहीं हो सका।'
+            )
+      );
     } finally {
       setLoading(false);
     }
-  }, [L]);
+  }, [L, showNotice]);
 
   useEffect(() => {
     void loadOverview();
@@ -186,29 +206,27 @@ export function AdminPanel({
       if (action === 'reject') {
         void loadOverview();
       }
-      setNotice({
-        type: 'success',
-        text:
-          action === 'approve'
-            ? L(
-                'উইথড্র রিকুয়েস্ট অ্যাপ্রুভ করা হয়েছে।',
-                'Withdrawal request approved.',
-                'निकासी अनुरोध स्वीकृत किया गया।'
-              )
-            : L(
-                'রিকুয়েস্ট বাতিল করে ইউজারের কয়েন ফেরত দেওয়া হয়েছে।',
-                'Request rejected and coins refunded to user.',
-                'अनुरोध अस्वीकृत करके कॉइन्स वापस कर दिए गए।'
-              ),
-      });
+      showNotice(
+        'success',
+        action === 'approve'
+          ? L(
+              'উইথড্র রিকুয়েস্ট অ্যাপ্রুভ করা হয়েছে।',
+              'Withdrawal request approved.',
+              'निकासी अनुरोध स्वीकृत किया गया।'
+            )
+          : L(
+              'রিকুয়েস্ট বাতিল করে ইউজারের কয়েন ফেরত দেওয়া হয়েছে।',
+              'Request rejected and coins refunded to user.',
+              'अनुरोध अस्वीकृत करके कॉइन्स वापस कर दिए गए।'
+            )
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('প্রসেস করা যায়নি।', 'Could not process request.', 'प्रोसेस नहीं हो सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('প্রসেস করা যায়নি।', 'Could not process request.', 'प्रोसेस नहीं हो सका।')
+      );
     }
   };
 
@@ -224,25 +242,23 @@ export function AdminPanel({
       if (action === 'approve') {
         void loadOverview();
       }
-      setNotice({
-        type: 'success',
-        text:
-          action === 'approve'
-            ? L(
-                'পেমেন্ট অ্যাপ্রুভ করা হয়েছে ও ইউজারের একাউন্ট আপডেট হয়েছে।',
-                'Payment approved and user account updated.',
-                'पेमेंट स्वीकृत हो गया और यूज़र अकाउंट अपडेट हो गया।'
-              )
-            : L('পেমেন্ট রিকুয়েস্ট বাতিল করা হয়েছে।', 'Payment request rejected.', 'पेमेंट अनुरोध अस्वीकृत किया गया।'),
-      });
+      showNotice(
+        'success',
+        action === 'approve'
+          ? L(
+              'পেমেন্ট অ্যাপ্রুভ করা হয়েছে ও ইউজারের একাউন্ট আপডেট হয়েছে।',
+              'Payment approved and user account updated.',
+              'पेमेंट स्वीकृत हो गया और यूज़र अकाउंट अपडेट हो गया।'
+            )
+          : L('পেমেন্ট রিকুয়েস্ট বাতিল করা হয়েছে।', 'Payment request rejected.', 'पेमेंट अनुरोध अस्वीकृत किया गया।')
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('প্রসেস করা যায়নি।', 'Could not process request.', 'प्रोसेस नहीं हो सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('প্রসেস করা যায়নি।', 'Could not process request.', 'प्रोसेस नहीं हो सका।')
+      );
     }
   };
 
@@ -268,37 +284,42 @@ export function AdminPanel({
       setAdUrl('');
       setAdCode('');
       setAdPinned(false);
-      setNotice({
-        type: 'success',
-        text: L('নতুন অ্যাডমিন এড সফলভাবে যোগ হয়েছে!', 'New admin ad added successfully!', 'नया एडमिन विज्ञापन सफलतापूर्वक जोड़ा गया!'),
-      });
+      showNotice(
+        'success',
+        L('নতুন অ্যাডমিন এড সফলভাবে যোগ হয়েছে!', 'New admin ad added successfully!', 'नया एडमिन विज्ञापन सफलतापूर्वक जोड़ा गया!')
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('এড যোগ করা যায়নি।', 'Failed to create ad.', 'विज्ञापन जोड़ा नहीं जा सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('এড যোগ করা যায়নি।', 'Failed to create ad.', 'विज्ञापन जोड़ा नहीं जा सका।')
+      );
     } finally {
       setCreatingAd(false);
     }
   };
 
   const handleToggleAdStatus = async (ad: UserLink) => {
+    const nextStatus = ad.status === 'active' ? 'paused' : 'active';
     try {
       const res = await api.updateAdminAd(ad.id, {
-        status: ad.status === 'active' ? 'paused' : 'active',
+        status: nextStatus,
       });
       setAds((prev) => prev.map((a) => (a.id === ad.id ? res.ad : a)));
+      showNotice(
+        'success',
+        nextStatus === 'active'
+          ? L(`"${ad.code}" এড চালু করা হয়েছে।`, `"${ad.code}" ad activated.`, `"${ad.code}" विज्ञापन सक्रिय किया गया।`)
+          : L(`"${ad.code}" এড পজ করা হয়েছে।`, `"${ad.code}" ad paused.`, `"${ad.code}" विज्ञापन रोका गया।`)
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('এড আপডেট করা যায়নি।', 'Failed to update ad.', 'विज्ञापन अपडेट नहीं हो सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('এড আপডেট করা যায়নি।', 'Failed to update ad.', 'विज्ञापन अपडेट नहीं हो सका।')
+      );
     }
   };
 
@@ -314,9 +335,9 @@ export function AdminPanel({
             (a, b) => (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0) || b.created_at - a.created_at
           )
       );
-      setNotice({
-        type: 'success',
-        text: nextPinned
+      showNotice(
+        'success',
+        nextPinned
           ? L(
               `"${ad.code}" সবার উপরে পিন করা হয়েছে।`,
               `"${ad.code}" pinned to top of feed.`,
@@ -326,16 +347,15 @@ export function AdminPanel({
               `"${ad.code}" থেকে পিন সরানো হয়েছে।`,
               `Removed pin from "${ad.code}".`,
               `"${ad.code}" से पिन हटाया गया।`
-            ),
-      });
+            )
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('পিন আপডেট করা যায়নি।', 'Failed to update pin.', 'पिन अपडेट नहीं हो सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('পিন আপডেট করা যায়নি।', 'Failed to update pin.', 'पिन अपडेट नहीं हो सका।')
+      );
     }
   };
 
@@ -349,9 +369,9 @@ export function AdminPanel({
         isBoosted ? { clearBoost: true } : { boostHours: hours }
       );
       setAds((prev) => prev.map((a) => (a.id === ad.id ? res.ad : a)));
-      setNotice({
-        type: 'success',
-        text: isBoosted
+      showNotice(
+        'success',
+        isBoosted
           ? L(
               `"${ad.code}" এডের Boost বাতিল করা হয়েছে।`,
               `Boost cancelled for "${ad.code}".`,
@@ -361,16 +381,15 @@ export function AdminPanel({
               `"${ad.code}" এডটি ${hours} ঘন্টার জন্য Boost করা হয়েছে।`,
               `"${ad.code}" boosted for ${hours} hours.`,
               `"${ad.code}" को ${hours} घंटे के लिए Boost किया गया।`
-            ),
-      });
+            )
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('বুস্ট আপডেট করা যায়নি।', 'Failed to update boost.', 'Boost अपडेट नहीं हो सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('বুস্ট আপডেট করা যায়নি।', 'Failed to update boost.', 'Boost अपडेट नहीं हो सका।')
+      );
     }
   };
 
@@ -378,18 +397,17 @@ export function AdminPanel({
     try {
       await api.deleteAdminAd(id);
       setAds((prev) => prev.filter((a) => a.id !== id));
-      setNotice({
-        type: 'success',
-        text: L('এড ডিলিট করা হয়েছে।', 'Ad deleted.', 'विज्ञापन हटाया गया।'),
-      });
+      showNotice(
+        'success',
+        L('এড ডিলিট করা হয়েছে।', 'Ad deleted.', 'विज्ञापन हटाया गया।')
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('এড ডিলিট করা যায়নি।', 'Failed to delete ad.', 'विज्ञापन हटाया नहीं जा सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('এড ডিলিট করা যায়নি।', 'Failed to delete ad.', 'विज्ञापन हटाया नहीं जा सका।')
+      );
     }
   };
 
@@ -406,15 +424,15 @@ export function AdminPanel({
       });
       setRedeemCodes((prev) => [res.redeemCode, ...prev]);
       setRCode('');
-      setNotice({
-        type: 'success',
-        text: `${res.redeemCode.code} (+${res.redeemCode.coins_reward} ${t('coins_unit')}, max ${res.redeemCode.max_uses}) created.`,
-      });
+      showNotice(
+        'success',
+        `${res.redeemCode.code} (+${res.redeemCode.coins_reward} ${t('coins_unit')}, max ${res.redeemCode.max_uses}) created.`
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Redeem code creation failed.',
-      });
+      showNotice(
+        'error',
+        err instanceof Error ? err.message : 'Redeem code creation failed.'
+      );
     } finally {
       setCreatingRedeem(false);
     }
@@ -422,16 +440,23 @@ export function AdminPanel({
 
   const handleToggleRedeemStatus = async (item: RedeemCodeItem) => {
     setNotice(null);
+    const nextStatus = item.status === 'active' ? 'paused' : 'active';
     try {
       const res = await api.updateAdminRedeemCode(item.id, {
-        status: item.status === 'active' ? 'paused' : 'active',
+        status: nextStatus,
       });
       setRedeemCodes((prev) => prev.map((r) => (r.id === item.id ? res.redeemCode : r)));
+      showNotice(
+        'success',
+        nextStatus === 'active'
+          ? L(`রিডিম কোড "${item.code}" চালু করা হয়েছে।`, `Redeem code "${item.code}" activated.`, `रिडीम कोड "${item.code}" सक्रिय किया गया।`)
+          : L(`রিডিম কোড "${item.code}" পজ করা হয়েছে।`, `Redeem code "${item.code}" paused.`, `रिडीम कोड "${item.code}" रोका गया।`)
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to update redeem code.',
-      });
+      showNotice(
+        'error',
+        err instanceof Error ? err.message : 'Failed to update redeem code.'
+      );
     }
   };
 
@@ -440,11 +465,15 @@ export function AdminPanel({
     try {
       await api.deleteAdminRedeemCode(id);
       setRedeemCodes((prev) => prev.filter((r) => r.id !== id));
+      showNotice(
+        'success',
+        L('রিডিম কোড ডিলিট করা হয়েছে।', 'Redeem code deleted.', 'रिडीम कोड हटाया गया।')
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to delete redeem code.',
-      });
+      showNotice(
+        'error',
+        err instanceof Error ? err.message : 'Failed to delete redeem code.'
+      );
     }
   };
 
@@ -469,49 +498,68 @@ export function AdminPanel({
       if (targetUser.id === currentUser.id) {
         onCurrentUserUpdated(res.user);
       }
-      setNotice({
-        type: 'success',
-        text: L(
-          `${targetUser.name} এর তথ্য আপডেট হয়েছে।`,
-          `Updated ${targetUser.name}'s account.`,
-          `${targetUser.name} की जानकारी अपडेट हो गई।`
-        ),
-      });
+      let successMessage = L(
+        `${targetUser.name} এর তথ্য আপডেট হয়েছে।`,
+        `Updated ${targetUser.name}'s account.`,
+        `${targetUser.name} की जानकारी अपडेट हो गई।`
+      );
+      if (payload.clearAutoPlay) {
+        successMessage = L(
+          `${targetUser.name}-এর অটো-প্লে বন্ধ করা হয়েছে।`,
+          `Auto-Play turned OFF for ${targetUser.name}.`,
+          `${targetUser.name} का ऑटो-प्ले बंद कर दिया गया।`
+        );
+      } else if (payload.addAutoPlayDays && payload.addAutoPlayDays > 0) {
+        successMessage = L(
+          `${targetUser.name}-এর অটো-প্লে ${payload.addAutoPlayDays} দিনের জন্য চালু করা হয়েছে।`,
+          `Auto-Play activated for ${targetUser.name} (+${payload.addAutoPlayDays} days).`,
+          `${targetUser.name} के लिए ऑटो-प्ले ${payload.addAutoPlayDays} दिनों के लिए चालू किया गया।`
+        );
+      }
+      showNotice('success', successMessage);
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('ইউজার আপডেট ব্যর্থ হয়েছে।', 'Failed to update user.', 'यूज़र अपडेट विफल रहा।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('ইউজার আপডেট ব্যর্থ হয়েছে।', 'Failed to update user.', 'यूज़र अपडेट विफल रहा।')
+      );
     }
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!settingsForm) return;
+    if (!settingsForm || savingSettings) return;
     setNotice(null);
+    setSavingSettings(true);
     try {
       const res = await api.updateSettings(settingsForm);
       setSettingsForm(res.settings);
       onSettingsUpdated(res.settings);
-      setNotice({
-        type: 'success',
-        text: L(
-          'সিস্টেম সেটিংস সফলভাবে সেভ হয়েছে।',
-          'System settings saved successfully.',
-          'सिस्टम सेटिंग्स सफलतापूर्वक सेव हो गईं।'
-        ),
-      });
+      setSettingsSavedToast(true);
+      if (settingsSavedTimerRef.current) {
+        window.clearTimeout(settingsSavedTimerRef.current);
+      }
+      settingsSavedTimerRef.current = window.setTimeout(() => {
+        setSettingsSavedToast(false);
+      }, 4000);
+      showNotice(
+        'success',
+        L(
+          'সিস্টেম সেটিংস সফলভাবে সেভ হয়েছে!',
+          'System settings saved successfully!',
+          'सिस्टम सेटिंग्स सफलतापूर्वक सेव हो गईं!'
+        )
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('সেটিংস সেভ করা যায়নি।', 'Failed to save settings.', 'सेटिंग्स सेव नहीं हो सकीं।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('সেটিংস সেভ করা যায়নি।', 'Failed to save settings.', 'सेटिंग्स सेव नहीं हो सकीं।')
+      );
+    } finally {
+      setSavingSettings(false);
     }
   };
 
@@ -519,14 +567,14 @@ export function AdminPanel({
     e.preventDefault();
     setNotice(null);
     if (newPassword !== confirmPassword) {
-      setNotice({
-        type: 'error',
-        text: L(
+      showNotice(
+        'error',
+        L(
           'নতুন পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মেলেনি।',
           'New password and confirm password do not match.',
           'नया पासवर्ड और कन्फर्म पासवर्ड मेल नहीं खाते।'
-        ),
-      });
+        )
+      );
       return;
     }
     setChangingPass(true);
@@ -540,22 +588,21 @@ export function AdminPanel({
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setNotice({
-        type: 'success',
-        text: L(
+      showNotice(
+        'success',
+        L(
           'অ্যাডমিন পাসওয়ার্ড ও তথ্য সফলভাবে পরিবর্তন হয়েছে!',
           'Admin password & details updated successfully!',
           'एडमिन पासवर्ड और जानकारी सफलतापूर्वक बदल गई!'
-        ),
-      });
+        )
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('পাসওয়ার্ড পরিবর্তন করা যায়নি।', 'Failed to update password.', 'पासवर्ड बदला नहीं जा सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('পাসওয়ার্ড পরিবর্তন করা যায়নি।', 'Failed to update password.', 'पासवर्ड बदला नहीं जा सका।')
+      );
     } finally {
       setChangingPass(false);
     }
@@ -569,22 +616,21 @@ export function AdminPanel({
       const res = await api.adminBroadcast(broadcastTitle, broadcastMessage);
       setBroadcastTitle('');
       setBroadcastMessage('');
-      setNotice({
-        type: 'success',
-        text: L(
+      showNotice(
+        'success',
+        L(
           `${res.sentCount} জন সক্রিয় ইউজারের কাছে নোটিফিকেশন পাঠানো হয়েছে!`,
           `Notification sent to ${res.sentCount} active user(s)!`,
           `${res.sentCount} सक्रिय यूज़र्स को नोटिफिकेशन भेजा गया!`
-        ),
-      });
+        )
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('নোটিফিকেশন পাঠানো যায়নি।', 'Failed to send notification.', 'नोटिफिकेशन भेजा नहीं जा सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('নোটিফিকেশন পাঠানো যায়নি।', 'Failed to send notification.', 'नोटिफिकेशन भेजा नहीं जा सका।')
+      );
     } finally {
       setSendingBroadcast(false);
     }
@@ -607,22 +653,21 @@ export function AdminPanel({
       setTDesc('');
       setTUrl('');
       setTReward('25');
-      setNotice({
-        type: 'success',
-        text: L(
+      showNotice(
+        'success',
+        L(
           `"${res.task.title}" স্পেশাল টাস্ক সফলভাবে যোগ করা হয়েছে!`,
           `Special task "${res.task.title}" created successfully!`,
           `स्पेशल टास्क "${res.task.title}" सफलतापूर्वक जोड़ा गया!`
-        ),
-      });
+        )
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('টাস্ক যোগ করা যায়নি।', 'Failed to add task.', 'टास्क जोड़ा नहीं जा सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('টাস্ক যোগ করা যায়নি।', 'Failed to add task.', 'टास्क जोड़ा नहीं जा सका।')
+      );
     } finally {
       setCreatingTask(false);
     }
@@ -630,19 +675,25 @@ export function AdminPanel({
 
   const handleToggleTaskStatus = async (task: AdminSpecialTaskItem) => {
     setNotice(null);
+    const nextStatus = task.status === 'active' ? 'paused' : 'active';
     try {
       const res = await api.updateAdminTask(task.id, {
-        status: task.status === 'active' ? 'paused' : 'active',
+        status: nextStatus,
       });
       setSpecialTasks((prev) => prev.map((item) => (item.id === task.id ? res.task : item)));
+      showNotice(
+        'success',
+        nextStatus === 'active'
+          ? L(`"${task.title}" টাস্ক চালু করা হয়েছে।`, `Task "${task.title}" activated.`, `टास्क "${task.title}" सक्रिय किया गया।`)
+          : L(`"${task.title}" টাস্ক পজ করা হয়েছে।`, `Task "${task.title}" paused.`, `टास्क "${task.title}" रोका गया।`)
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('টাস্ক আপডেট করা যায়নি।', 'Failed to update task.', 'टास्क अपडेट नहीं हो सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('টাস্ক আপডেট করা যায়নি।', 'Failed to update task.', 'टास्क अपडेट नहीं हो सका।')
+      );
     }
   };
 
@@ -651,18 +702,17 @@ export function AdminPanel({
     try {
       await api.deleteAdminTask(id);
       setSpecialTasks((prev) => prev.filter((item) => item.id !== id));
-      setNotice({
-        type: 'success',
-        text: L('স্পেশাল টাস্ক ডিলিট করা হয়েছে।', 'Special task deleted.', 'स्पेशल टास्क हटाया गया।'),
-      });
+      showNotice(
+        'success',
+        L('স্পেশাল টাস্ক ডিলিট করা হয়েছে।', 'Special task deleted.', 'स्पेशल टास्क हटाया गया।')
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('টাস্ক ডিলিট করা যায়নি।', 'Failed to delete task.', 'टास्क हटाया नहीं जा सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('টাস্ক ডিলিট করা যায়নি।', 'Failed to delete task.', 'टास्क हटाया नहीं जा सका।')
+      );
     }
   };
 
@@ -673,26 +723,25 @@ export function AdminPanel({
       const res = await api.awardWeeklyPrizesNow();
       setWeeklyPrizeHistory((prev) => [res.record, ...prev]);
       void loadOverview();
-      setNotice({
-        type: 'success',
-        text: L(
+      showNotice(
+        'success',
+        L(
           `সাপ্তাহিক পুরস্কার (${res.record.week}) টপ ${res.record.winners.length} বিজয়ীকে বিতরণ করা হয়েছে!`,
           `Weekly prizes (${res.record.week}) distributed to top ${res.record.winners.length} winners!`,
           `साप्ताहिक पुरस्कार (${res.record.week}) शीर्ष ${res.record.winners.length} विजेताओं को वितरित किए गए!`
-        ),
-      });
+        )
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L(
-                'সাপ্তাহিক পুরস্কার বিতরণ করা যায়নি।',
-                'Failed to distribute weekly prizes.',
-                'साप्ताहिक पुरस्कार वितरित नहीं किए जा सके।'
-              ),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L(
+              'সাপ্তাহিক পুরস্কার বিতরণ করা যায়নি।',
+              'Failed to distribute weekly prizes.',
+              'साप्ताहिक पुरस्कार वितरित नहीं किए जा सके।'
+            )
+      );
     } finally {
       setAwardingWeekly(false);
     }
@@ -707,24 +756,23 @@ export function AdminPanel({
       const res = await api.setAdminHappyHour(hours, mult);
       setSettingsForm(res.settings);
       onSettingsUpdated(res.settings);
-      setNotice({
-        type: 'success',
-        text: res.active
+      showNotice(
+        'success',
+        res.active
           ? L(
               `হ্যাপি আওয়ার ${res.multiplier}x বোনাস ${hours} ঘন্টার জন্য চালু করা হয়েছে!`,
               `Happy Hour ${res.multiplier}x bonus activated for ${hours} hours!`,
               `हैप्पी आवर ${res.multiplier}x बोनस ${hours} घंटे के लिए सक्रिय किया गया!`
             )
-          : L('হ্যাপি আওয়ার বোনাস বন্ধ করা হয়েছে।', 'Happy Hour bonus turned off.', 'हैप्पी आवर बोनस बंद कर दिया गया।'),
-      });
+          : L('হ্যাপি আওয়ার বোনাস বন্ধ করা হয়েছে।', 'Happy Hour bonus turned off.', 'हैप्पी आवर बोनस बंद कर दिया गया।')
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('হ্যাপি আওয়ার আপডেট করা যায়নি।', 'Failed to update Happy Hour.', 'हैप्पी आवर अपडेट नहीं हो सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('হ্যাপি আওয়ার আপডেট করা যায়নি।', 'Failed to update Happy Hour.', 'हैप्पी आवर अपडेट नहीं हो सका।')
+      );
     } finally {
       setTogglingHappy(false);
     }
@@ -738,22 +786,21 @@ export function AdminPanel({
       setActiveRaffle(res.activeRaffle);
       setRaffleHistory((prev) => [res.drawnRound, ...prev]);
       void loadOverview();
-      setNotice({
-        type: 'success',
-        text: L(
+      showNotice(
+        'success',
+        L(
           `${res.drawnRound.title} বিজয়ী: ${res.drawnRound.winner_name} (${res.drawnRound.winner_uid}) — +${res.drawnRound.winner_prize} কয়েন পাঠানো হয়েছে!`,
           `${res.drawnRound.title} winner: ${res.drawnRound.winner_name} (${res.drawnRound.winner_uid}) — +${res.drawnRound.winner_prize} coins sent!`,
           `${res.drawnRound.title} विजेता: ${res.drawnRound.winner_name} (${res.drawnRound.winner_uid}) — +${res.drawnRound.winner_prize} कॉइन्स भेजे गए!`
-        ),
-      });
+        )
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('র‍্যাফেল ড্র সম্পন্ন করা যায়নি।', 'Failed to draw raffle.', 'रैफ़ल ड्रॉ पूरा नहीं हो सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('র‍্যাফেল ড্র সম্পন্ন করা যায়নি।', 'Failed to draw raffle.', 'रैफ़ल ड्रॉ पूरा नहीं हो सका।')
+      );
     } finally {
       setDrawingRaffle(false);
     }
@@ -851,22 +898,21 @@ export function AdminPanel({
         `admint-sqlite-backup-${new Date().toISOString().slice(0, 10)}.json`,
         'application/json;charset=utf-8;'
       );
-      setNotice({
-        type: 'success',
-        text: L(
+      showNotice(
+        'success',
+        L(
           'SQLite ডেটাবেস ব্যাকআপ ফাইল সফলভাবে ডাউনলোড হয়েছে।',
           'SQLite database backup downloaded successfully.',
           'SQLite डेटाबेस बैकअप फ़ाइल डाउनलोड हो गई।'
-        ),
-      });
+        )
+      );
     } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : L('ব্যাকআপ ডাউনলোড করা যায়নি।', 'Failed to download backup.', 'बैकअप डाउनलोड नहीं हो सका।'),
-      });
+      showNotice(
+        'error',
+        err instanceof Error
+          ? err.message
+          : L('ব্যাকআপ ডাউনলোড করা যায়নি।', 'Failed to download backup.', 'बैकअप डाउनलोड नहीं हो सका।')
+      );
     } finally {
       setDownloadingBackup(false);
     }
@@ -1865,7 +1911,15 @@ export function AdminPanel({
               <div className="divide-y divide-[#253659]">
                 {filteredUsers.map((u) => {
                   const coinInputVal = coinInputs[u.id] ?? '100';
-                  const hasAuto = u.auto_play_expires_at > Date.now();
+                  const autoDaysVal = autoDaysInputs[u.id] ?? '7';
+                  const remainingMs = u.auto_play_expires_at - Date.now();
+                  const hasAuto = remainingMs > 0;
+                  const remainingDays = Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
+                  const remainingHours = Math.max(1, Math.ceil(remainingMs / (60 * 60 * 1000)));
+                  const autoRemainingLabel =
+                    remainingMs >= 24 * 60 * 60 * 1000
+                      ? L(`${remainingDays} দিন বাকি`, `${remainingDays}d left`, `${remainingDays} दिन शेष`)
+                      : L(`${remainingHours} ঘন্টা বাকি`, `${remainingHours}h left`, `${remainingHours} घंटे शेष`);
                   return (
                     <div
                       key={u.id}
@@ -1910,7 +1964,9 @@ export function AdminPanel({
                           {L('রেফার:', 'Refs:', 'रेफर:')} {u.referral_count ?? 0} ·{' '}
                           {L('অটো-প্লে:', 'Auto:', 'ऑटो:')}{' '}
                           <strong className={hasAuto ? 'text-[#4ADE80]' : 'text-[#94A3B8]'}>
-                            {hasAuto ? 'Active' : 'Off'}
+                            {hasAuto
+                              ? `${L('চালু', 'Active', 'सक्रिय')} (${autoRemainingLabel})`
+                              : L('বন্ধ', 'Off', 'बंद')}
                           </strong>
                         </p>
                       </div>
@@ -1949,13 +2005,45 @@ export function AdminPanel({
                           </button>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => void handleUserUpdate(u, { addAutoPlayDays: 30 })}
-                          className="game-btn game-btn-blue h-9 px-3 text-xs"
-                        >
-                          +30d Auto
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            max={3650}
+                            value={autoDaysVal}
+                            onChange={(e) =>
+                              setAutoDaysInputs((prev) => ({ ...prev, [u.id]: e.target.value }))
+                            }
+                            title={L('অটো-প্লে দিন সংখ্যা', 'Auto-Play Days', 'ऑटो-प्ले दिन')}
+                            className="game-input w-16 h-9 px-2 font-mono-num text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleUserUpdate(u, {
+                                addAutoPlayDays: Math.max(
+                                  1,
+                                  Math.min(3650, Number.parseInt(autoDaysVal, 10) || 7)
+                                ),
+                              })
+                            }
+                            className="game-btn game-btn-blue h-9 px-2.5 text-xs"
+                          >
+                            <PlayCircle className="w-3.5 h-3.5" />
+                            {L('অটো চালু (+দিন)', 'Auto ON (+d)', 'ऑटो चालू (+दिन)')}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!hasAuto}
+                            onClick={() => void handleUserUpdate(u, { clearAutoPlay: true })}
+                            className={`game-btn h-9 px-2.5 text-xs ${
+                              hasAuto ? 'game-btn-red' : 'game-btn-slate opacity-50 cursor-not-allowed'
+                            }`}
+                          >
+                            <PauseCircle className="w-3.5 h-3.5" />
+                            {L('অটো অফ', 'Auto OFF', 'ऑटो बंद')}
+                          </button>
+                        </div>
 
                         {u.id !== currentUser.id && (
                           <button
@@ -2172,92 +2260,157 @@ export function AdminPanel({
                         </select>
                       </div>
 
-                      <div>
-                        <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          {L('প্ল্যান ১ — দিন (Days)', 'Plan 1 — Days', 'प्लान 1 — दिन (Days)')}
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={settingsForm.plan_1_days}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, plan_1_days: e.target.value })
-                          }
-                          className="game-input w-full h-10 px-3 font-mono-num"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          {L('প্ল্যান ১ — প্রাইস (BDT টাকা)', 'Plan 1 — Price (BDT)', 'प्लान 1 — कीमत (BDT)')}
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={settingsForm.plan_7d_bdt}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, plan_7d_bdt: e.target.value })
-                          }
-                          className="game-input w-full h-10 px-3 font-mono-num"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          {L('প্ল্যান ২ — দিন (Days)', 'Plan 2 — Days', 'प्लान 2 — दिन (Days)')}
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={settingsForm.plan_2_days}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, plan_2_days: e.target.value })
-                          }
-                          className="game-input w-full h-10 px-3 font-mono-num"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          {L('প্ল্যান ২ — প্রাইস (BDT টাকা)', 'Plan 2 — Price (BDT)', 'प्लान 2 — कीमत (BDT)')}
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={settingsForm.plan_15d_bdt}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, plan_15d_bdt: e.target.value })
-                          }
-                          className="game-input w-full h-10 px-3 font-mono-num"
-                        />
+                      <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block font-semibold text-[#E2E8F0] mb-1">
+                            {L('প্ল্যান ১ — দিন (Days)', 'Plan 1 — Days', 'प्लान 1 — दिन (Days)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={settingsForm.plan_1_days}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, plan_1_days: e.target.value })
+                            }
+                            className="game-input w-full h-10 px-3 font-mono-num"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-[#E2E8F0] mb-1">
+                            {L('প্ল্যান ১ — প্রাইস (BDT)', 'Plan 1 — Price (BDT)', 'प्लान 1 — कीमत (BDT)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={settingsForm.plan_7d_bdt}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, plan_7d_bdt: e.target.value })
+                            }
+                            className="game-input w-full h-10 px-3 font-mono-num"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-[#FBBF24] mb-1">
+                            {L('প্ল্যান ১ — কয়েন (০ = অটো)', 'Plan 1 — Coins (0 = Auto)', 'प्लान 1 — कॉइन्स (0 = ऑटो)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={settingsForm.plan_1_coins ?? '0'}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, plan_1_coins: e.target.value })
+                            }
+                            className="game-input w-full h-10 px-3 font-mono-num"
+                          />
+                        </div>
                       </div>
 
-                      <div>
-                        <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          {L('প্ল্যান ৩ — দিন (Days)', 'Plan 3 — Days', 'प्लान 3 — दिन (Days)')}
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={settingsForm.plan_3_days}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, plan_3_days: e.target.value })
-                          }
-                          className="game-input w-full h-10 px-3 font-mono-num"
-                        />
+                      <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block font-semibold text-[#E2E8F0] mb-1">
+                            {L('প্ল্যান ২ — দিন (Days)', 'Plan 2 — Days', 'प्लान 2 — दिन (Days)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={settingsForm.plan_2_days}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, plan_2_days: e.target.value })
+                            }
+                            className="game-input w-full h-10 px-3 font-mono-num"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-[#E2E8F0] mb-1">
+                            {L('প্ল্যান ২ — প্রাইস (BDT)', 'Plan 2 — Price (BDT)', 'प्लान 2 — कीमत (BDT)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={settingsForm.plan_15d_bdt}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, plan_15d_bdt: e.target.value })
+                            }
+                            className="game-input w-full h-10 px-3 font-mono-num"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-[#FBBF24] mb-1">
+                            {L('প্ল্যান ২ — কয়েন (০ = অটো)', 'Plan 2 — Coins (0 = Auto)', 'प्लान 2 — कॉइन्स (0 = ऑटो)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={settingsForm.plan_2_coins ?? '0'}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, plan_2_coins: e.target.value })
+                            }
+                            className="game-input w-full h-10 px-3 font-mono-num"
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <label className="block font-semibold text-[#E2E8F0] mb-1">
-                          {L('প্ল্যান ৩ — প্রাইস (BDT টাকা)', 'Plan 3 — Price (BDT)', 'प्लान 3 — कीमत (BDT)')}
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={settingsForm.plan_30d_bdt}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, plan_30d_bdt: e.target.value })
-                          }
-                          className="game-input w-full h-10 px-3 font-mono-num"
-                        />
+
+                      <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block font-semibold text-[#E2E8F0] mb-1">
+                            {L('প্ল্যান ৩ — দিন (Days)', 'Plan 3 — Days', 'प्लान 3 — दिन (Days)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={settingsForm.plan_3_days}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, plan_3_days: e.target.value })
+                            }
+                            className="game-input w-full h-10 px-3 font-mono-num"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-[#E2E8F0] mb-1">
+                            {L('প্ল্যান ৩ — প্রাইস (BDT)', 'Plan 3 — Price (BDT)', 'प्लान 3 — कीमत (BDT)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={settingsForm.plan_30d_bdt}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, plan_30d_bdt: e.target.value })
+                            }
+                            className="game-input w-full h-10 px-3 font-mono-num"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-[#FBBF24] mb-1">
+                            {L('প্ল্যান ৩ — কয়েন (০ = অটো)', 'Plan 3 — Coins (0 = Auto)', 'प्लान 3 — कॉइन्स (0 = ऑटो)')}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={settingsForm.plan_3_coins ?? '0'}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, plan_3_coins: e.target.value })
+                            }
+                            className="game-input w-full h-10 px-3 font-mono-num"
+                          />
+                        </div>
                       </div>
+
+                      <p className="sm:col-span-2 text-[11px] text-[#94A3B8]">
+                        {(() => {
+                          const rate = Math.max(10, Number.parseInt(settingsForm.coins_per_10_bdt || '500', 10) || 500);
+                          const eff = (coinsStr: string | undefined, bdtStr: string) => {
+                            const c = Number.parseInt(coinsStr || '0', 10) || 0;
+                            if (c > 0) return c;
+                            const b = Number.parseInt(bdtStr || '0', 10) || 0;
+                            return Math.max(1, Math.round((b / 10) * rate));
+                          };
+                          return L(
+                            `কয়েনে প্রাইস ০ রাখলে BDT অনুযায়ী অটো হিসাব হবে — বর্তমান কার্যকর কয়েন: প্ল্যান ১ = ${eff(settingsForm.plan_1_coins, settingsForm.plan_7d_bdt)}, প্ল্যান ২ = ${eff(settingsForm.plan_2_coins, settingsForm.plan_15d_bdt)}, প্ল্যান ৩ = ${eff(settingsForm.plan_3_coins, settingsForm.plan_30d_bdt)} কয়েন।`,
+                            `Set Coins to 0 to auto-calculate from BDT — Effective coins: Plan 1 = ${eff(settingsForm.plan_1_coins, settingsForm.plan_7d_bdt)}, Plan 2 = ${eff(settingsForm.plan_2_coins, settingsForm.plan_15d_bdt)}, Plan 3 = ${eff(settingsForm.plan_3_coins, settingsForm.plan_30d_bdt)} coins.`,
+                            `कॉइन्स 0 रखने पर BDT से स्वतः गणना होगी — प्रभावी कॉइन्स: प्लान 1 = ${eff(settingsForm.plan_1_coins, settingsForm.plan_7d_bdt)}, प्लान 2 = ${eff(settingsForm.plan_2_coins, settingsForm.plan_15d_bdt)}, प्लान 3 = ${eff(settingsForm.plan_3_coins, settingsForm.plan_30d_bdt)} कॉइन्स।`
+                          );
+                        })()}
+                      </p>
                     </div>
                   </div>
 
@@ -3332,12 +3485,31 @@ export function AdminPanel({
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  className="game-btn game-btn-green h-11 px-6 text-sm"
-                >
-                  {t('adm_save_settings')}
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="submit"
+                    disabled={savingSettings}
+                    className={`game-btn game-btn-green h-11 px-6 text-sm ${
+                      savingSettings ? 'opacity-65 cursor-wait' : ''
+                    }`}
+                  >
+                    {savingSettings ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Check className="w-4 h-4" />
+                    )}
+                    {savingSettings
+                      ? L('সেভ হচ্ছে...', 'Saving...', 'सेव हो रहा है...')
+                      : t('adm_save_settings')}
+                  </button>
+
+                  {settingsSavedToast && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0F3F23] border border-[#34D399]/60 text-xs font-extrabold text-[#D1FAE5]">
+                      <CheckCircle2 className="w-4 h-4 text-[#4ADE80]" />
+                      {L('সফলভাবে সেভ হয়েছে!', 'Saved successfully!', 'सफलतापूर्वक सेव हुआ!')}
+                    </span>
+                  )}
+                </div>
               </form>
 
               <div className="lg:col-span-5 space-y-5">

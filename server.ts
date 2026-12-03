@@ -907,18 +907,33 @@ function getUserHourlyClickStats(userId: number, now: number) {
 }
 
 function getConfiguredPlans() {
+  const coinsPer10Bdt = Math.max(
+    1,
+    Number.parseInt(store.settings.coins_per_10_bdt, 10) || 100
+  );
+  const resolveCoins = (customCoinsRaw: string | undefined, bdt: number) => {
+    const custom = Number.parseInt(customCoinsRaw || '0', 10);
+    if (Number.isFinite(custom) && custom > 0) return custom;
+    return Math.round((bdt / 10) * coinsPer10Bdt);
+  };
+  const bdt1 = Math.max(1, Number.parseFloat(store.settings.plan_7d_bdt) || 150);
+  const bdt2 = Math.max(1, Number.parseFloat(store.settings.plan_15d_bdt) || 280);
+  const bdt3 = Math.max(1, Number.parseFloat(store.settings.plan_30d_bdt) || 500);
   return [
     {
       days: Math.max(1, Number.parseInt(store.settings.plan_1_days, 10) || 7),
-      bdt: Math.max(1, Number.parseFloat(store.settings.plan_7d_bdt) || 150),
+      bdt: bdt1,
+      coins: resolveCoins(store.settings.plan_1_coins, bdt1),
     },
     {
       days: Math.max(1, Number.parseInt(store.settings.plan_2_days, 10) || 15),
-      bdt: Math.max(1, Number.parseFloat(store.settings.plan_15d_bdt) || 280),
+      bdt: bdt2,
+      coins: resolveCoins(store.settings.plan_2_coins, bdt2),
     },
     {
       days: Math.max(1, Number.parseInt(store.settings.plan_3_days, 10) || 30),
-      bdt: Math.max(1, Number.parseFloat(store.settings.plan_30d_bdt) || 500),
+      bdt: bdt3,
+      coins: resolveCoins(store.settings.plan_3_coins, bdt3),
     },
   ];
 }
@@ -2709,7 +2724,7 @@ async function startServer() {
       res.status(403).json({ error: 'অটো-প্লে সাবস্ক্রিপশন বর্তমানে বন্ধ আছে।' });
       return;
     }
-    if (store.settings.allow_coin_subscription !== 'true') {
+    if (store.settings.allow_coin_subscription === 'false') {
       res.status(403).json({ error: 'কয়েন দিয়ে সাবস্ক্রিপশন বর্তমানে বন্ধ আছে।' });
       return;
     }
@@ -2721,13 +2736,7 @@ async function startServer() {
       res.status(400).json({ error: 'সঠিক প্ল্যান নির্বাচন করুন।' });
       return;
     }
-    const planBdt = matchedPlan.bdt;
-
-    const coinsPer10Bdt = Math.max(
-      1,
-      Number.parseInt(store.settings.coins_per_10_bdt, 10) || 100
-    );
-    const requiredCoins = Math.round((planBdt / 10) * coinsPer10Bdt);
+    const requiredCoins = Math.max(1, matchedPlan.coins);
 
     if (user.coins < requiredCoins) {
       res.status(400).json({ error: `এই প্ল্যানের জন্য ${requiredCoins} কয়েন প্রয়োজন।` });
@@ -2737,6 +2746,12 @@ async function startServer() {
     user.coins -= requiredCoins;
     const baseTime = Math.max(Date.now(), user.auto_play_expires_at || 0);
     user.auto_play_expires_at = baseTime + days * 24 * 60 * 60 * 1000;
+    pushNotification(
+      user.id,
+      'অটো-প্লে সাবস্ক্রিপশন চালু হয়েছে!',
+      `${requiredCoins} কয়েন দিয়ে ${days} দিনের অটো-প্লে সাবস্ক্রিপশন সফলভাবে চালু হয়েছে।`,
+      'payment'
+    );
     saveDatabase();
 
     res.json({ user: sanitizeUser(user) });
@@ -3089,11 +3104,24 @@ async function startServer() {
       target.coins = Math.max(0, Math.round(setCoins));
     }
     if (typeof addAutoPlayDays === 'number' && Number.isFinite(addAutoPlayDays) && addAutoPlayDays > 0) {
+      const days = Math.min(3650, Math.max(1, Math.round(addAutoPlayDays)));
       const base = Math.max(Date.now(), target.auto_play_expires_at || 0);
-      target.auto_play_expires_at = base + Math.round(addAutoPlayDays) * 24 * 60 * 60 * 1000;
+      target.auto_play_expires_at = base + days * 24 * 60 * 60 * 1000;
+      pushNotification(
+        target.id,
+        'অটো-প্লে চালু হয়েছে!',
+        `অ্যাডমিন আপনার একাউন্টে ${days} দিনের অটো-প্লে চালু করেছেন।`,
+        'system'
+      );
     }
     if (clearAutoPlay === true) {
       target.auto_play_expires_at = 0;
+      pushNotification(
+        target.id,
+        'অটো-প্লে বন্ধ হয়েছে',
+        'অ্যাডমিন আপনার একাউন্টের অটো-প্লে সুবিধা বন্ধ করেছেন।',
+        'system'
+      );
     }
     if (status === 'active' || status === 'banned') {
       if (target.id === req.authUser!.id && status === 'banned') {
@@ -3489,6 +3517,9 @@ async function startServer() {
       'plan_7d_bdt',
       'plan_15d_bdt',
       'plan_30d_bdt',
+      'plan_1_coins',
+      'plan_2_coins',
+      'plan_3_coins',
       'allow_coin_subscription',
       'referral_signup_bonus_coins',
       'referral_commission_percent',

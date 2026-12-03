@@ -50,6 +50,9 @@ var defaultSettings = {
   plan_7d_bdt: "150",
   plan_15d_bdt: "280",
   plan_30d_bdt: "500",
+  plan_1_coins: "0",
+  plan_2_coins: "0",
+  plan_3_coins: "0",
   allow_coin_subscription: "true",
   referral_signup_bonus_coins: "25",
   referral_commission_percent: "10",
@@ -1383,18 +1386,33 @@ function getUserHourlyClickStats(userId, now) {
   };
 }
 function getConfiguredPlans() {
+  const coinsPer10Bdt = Math.max(
+    1,
+    Number.parseInt(store.settings.coins_per_10_bdt, 10) || 100
+  );
+  const resolveCoins = (customCoinsRaw, bdt) => {
+    const custom = Number.parseInt(customCoinsRaw || "0", 10);
+    if (Number.isFinite(custom) && custom > 0) return custom;
+    return Math.round(bdt / 10 * coinsPer10Bdt);
+  };
+  const bdt1 = Math.max(1, Number.parseFloat(store.settings.plan_7d_bdt) || 150);
+  const bdt2 = Math.max(1, Number.parseFloat(store.settings.plan_15d_bdt) || 280);
+  const bdt3 = Math.max(1, Number.parseFloat(store.settings.plan_30d_bdt) || 500);
   return [
     {
       days: Math.max(1, Number.parseInt(store.settings.plan_1_days, 10) || 7),
-      bdt: Math.max(1, Number.parseFloat(store.settings.plan_7d_bdt) || 150)
+      bdt: bdt1,
+      coins: resolveCoins(store.settings.plan_1_coins, bdt1)
     },
     {
       days: Math.max(1, Number.parseInt(store.settings.plan_2_days, 10) || 15),
-      bdt: Math.max(1, Number.parseFloat(store.settings.plan_15d_bdt) || 280)
+      bdt: bdt2,
+      coins: resolveCoins(store.settings.plan_2_coins, bdt2)
     },
     {
       days: Math.max(1, Number.parseInt(store.settings.plan_3_days, 10) || 30),
-      bdt: Math.max(1, Number.parseFloat(store.settings.plan_30d_bdt) || 500)
+      bdt: bdt3,
+      coins: resolveCoins(store.settings.plan_3_coins, bdt3)
     }
   ];
 }
@@ -2856,7 +2874,7 @@ async function startServer() {
       res.status(403).json({ error: "\u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AC\u09A8\u09CD\u09A7 \u0986\u099B\u09C7\u0964" });
       return;
     }
-    if (store.settings.allow_coin_subscription !== "true") {
+    if (store.settings.allow_coin_subscription === "false") {
       res.status(403).json({ error: "\u0995\u09DF\u09C7\u09A8 \u09A6\u09BF\u09DF\u09C7 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u09AC\u09B0\u09CD\u09A4\u09AE\u09BE\u09A8\u09C7 \u09AC\u09A8\u09CD\u09A7 \u0986\u099B\u09C7\u0964" });
       return;
     }
@@ -2867,12 +2885,7 @@ async function startServer() {
       res.status(400).json({ error: "\u09B8\u09A0\u09BF\u0995 \u09AA\u09CD\u09B2\u09CD\u09AF\u09BE\u09A8 \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09B0\u09C1\u09A8\u0964" });
       return;
     }
-    const planBdt = matchedPlan.bdt;
-    const coinsPer10Bdt = Math.max(
-      1,
-      Number.parseInt(store.settings.coins_per_10_bdt, 10) || 100
-    );
-    const requiredCoins = Math.round(planBdt / 10 * coinsPer10Bdt);
+    const requiredCoins = Math.max(1, matchedPlan.coins);
     if (user.coins < requiredCoins) {
       res.status(400).json({ error: `\u098F\u0987 \u09AA\u09CD\u09B2\u09CD\u09AF\u09BE\u09A8\u09C7\u09B0 \u099C\u09A8\u09CD\u09AF ${requiredCoins} \u0995\u09DF\u09C7\u09A8 \u09AA\u09CD\u09B0\u09DF\u09CB\u099C\u09A8\u0964` });
       return;
@@ -2880,6 +2893,12 @@ async function startServer() {
     user.coins -= requiredCoins;
     const baseTime = Math.max(Date.now(), user.auto_play_expires_at || 0);
     user.auto_play_expires_at = baseTime + days * 24 * 60 * 60 * 1e3;
+    pushNotification(
+      user.id,
+      "\u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u099A\u09BE\u09B2\u09C1 \u09B9\u09DF\u09C7\u099B\u09C7!",
+      `${requiredCoins} \u0995\u09DF\u09C7\u09A8 \u09A6\u09BF\u09DF\u09C7 ${days} \u09A6\u09BF\u09A8\u09C7\u09B0 \u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u09B8\u09BE\u09AC\u09B8\u09CD\u0995\u09CD\u09B0\u09BF\u09AA\u09B6\u09A8 \u09B8\u09AB\u09B2\u09AD\u09BE\u09AC\u09C7 \u099A\u09BE\u09B2\u09C1 \u09B9\u09DF\u09C7\u099B\u09C7\u0964`,
+      "payment"
+    );
     saveDatabase();
     res.json({ user: sanitizeUser(user) });
   });
@@ -3142,11 +3161,24 @@ async function startServer() {
       target.coins = Math.max(0, Math.round(setCoins));
     }
     if (typeof addAutoPlayDays === "number" && Number.isFinite(addAutoPlayDays) && addAutoPlayDays > 0) {
+      const days = Math.min(3650, Math.max(1, Math.round(addAutoPlayDays)));
       const base = Math.max(Date.now(), target.auto_play_expires_at || 0);
-      target.auto_play_expires_at = base + Math.round(addAutoPlayDays) * 24 * 60 * 60 * 1e3;
+      target.auto_play_expires_at = base + days * 24 * 60 * 60 * 1e3;
+      pushNotification(
+        target.id,
+        "\u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u099A\u09BE\u09B2\u09C1 \u09B9\u09DF\u09C7\u099B\u09C7!",
+        `\u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8 \u0986\u09AA\u09A8\u09BE\u09B0 \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F\u09C7 ${days} \u09A6\u09BF\u09A8\u09C7\u09B0 \u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u099A\u09BE\u09B2\u09C1 \u0995\u09B0\u09C7\u099B\u09C7\u09A8\u0964`,
+        "system"
+      );
     }
     if (clearAutoPlay === true) {
       target.auto_play_expires_at = 0;
+      pushNotification(
+        target.id,
+        "\u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u09AC\u09A8\u09CD\u09A7 \u09B9\u09DF\u09C7\u099B\u09C7",
+        "\u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8 \u0986\u09AA\u09A8\u09BE\u09B0 \u098F\u0995\u09BE\u0989\u09A8\u09CD\u099F\u09C7\u09B0 \u0985\u099F\u09CB-\u09AA\u09CD\u09B2\u09C7 \u09B8\u09C1\u09AC\u09BF\u09A7\u09BE \u09AC\u09A8\u09CD\u09A7 \u0995\u09B0\u09C7\u099B\u09C7\u09A8\u0964",
+        "system"
+      );
     }
     if (status === "active" || status === "banned") {
       if (target.id === req.authUser.id && status === "banned") {
@@ -3477,6 +3509,9 @@ async function startServer() {
       "plan_7d_bdt",
       "plan_15d_bdt",
       "plan_30d_bdt",
+      "plan_1_coins",
+      "plan_2_coins",
+      "plan_3_coins",
       "allow_coin_subscription",
       "referral_signup_bonus_coins",
       "referral_commission_percent",

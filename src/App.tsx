@@ -52,6 +52,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   plan_7d_bdt: '150',
   plan_15d_bdt: '280',
   plan_30d_bdt: '500',
+  plan_1_coins: '0',
+  plan_2_coins: '0',
+  plan_3_coins: '0',
   allow_coin_subscription: 'true',
   referral_signup_bonus_coins: '25',
   referral_commission_percent: '10',
@@ -912,6 +915,7 @@ function AppContent() {
             currentUser={user}
             onSettingsUpdated={setSettings}
             onCurrentUserUpdated={setUser}
+            onNotify={notify}
           />
         )}
       </main>

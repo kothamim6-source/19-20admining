@@ -51,19 +51,32 @@ export function WalletView({
   const [rTrx, setRTrx] = useState('');
   const [rSubmitting, setRSubmitting] = useState(false);
 
+  const coinsPer10Bdt = Number.parseInt(settings.coins_per_10_bdt, 10) || 100;
+  const resolvePlanCoins = (customRaw: string | undefined, bdt: number) => {
+    const custom = Number.parseInt(customRaw || '0', 10);
+    if (Number.isFinite(custom) && custom > 0) return custom;
+    return Math.round((bdt / 10) * coinsPer10Bdt);
+  };
+
   // Subscription form
+  const bdt1 = Math.max(1, Number.parseFloat(settings.plan_7d_bdt) || 150);
+  const bdt2 = Math.max(1, Number.parseFloat(settings.plan_15d_bdt) || 280);
+  const bdt3 = Math.max(1, Number.parseFloat(settings.plan_30d_bdt) || 500);
   const plansList = [
     {
       days: Math.max(1, Number.parseInt(settings.plan_1_days, 10) || 7),
-      bdt: Math.max(1, Number.parseFloat(settings.plan_7d_bdt) || 150),
+      bdt: bdt1,
+      coins: resolvePlanCoins(settings.plan_1_coins, bdt1),
     },
     {
       days: Math.max(1, Number.parseInt(settings.plan_2_days, 10) || 15),
-      bdt: Math.max(1, Number.parseFloat(settings.plan_15d_bdt) || 280),
+      bdt: bdt2,
+      coins: resolvePlanCoins(settings.plan_2_coins, bdt2),
     },
     {
       days: Math.max(1, Number.parseInt(settings.plan_3_days, 10) || 30),
-      bdt: Math.max(1, Number.parseFloat(settings.plan_30d_bdt) || 500),
+      bdt: bdt3,
+      coins: resolvePlanCoins(settings.plan_3_coins, bdt3),
     },
   ];
   const [sPlanDays, setSPlanDays] = useState<number>(plansList[2].days);
@@ -98,7 +111,6 @@ export function WalletView({
     void loadWallet();
   }, [loadWallet]);
 
-  const coinsPer10Bdt = Number.parseInt(settings.coins_per_10_bdt, 10) || 100;
   const minWithdrawCoins = Number.parseInt(settings.min_withdraw_coins, 10) || 500;
   const selectedPlan = plansList.find((p) => p.days === sPlanDays) || plansList[0];
 
@@ -631,45 +643,63 @@ export function WalletView({
               ) : (
                 <>
                   <div className="grid grid-cols-3 gap-2.5">
-                    {plansList.map((plan) => {
-                      const coinCost = Math.round((plan.bdt / 10) * coinsPer10Bdt);
-                      return (
-                        <button
-                          key={plan.days}
-                          type="button"
-                          onClick={() => setSPlanDays(plan.days)}
-                          className={`rounded-xl p-3 border-2 border-b-4 text-left transition-all cursor-pointer ${
-                            selectedPlan.days === plan.days
-                              ? 'border-[#22C55E] bg-[#0F3F23]'
-                              : 'border-[#293B60] bg-[#111A2E]'
-                          }`}
-                        >
-                          <p className="text-sm font-extrabold text-white">
-                            {plan.days} {t('days_unit')}
-                          </p>
-                          <p className="text-lg font-extrabold text-[#FBBF24] font-mono-num mt-0.5">
-                            ৳{plan.bdt}
-                          </p>
-                          <p className="text-xs text-[#CBD5E1] font-mono-num">
-                            {t('wal_sub_or_coins', { coins: coinCost })}
-                          </p>
-                        </button>
-                      );
-                    })}
+                    {plansList.map((plan) => (
+                      <button
+                        key={plan.days}
+                        type="button"
+                        onClick={() => setSPlanDays(plan.days)}
+                        className={`rounded-xl p-3 border-2 border-b-4 text-left transition-all cursor-pointer ${
+                          selectedPlan.days === plan.days
+                            ? 'border-[#22C55E] bg-[#0F3F23]'
+                            : 'border-[#293B60] bg-[#111A2E]'
+                        }`}
+                      >
+                        <p className="text-sm font-extrabold text-white">
+                          {plan.days} {t('days_unit')}
+                        </p>
+                        <p className="text-lg font-extrabold text-[#FBBF24] font-mono-num mt-0.5">
+                          ৳{plan.bdt}
+                        </p>
+                        <p className="text-xs text-[#CBD5E1] font-mono-num">
+                          {t('wal_sub_or_coins', { coins: plan.coins })}
+                        </p>
+                      </button>
+                    ))}
                   </div>
 
-                  {settings.allow_coin_subscription === 'true' && (
-                    <button
-                      type="button"
-                      disabled={sSubmitting}
-                      onClick={() => void handleSubscribeCoins(selectedPlan.days)}
-                      className="game-btn game-btn-gold w-full h-12 text-xs sm:text-sm"
-                    >
-                      {t('wal_sub_instant_coins', {
-                        coins: Math.round((selectedPlan.bdt / 10) * coinsPer10Bdt),
-                        days: selectedPlan.days,
-                      })}
-                    </button>
+                  {settings.allow_coin_subscription !== 'false' && (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        disabled={sSubmitting}
+                        onClick={() => void handleSubscribeCoins(selectedPlan.days)}
+                        className="game-btn game-btn-gold w-full h-12 text-xs sm:text-sm"
+                      >
+                        <Coins className="w-4 h-4 shrink-0" />
+                        {t('wal_sub_instant_coins', {
+                          coins: selectedPlan.coins,
+                          days: selectedPlan.days,
+                        })}
+                      </button>
+                      <p className="text-[11px] font-mono-num text-center text-[#CBD5E1]">
+                        {L('আপনার কয়েন:', 'Your coins:', 'आपके कॉइन्स:')}{' '}
+                        <strong className={user.coins >= selectedPlan.coins ? 'text-[#4ADE80]' : 'text-[#F87171]'}>
+                          {user.coins}
+                        </strong>{' '}
+                        / {selectedPlan.coins} {t('coins_unit')}
+                        {user.coins < selectedPlan.coins && (
+                          <span className="text-[#FBBF24]">
+                            {' '}
+                            ·{' '}
+                            {L(
+                              `আরও ${selectedPlan.coins - user.coins} কয়েন লাগবে`,
+                              `Need ${selectedPlan.coins - user.coins} more coins`,
+                              `${selectedPlan.coins - user.coins} और कॉइन्स चाहिए`
+                            )}
+                          </span>
+                        )}
+                      </p>
+                    </div>
                   )}
 
                   <div className="border-t border-[#293B60] pt-4">
