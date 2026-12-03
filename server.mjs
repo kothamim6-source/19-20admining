@@ -3350,6 +3350,7 @@ async function startServer() {
         description: "Adsterra link exchange, timed ad viewing for coins, paid auto-play mining & bKash/Nagad rewards.",
         start_url: "/",
         display: "standalone",
+        display_override: ["standalone", "minimal-ui"],
         background_color: "#0E1628",
         theme_color: "#0E1628",
         lang: "en",

@@ -151,3 +151,83 @@ export function PWAInstallButton({
     </>
   );
 }
+
+export function PWAInstallBanner({
+  onNotify,
+}: {
+  onNotify?: (type: 'success' | 'warning' | 'error', text: string) => void;
+}) {
+  const { L, t } = useLanguage();
+  const { canNativeInstall, isInstalled, promptInstall } = usePWAInstall();
+  const [dismissed, setDismissed] = useState(false);
+  const [installing, setInstalling] = useState(false);
+
+  if (isInstalled || !canNativeInstall || dismissed) return null;
+
+  const handleInstall = async () => {
+    setInstalling(true);
+    try {
+      const outcome = await promptInstall();
+      if (outcome === 'accepted') {
+        onNotify?.(
+          'success',
+          L(
+            'অ্যাপটি সরাসরি আপনার ডিভাইসে ইনস্টল হচ্ছে!',
+            'App is installing directly on your device!',
+            'ऐप सीधे आपके डिवाइस पर इंस्टॉल हो रहा है!'
+          )
+        );
+      }
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  return (
+    <div className="mb-4 rounded-2xl bg-gradient-to-r from-[#13294B] via-[#183563] to-[#13294B] border-2 border-[#38BDF8]/65 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-lg">
+      <div className="flex items-center gap-3 min-w-0">
+        <img
+          src="/pwa-192x192.png"
+          alt="19-20 Ad mining"
+          className="w-10 h-10 rounded-xl border border-[#38BDF8]/50 shrink-0"
+        />
+        <div className="min-w-0">
+          <p className="text-xs sm:text-sm font-extrabold text-white truncate">
+            {L('19-20 Ad mining ইনবিল্ট অ্যাপ', '19-20 Ad mining App', '19-20 Ad mining ऐप')}
+          </p>
+          <p className="text-[11px] text-[#CBD5E1] truncate">
+            {L(
+              '১ ক্লিকে সরাসরি আপনার ফোনে অ্যাপ হিসেবে ইনস্টল করুন',
+              'Install directly on your device in 1 tap',
+              '1 टैप में सीधे अपने डिवाइस पर इंस्टॉल करें'
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          disabled={installing}
+          onClick={() => void handleInstall()}
+          className="game-btn game-btn-blue pwa-app-btn h-9 px-3 text-xs font-extrabold whitespace-nowrap"
+        >
+          <Download className="w-3.5 h-3.5 pwa-app-icon" />
+          <span>
+            {installing
+              ? L('ইনস্টল হচ্ছে...', 'Installing...', 'इंस्टॉल हो रहा है...')
+              : L('সরাসরি ইনস্টল', 'Install App', 'सीधे इंस्टॉल')}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          aria-label={t('btn_close')}
+          className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#334155] bg-[#1E293B] text-[#CBD5E1] hover:text-white cursor-pointer"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}

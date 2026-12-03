@@ -26,7 +26,7 @@ import { HomeFeed } from './components/HomeFeed';
 import { LeaderboardView } from './components/LeaderboardView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ProfileView } from './components/ProfileView';
-import { PWAInstallButton } from './components/PWAInstallButton';
+import { PWAInstallBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { WalletView } from './components/WalletView';
 import { LanguageProvider, useLanguage, type Lang } from './i18n';
 import type {
@@ -912,6 +912,8 @@ function AppContent() {
 
       {/* Main Content Container */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+        <PWAInstallBanner onNotify={notify} />
+
         {settings.maintenance_mode === 'true' && user?.role === 'admin' && (
           <div className="mb-4 rounded-xl bg-[#422506] border-2 border-[#F59E0B] px-4 py-2.5 text-xs font-bold text-[#FEF3C7] flex items-center justify-between gap-3">
             <span className="flex items-center gap-2">
@@ -990,7 +992,7 @@ function AppContent() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#111A2E]/95 backdrop-blur-md border-t-2 border-[#26385E] h-16 px-2"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#111A2E]/95 backdrop-blur-md border-t-2 border-[#26385E] min-h-16 pb-[env(safe-area-inset-bottom)] px-2"
       >
         <div
           className={`grid h-full items-center ${

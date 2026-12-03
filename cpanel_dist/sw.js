@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-7d3ee283'], (function (workbox) { 'use strict';
+define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
   workbox.clientsClaim();
@@ -86,11 +86,23 @@ define(['./workbox-7d3ee283'], (function (workbox) { 'use strict';
     "url": "pwa-192x192.png",
     "revision": "52a2b822a53974ab9c4fa7160d522bc0"
   }, {
+    "url": "manifest.webmanifest",
+    "revision": "c06c1d043c620cf427c8a38bc1d3bd71"
+  }, {
+    "url": "index.html",
+    "revision": "488a59f97bd3bea0ee7f108f2959c27b"
+  }, {
     "url": "icon.svg",
     "revision": "2b3f16584a8f5bd145f6197df8a0379e"
   }, {
     "url": "apple-touch-icon.png",
     "revision": "f4468a6a6cbe7bdf50291407841553ff"
+  }, {
+    "url": "assets/index-zAvAoK7z.css",
+    "revision": null
+  }, {
+    "url": "assets/index-BAdLupcX.js",
+    "revision": null
   }, {
     "url": "apple-touch-icon.png",
     "revision": "f4468a6a6cbe7bdf50291407841553ff"
@@ -108,9 +120,12 @@ define(['./workbox-7d3ee283'], (function (workbox) { 'use strict';
     "revision": "dfe6f053c51489386f3d63b328422d2d"
   }, {
     "url": "manifest.webmanifest",
-    "revision": "bf3f0fc6288ce1b91218d08663834a9b"
+    "revision": "c06c1d043c620cf427c8a38bc1d3bd71"
   }], {});
   workbox.cleanupOutdatedCaches();
+  workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/index.html"), {
+    denylist: [/^\/api\//, /^\/manifest\.webmanifest$/]
+  }));
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-stylesheets",
     plugins: [new workbox.ExpirationPlugin({

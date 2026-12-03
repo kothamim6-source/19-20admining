@@ -12,6 +12,8 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     color-scheme: dark;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -22,6 +24,7 @@
       radial-gradient(circle at 85% 18%, rgba(245, 158, 11, 0.10), transparent 38%);
     color: #F8FAFC;
     line-height: 1.55;
+    overscroll-behavior-y: contain;
   }
 
   input,

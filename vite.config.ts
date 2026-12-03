@@ -11,7 +11,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -28,9 +28,11 @@ export default defineConfig(() => {
           theme_color: '#0E1628',
           background_color: '#0E1628',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
           orientation: 'portrait',
           scope: '/',
           start_url: '/',
+          prefer_related_applications: false,
           icons: [
             {
               src: 'pwa-192x192.png',
@@ -54,9 +56,10 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           skipWaiting: true,
           clientsClaim: true,
-          globPatterns: ['**/*.{ico,png,svg}'],
-          globIgnores: ['**/assets/aistudio/**', '**/*.map', '**/index.html'],
-          navigateFallback: null,
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+          globIgnores: ['**/assets/aistudio/**', '**/*.map'],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/manifest\.webmanifest$/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

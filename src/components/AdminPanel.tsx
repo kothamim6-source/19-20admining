@@ -3962,9 +3962,9 @@ export function AdminPanel({
                   <ol className="text-xs text-[#E2E8F0] space-y-2 list-decimal pl-4">
                     <li>
                       {L(
-                        'ফাইলগুলো cPanel-এর একটি ফোল্ডারে (যেমন admint) আপলোড করুন। আপডেটের সময় আগের data/ ফোল্ডারটি রেখে দেবেন।',
-                        'Upload project files into a cPanel folder (e.g., admint). Keep your existing data/ folder when updating.',
-                        'फ़ाइलें cPanel के किसी फ़ोल्डर (जैसे admint) में अपलोड करें। अपडेट करते समय पुराना data/ फ़ोल्डर सुरक्षित रखें।'
+                        'cPanel-এর অ্যাপ ফোল্ডারে (যেমন admint-app) অবশ্যই package.json, server.mjs এবং cpanel_dist/ (অথবা dist/) ফোল্ডার একসাথে আপলোড করুন। আপডেটের সময় আগের data/ ফোল্ডারটি রেখে দেবেন।',
+                        'Upload package.json, server.mjs, and cpanel_dist/ (or dist/) together into your cPanel app folder (e.g., admint-app). Keep your existing data/ folder when updating.',
+                        'अपने cPanel ऐप फ़ोल्डर (जैसे admint-app) में package.json, server.mjs और cpanel_dist/ (या dist/) एक साथ अपलोड करें। अपडेट करते समय पुराना data/ फ़ोल्डर सुरक्षित रखें।'
                       )}
                     </li>
                     <li>
@@ -3990,9 +3990,9 @@ export function AdminPanel({
                     </li>
                     <li>
                       {L(
-                        'টার্মিনালে npm install && npm run build:cpanel রান করে অ্যাপটি Start করুন।',
-                        'Run npm install && npm run build:cpanel in terminal and Start the app.',
-                        'टर्मिनल में npm install && npm run build:cpanel चलाकर ऐप Start करें।'
+                        'package.json ফোল্ডারে থাকলে "Run NPM Install" বাটনে ক্লিক করে অ্যাপটি Start/Restart করুন (টার্মিনালের দরকার হবে না)।',
+                        'With package.json in the folder, click "Run NPM Install" and Start/Restart the app.',
+                        'फ़ोल्डर में package.json होने पर "Run NPM Install" पर क्लिक करें और ऐप Start/Restart करें।'
                       )}
                     </li>
                   </ol>
